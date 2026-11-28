@@ -1,7 +1,8 @@
 # User instructions: where each line of `CLAUDE.md` came from
 
 [`CLAUDE.md`](CLAUDE.md) in this folder is linked by `scripts/install-skills.sh` to
-`~/.claude/CLAUDE.md` and `$CODEX_HOME/AGENTS.md`, so every session on the machine
+`~/.claude/CLAUDE.md` and `$CODEX_HOME/AGENTS.md`, and by `scripts/install-gemini.sh`
+to `~/.gemini/GEMINI.md`, so every session on the machine
 loads it. This note is not linked anywhere. It records why each line is there, so a
 line can be questioned or removed against its evidence (#42).
 

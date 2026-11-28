@@ -12,90 +12,7 @@ for arg in "$@"; do
     esac
 done
 [ "${#targets[@]}" -gt 0 ] || targets=(claude codex)
-script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; repo_root="$(dirname "$script_dir")"
-run() { [ "$dry_run" -eq 1 ] || "$@"; }
-dry_prefix=''; if [ "$dry_run" -eq 1 ]; then dry_prefix='[dry-run] '; fi
-skill_dirs=()
-for dir in "$repo_root"/*/ "$repo_root"/ki-skills/*/; do
-    if [ -f "${dir}SKILL.md" ]; then skill_dirs+=("${dir%/}"); fi
-done
-skill_source() {
-    local dir
-    for dir in ${skill_dirs[@]+"${skill_dirs[@]}"}; do [ "${dir##*/}" != "$1" ] || { printf '%s\n' "$dir"; return 0; }; done
-    return 1
-}
-# Git Bash's `ln -s` deep-copies the directory unless MSYS asks for native links, and
-# exits 0 either way; a copy then reads as a shadow on every later run. On Windows the
-# link is a junction, and every link is checked after.
-link_dir() {
-    local target="$1" link="$2"
-    case "$(uname -s)" in
-        MINGW*|MSYS*|CYGWIN*) MSYS2_ARG_CONV_EXCL='*' cmd /c mklink /J "$(cygpath -w "$link")" "$(cygpath -w "$target")" >/dev/null ;;
-        *) ln -s "$target" "$link" ;;
-    esac
-    [ -L "$link" ] || { echo "  fail  $(basename "$link") - not a link after linking" >&2; return 1; }
-}
-compare_shadow() {
-    local installed="$1/SKILL.md" source="$2/SKILL.md"
-    if [ ! -f "$installed" ]; then printf 'no-skill\tholds no SKILL.md\n'; return; fi
-    if diff -q <(tr -d '\r' < "$installed") <(tr -d '\r' < "$source") >/dev/null 2>&1; then printf 'identical\tsame content -- a redundant copy\n'; return; fi
-    printf 'differs\tinstalled %s lines, repo %s -- THEY DIFFER, and the installed one is what loads\n' "$(wc -l < "$installed" | tr -d ' ')" "$(wc -l < "$source" | tr -d ' ')"
-}
-should_install_skill() {
-    local skill_dir="$1" agent="$2" targets_file="$1/agents/install-targets" target declared=0
-    [ -f "$targets_file" ] || return 0
-    while IFS= read -r target || [ -n "$target" ]; do
-        target="$(printf '%s' "$target" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
-        [ -z "$target" ] && continue
-        case "$target" in \#*) continue ;; claude|codex) ;; *) echo "unsupported install target '$target' in $targets_file" >&2; return 2 ;; esac
-        declared=1
-        [ "$target" = "$agent" ] && return 0
-    done < "$targets_file"
-    [ "$declared" -eq 1 ] || { echo "no install targets declared in $targets_file" >&2; return 2; }
-    return 1
-}
-skill_state() {
-    local source_dir status
-    source_dir="$(skill_source "$1")" || { echo gone; return 0; }
-    if should_install_skill "$source_dir" "$2"; then echo live; return 0; else status=$?; [ "$status" -eq 1 ] || return "$status"; fi
-    echo excluded
-}
-prune_reason() {
-    case "$1" in excluded) echo "excluded from $2" ;; gone) echo 'no longer a skill in this repo' ;; esac
-}
-sync_skills() {
-    local skills_home="$1" agent="$2" backup_home="$3" source_dir linked=0 pruned=0 shadowed=0 differing=0 found=0 state
-    run mkdir -p "$skills_home"
-    for link in "$skills_home"/*; do
-        [ -L "$link" ] || continue; local target name; target="$(readlink "$link")"
-        case "$target" in "$repo_root"/*) ;; *) continue ;; esac
-        name="$(basename "$link")"
-        state="$(skill_state "$name" "$agent")" || return $?
-        [ "$state" != live ] || continue
-        echo "  prune $name - $(prune_reason "$state" "$agent")"
-        run rm "$link"; pruned=$((pruned + 1))
-    done
-    for target in ${skill_dirs[@]+"${skill_dirs[@]}"}; do
-        found=1
-        local name link current verdict state detail stamp backup
-        name="${target##*/}"; link="$skills_home/$name"
-        if should_install_skill "$target" "$agent"; then
-            :
-        else
-            status=$?; [ "$status" -eq 1 ] || return "$status"; continue
-        fi
-        if [ -L "$link" ]; then current="$(readlink "$link")"; if [ "$current" = "$target" ]; then echo "  ok    $name - already linked"; else echo "  relink $name - was -> $current"; run rm "$link"; run link_dir "$target" "$link" && linked=$((linked + 1)); fi; continue; fi
-        if [ -e "$link" ]; then
-            verdict="$(compare_shadow "$link" "$target")"; state="${verdict%%$'\t'*}"; detail="${verdict#*$'\t'}"; shadowed=$((shadowed + 1)); [ "$state" = identical ] || differing=$((differing + 1))
-            if [ "$replace_copies" -eq 0 ]; then echo "  shadow $name - a real folder shadows the repo skill" >&2; echo "         $detail"; echo '         your edits in this repo are NOT live for this skill'; continue; fi
-            stamp="$(date -u +%Y%m%d-%H%M%S)"; backup="$backup_home/$name-$stamp"; echo "  replace $name - $detail"; echo "         moving the folder to $backup (not deleted)"; run mkdir -p "$backup_home"; run mv "$link" "$backup"; run link_dir "$target" "$link" && linked=$((linked + 1)); continue
-        fi
-        echo "  link  $name -> $target"; run link_dir "$target" "$link" && linked=$((linked + 1))
-    done
-    [ "$found" -eq 1 ] || { echo 'No skills found (no top-level or ki-skills/ directory contains a SKILL.md).'; return; }
-    local summary; summary="${dry_prefix}Done. $linked linked/relinked, $pruned pruned"; [ "$shadowed" -gt 0 ] && [ "$replace_copies" -eq 0 ] && summary="$summary, $shadowed SHADOWED ($differing differing from the repo)"; echo "$summary in $skills_home."
-    [ "$shadowed" -eq 0 ] || [ "$replace_copies" -eq 1 ] || echo "Re-run with --replace-copies to move shadowed folders to $backup_home (never deleted)."
-}
+script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$script_dir/install-lib.sh"
 linked_in() {
     if [ "$dry_run" -eq 0 ]; then [ "$(readlink "$1" 2>/dev/null)" = "$2" ]; return; fi
     [ -L "$1" ] || [ ! -e "$1" ] || [ "$replace_copies" -eq 1 ]
@@ -129,38 +46,6 @@ retire_codex_skills_home() {
         fi
     done
     [ $((pruned + kept + shadowed)) -eq 0 ] || echo "${dry_prefix}$pruned pruned, $kept kept, $shadowed SHADOWED in $old_home, which Codex keeps only for backward compatibility."
-}
-# Git Bash makes a native file symlink only when asked to, and fails rather than copying; a
-# failed link is reported and the run goes on.
-link_file() {
-    local target="$1" link="$2"
-    case "$(uname -s)" in
-        MINGW*|MSYS*|CYGWIN*) MSYS=winsymlinks:nativestrict ln -s "$target" "$link" 2>/dev/null ;;
-        *) ln -s "$target" "$link" 2>/dev/null ;;
-    esac
-    [ -L "$link" ] || { echo "  fail  $(basename "$link") - could not link it (on Windows, turn on Developer Mode); skipped" >&2; return 1; }
-}
-sync_file() {
-    local source="$1" link="$2" backup_home="$3" name stamp
-    name="$(basename "$link")"
-    if [ -L "$link" ]; then
-        [ "$(readlink "$link")" = "$source" ] && { echo "  ok    $name - already linked"; return; }
-        echo "  relink $name - was -> $(readlink "$link")"; run rm "$link"; run link_file "$source" "$link" || true; return
-    fi
-    if [ -e "$link" ]; then
-        if [ "$replace_copies" -eq 0 ]; then
-            echo "  shadow $name - a real file is there, and it is what loads" >&2
-            echo "         re-run with --replace-copies to move it to $backup_home (not deleted)"; return
-        fi
-        stamp="$(date -u +%Y%m%d-%H%M%S)"; echo "  replace $name - moving it to $backup_home/$name-$stamp (not deleted)"
-        run mkdir -p "$backup_home"; run mv "$link" "$backup_home/$name-$stamp"
-    fi
-    echo "  link  $name -> $source"; run mkdir -p "$(dirname "$link")"; run link_file "$source" "$link" || true
-}
-sync_instructions() {
-    local source="$repo_root/docs/environment/CLAUDE.md"
-    [ -f "$source" ] || return 0
-    sync_file "$source" "$1" "$2"
 }
 sync_agents() {
     local agents_home="$1/agents" backup_home="$1/skills-replaced" live=() link target skill agent kept

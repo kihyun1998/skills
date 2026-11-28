@@ -7,7 +7,8 @@ Guidance for AI agents working in this repository.
 This repo is a personal collection of Claude Code skills. Each top-level
 directory containing a `SKILL.md` is one skill; `scripts/install-skills.sh`
 links them into `~/.claude/skills` and, for Codex, `~/.agents/skills`, and each skill's `agents/*.md` into
-`~/.claude/agents`. `mods/` holds
+`~/.claude/agents`; `scripts/install-gemini.sh` links them, for Antigravity, into
+`~/.gemini/config/skills`. `mods/` holds
 Claude Code mods (hooks plugins), which are not skills; `mods/README.md` holds
 their layout, the install script and the check (`node scripts/check-mods.mjs`),
 and `mods/ENGINE-NOTES.md` what the engine does that its types do not show —
@@ -107,5 +108,6 @@ Currently: `usage-band.md`, `windows.md` (what a script or check run on this
 Windows machine has to allow for), `herdr-path.md` (what a process `hc run`
 starts finds on `PATH`, and the links that give a worker nvm's `node` and
 `codex`), and `CLAUDE.md`, the user-level instructions
-`scripts/install-skills.sh` links into `~/.claude` and `$CODEX_HOME`, with where
+`scripts/install-skills.sh` links into `~/.claude` and `$CODEX_HOME` and
+`scripts/install-gemini.sh` into `~/.gemini`, with where
 each line came from in `user-instructions.md`.

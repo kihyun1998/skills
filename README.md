@@ -97,9 +97,9 @@ real file is reported, `--replace-copies` moves it aside), and on Windows they
 are file symlinks too. Skill folders' other `agents/` files, such as
 `install-targets` and Codex's `openai.yaml`, are not linked.
 
-Skills install into both agents by default. Put `codex` or `claude` on separate
-lines in `agents/install-targets` to restrict a skill to those targets; the next
-sync removes any repo-owned link from the other target.
+Skills install into every agent by default. Put `claude`, `codex` or
+`antigravity` on separate lines in `agents/install-targets` to restrict a skill
+to those targets; the next sync removes any repo-owned link from the others.
 
 **A real folder sitting where a link belongs is reported as `SHADOWED`.** That
 folder is what Claude Code loads, so edits here are *not* live for it — which is
@@ -120,6 +120,39 @@ that other skill repos put in `~/.claude/skills` are left untouched. Pass
 `--dry-run` to preview the changes without touching
 anything.
 
+### Antigravity
+
+Antigravity has its own script, which takes the same `--dry-run` and
+`--replace-copies` and runs the same linking, pruning and shadow handling:
+
+```sh
+./scripts/install-gemini.sh        # macOS / Linux / WSL / Git Bash on Windows
+```
+
+It links every skill whose install targets allow `antigravity` into
+`~/.gemini/config/skills`, the global skills folder the Antigravity App, CLI and
+IDE all read, and `docs/environment/CLAUDE.md` as `~/.gemini/GEMINI.md`, one of
+the two global rules files all three read. A replaced folder or file goes to
+`~/.gemini/skills-replaced/`. No agent definitions are linked. `sync.sh` does not
+run it yet.
+
+It reports, and never touches, even with `--replace-copies`:
+
+- `~/.gemini/AGENTS.md`, `~/.gemini/config/AGENTS.md` and
+  `~/.gemini/config/GEMINI.md`. Antigravity loads every global rules file it
+  finds, so one there is loaded beside `GEMINI.md`, and a link to the same
+  instructions loads them twice.
+- a folder named after an installed skill in `~/.gemini/skills` or
+  `~/.gemini/antigravity-cli/skills`. The Antigravity CLI reads both before
+  `~/.gemini/config/skills`, so that folder is what loads in the CLI.
+
+These paths come from Antigravity's documentation
+([rules](https://antigravity.google/docs/rules),
+[skills](https://antigravity.google/docs/skills),
+[customization discovery](https://antigravity.google/docs/customization-discovery));
+whether the installed CLI loads a linked skill or `GEMINI.md` has not been
+checked against `agy` itself.
+
 ## Adding a skill
 
 1. Create a folder at the repo root containing a `SKILL.md`. Use the
@@ -136,7 +169,8 @@ skills this catalog calls; the upstream skills are no longer installed, and
 mattpocock/skills is kept as a reference only
 ([ADR-0105](docs/adr/0105-the-catalog-calls-the-ki-copies-and-upstream-is-reference-only.md)).
 `./scripts/install-skills.sh` links each one into `~/.claude/skills` and
-`~/.agents/skills` like any other skill.
+`~/.agents/skills`, and `./scripts/install-gemini.sh` into
+`~/.gemini/config/skills`, like any other skill.
 
 ## Mods
 
