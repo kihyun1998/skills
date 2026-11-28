@@ -25,7 +25,7 @@ export const REVIEWS = {
   bug: { file: 'reviewers/bug.md' },
   security: { file: 'reviewers/security.md' },
   lens: { skill: 'lens', file: 'reviewers/lens.md', drop: 'A second reader' },
-  comments: { skill: 'comment-it', file: 'reviewers/comment-it.md' },
+  'comment-it': { skill: 'comment-it', file: 'reviewers/comment-it.md' },
   proving: { file: 'reviewers/proving.md', findings: true, copy: 'reviewers/proving-copy.md' },
   pick: { file: 'reviewers/decision-model.md', confirm: false },
   'pick-confirm': { file: 'reviewers/decision-model.md', confirm: true },

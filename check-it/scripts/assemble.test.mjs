@@ -113,7 +113,7 @@ test('lens and comment-it carry their skill body below the frontmatter, their fo
   assert.match(lens, /LENS BODY\n\nLENS ARG from .*lens$/m);
   assert.doesNotMatch(lens, /name: lens/);
   assert.ok(lens.indexOf('BRIEF') < lens.indexOf('LENS BODY'));
-  const comments = prompt('comments', deps);
+  const comments = prompt('comment-it', deps);
   assert.ok(comments.includes(`COMMENT ARG root ${REPO} dir ${join(SKILLS, 'comment-it')}`));
   assert.ok(comments.includes('COMMENT BODY'));
   assert.doesNotMatch(comments, /name: comment-it/);
@@ -124,7 +124,7 @@ test("lens's prompt leaves out its second-reader step, which a review cannot run
   assert.match(lens, /1\. \*\*First step\.\*\* kept\n\nLENS BODY/);
   assert.doesNotMatch(lens, /by stance|dropped/);
   assert.match(lens, /without the step a review cannot run \(A second reader\)/);
-  const comments = prompt('comments', fakeDeps({ tracked: ['a.js'] }).deps);
+  const comments = prompt('comment-it', fakeDeps({ tracked: ['a.js'] }).deps);
   assert.doesNotMatch(comments, /without the step/);
 });
 
