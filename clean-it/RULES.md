@@ -68,8 +68,8 @@ look for.
   guards only these two.
 - **An agent handed a ledger's path appends to that path as written**: a
   reviewer, a proving agent or a worker builds no ledger path from these names.
-  A path built from another ledger's (`<ledger>.made.md`) is no ledger, and a
-  reviewer that wrote its lines to one left them out of the run's (#182).
+  A reviewer that wrote its lines to `<ledger>.made.md` left them out of the
+  run's (#182).
 - A process's `<path>` is its pid and the command line it was started with.
 - **The ledger is only appended to.** Every agent of a run shares it, so no
   line is edited and the file is never written whole: an agent that reads it
