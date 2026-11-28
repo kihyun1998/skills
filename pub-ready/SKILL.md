@@ -8,7 +8,7 @@ description: "Ready a Dart or Flutter package for pub.dev, up to the publish com
 
 The bar the maintainer sets for the packages they publish, held once here
 instead of in each package's `CLAUDE.md`. **The repo's own guidance outranks
-it**: a package's `CLAUDE.md`, release note or map note that asks for more — a
+it**: a package's guidance files ([`read-it`'s guidance.md](../read-it/guidance.md)), release note or map note that asks for more — a
 consumer round trip, an eyeball pass on the example — adds to this, and one that
 asks for something different wins.
 

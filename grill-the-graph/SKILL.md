@@ -45,7 +45,7 @@ update and run init.
 record **which real sources this project is built against**. That is this skill,
 and it is very nearly the whole of it.
 
-It writes that file, one rule in `CLAUDE.md`, an empty refactoring standard with
+It writes that file, one rule in the repository's guidance file (§3 says which), an empty refactoring standard with
 a pointer line beside the rule, and — where the repo has no map — the map's
 folder and a one-line hub (§3). In a repository you contribute to
 rather than own, it writes the same file and a rule locally, plus an attribution
@@ -56,7 +56,7 @@ point at what it wrote (*Repoint what points at the setup*). In your own
 repository holding a Dart package for pub.dev, it asks whether `pub-ready` is
 this repo's release bar, and where it is, offers to replace the older copies of
 that bar with a pointer (*Release*). On update, it offers to remove a line of the
-project's `CLAUDE.md` that only restates the user-level instructions file (*What
+project's guidance files that only restates the user-level instructions file (*What
 this never writes*). It touches nothing else.
 
 ## What the build is
@@ -96,7 +96,7 @@ else has cleared all three conditions.
 
 One line.
 
-**Read `CLAUDE.md` first.** A repo that opens with *"a personal collection of
+**Read the guidance files first**, as [`read-it`'s guidance.md](../read-it/guidance.md) says. A repo that opens with *"a personal collection of
 Claude Code skills"* has already answered this, and asking again is offloading.
 Ask only where that file is absent or says nothing about the project itself.
 
@@ -167,7 +167,7 @@ person already answered.
   are the earlier answer: none installed is *keep*, any installed is *off*, and
   off means all three — the ones missing are written now.
 - **Every piece setup writes is compared with this skill's current text** — the
-  comment rule against §3's allow-list and table and the destinations on disk now, the map hub,
+  comment rule against §3's allow-list and table, the destinations on disk now and the file §3 puts it in, the map hub,
   the refactoring standard's presence (§3 keeps a file already there) and its
   pointer line, the exclude lines, the `CLAUDE.local.md` rule. Where attribution is off, the
   settings and the `pre-push` hook are compared by running `install --preview`
@@ -190,7 +190,7 @@ input nor the recommendation.
 The overwrite is the maintainer's to approve. At §5, show the existing build in
 full beside the new one, and every installed piece the new run replaces, before
 writing anything. A piece setup wrote is replaced, not duplicated: the comment
-rule already in `CLAUDE.md`, and the settings and `pre-push` that `install`
+rule already in a guidance file, and the settings and `pre-push` that `install`
 recognises as setup's own ([attribution.md](attribution.md)). Then *Repoint what points at the setup*.
 
 ## Repoint what points at the setup
@@ -210,7 +210,7 @@ are.
 
 ### 1. Look before you ask
 
-Read `CLAUDE.md`, the manifests and the directory tree. Asking what an existing
+Read the guidance files ([`read-it`'s guidance.md](../read-it/guidance.md)), the manifests and the directory tree. Asking what an existing
 file already answers is the offloading `thegraph`'s decision-routing habit
 forbids.
 
@@ -249,11 +249,11 @@ is there and that `salvage` clears it when run.
 ### 3. The map, the comment rule and the refactoring standard
 
 In contributor mode this step is [contributor.md](contributor.md)'s table instead: no map
-folder, nothing in `CLAUDE.md`, no refactoring standard.
+folder, nothing in the guidance files, no refactoring standard.
 
 A comment is written on every edit, most of them made outside `thegraph`, so
-the rule has to sit where every session reads it: the repo's `CLAUDE.md`. This
-is the one place anything writes it there. `comment-it` reads it from there on
+the rule has to sit where every session reads it: the guidance file
+[`read-it`'s guidance.md](../read-it/guidance.md) writes a rule to. This is the one place anything writes it there. `comment-it` reads it from there on
 every code change `check-it` measures, and holds no copy.
 
 **Look for a territory map first.** Where there is none, **make its folder** —
@@ -297,9 +297,7 @@ followed by the row's sentence on where the rest goes:
 
 The last two rows are for a maintainer who turned the folder down at §5.
 
-It goes in `CLAUDE.md` — or `AGENTS.md` where that is the only guidance file and
-`CLAUDE.md` does not exist. Where neither exists, creating one is part of what
-gets approved. **A rule already there is checked, not duplicated**: rewrite it
+It goes where [`read-it`'s guidance.md](../read-it/guidance.md) writes a rule. **A rule already there is checked, not duplicated**: rewrite it
 only where it no longer matches the allow-list or the table's row: a destination
 moved (a map built since, a directory moved), or their wording changed.
 
@@ -321,13 +319,13 @@ one line of its own:
 > came from. `check-it`'s refactoring reviewer reads it; `ask-it` adds a line
 > only where the person keeps it.
 
-and `CLAUDE.md` (or `AGENTS.md`, as for the rule) gets one pointer line beside
-the comment rule:
+and the file the rule went to gets one pointer line beside the comment rule,
+a copy in `CLAUDE.md` removed with the rule's:
 
 > The refactoring standard is `docs/agents/refactoring.md`; `check-it`'s
 > refactoring reviewer reads it.
 
-It is not in `CLAUDE.md` itself because every session reads that file and only
+It is not in the guidance file itself because every session reads that file and only
 the reviewer needs this one. On update, a repository set up before this gets
 the file and the pointer now; a file already there is kept as it is, its lines
 being the person's.
@@ -354,7 +352,7 @@ keep. A contributor clone is never asked: there it is always off.
 `None.`, recommended and shown as [release.md](release.md) says.
 
 For the reference table, propose the sources you can see evidence for — an
-upstream named in `CLAUDE.md`, a peer repo already installed, a dependency whose
+upstream named in the guidance files, a peer repo already installed, a dependency whose
 shipped artifact is in the tree — and let the maintainer add, remove and correct.
 **Always offer *none yet* as its own option**, and where you found no evidence,
 recommend it rather than inventing a row. Take **concrete sources or none** and
@@ -364,7 +362,7 @@ accept no *"use judgement"*: a source nobody named is a source nobody reads, but
 ### 5. Show it, then write it
 
 Show the mode and what chose it — the argument, or the answer to the first
-question — and which run this is, init or init over an existing setup; then the file, the `CLAUDE.md` rule, the refactoring standard and its
+question — and which run this is, init or init over an existing setup; then the file, the comment rule and the guidance file it goes to, the refactoring standard and its
 pointer line, and — where §3
 makes one — the map folder's path and hub stub. In contributor mode show instead
 the `CLAUDE.local.md` rule and the two `.git/info/exclude` lines. In contributor
@@ -395,9 +393,10 @@ nothing; where attribution is off, the settings file is what `install` would
 leave, and `pre-push` is setup's and executable, or the reason none was written.
 Two lines are read and judged, not run:
 
-- [ ] `CLAUDE.md` (or `AGENTS.md`) holds the comment rule, its allow-list and row
+- [ ] the guidance file §3 names holds the comment rule, its allow-list and row
       matching §3 and its destination on disk, and the refactoring standard's
-      pointer line (own repository)
+      pointer line, and where that file is `AGENTS.md`, `CLAUDE.md` holds
+      neither (own repository)
 - [ ] the *Release* lines read as [release.md](release.md) says (own repository,
       a publishable Dart package)
 
@@ -447,7 +446,7 @@ the answer is a judgement no check can hold.
   which every session on the maintainer's machine loads already. A line that adds
   something for this repository is not a restatement: the comment rule names this
   repository's destinations, and an exception departs from the user file. In a
-  repository you contribute to, its `CLAUDE.md` is the owners', so nothing is removed.
+  repository you contribute to, its guidance files are the owners', so nothing is removed.
 - **A line nothing reads.**
 
 The first four were each in the previous version, and each went for one reason: it was a

@@ -31,7 +31,8 @@ correction. It narrows what is read; with none, the whole repository is in scope
 
 - closed issue titles (`gh issue list --state closed --limit <all of them>`;
   the default lists 30): the same fix recurring under different titles;
-- the rules in instruction files (`CLAUDE.md`, `AGENTS.md`,
+- the rules in instruction files (the guidance files, read as
+  [`read-it`'s guidance.md](../read-it/guidance.md) says, and
   `docs/agents/thegraph.md`) and map notes' traps and invariants
   (`docs/map/`): for each rule, whether today's code breaks it and whether
   anything enforces it.
@@ -63,7 +64,8 @@ Take the highest level that works, in this order:
 2. **Types**: make the wrong form fail to compile.
 3. **A lint or CI check** whose error names the fix.
 4. **A behaviour test.**
-5. **Prose** (`CLAUDE.md`, a map note): only for what needs judgement.
+5. **Prose** (a guidance file, written as
+   [`read-it`'s guidance.md](../read-it/guidance.md) says, or a map note): only for what needs judgement.
 
 The report says why each level above the chosen one did not work. Read the
 tool's documentation raw before writing its configuration (`firsthand`):
@@ -131,7 +133,8 @@ guidance names, which is what `check-it` runs.
 
 ## Delete the rule it replaces
 
-The prose rule the check replaces (a `CLAUDE.md` line, a
-`docs/agents/thegraph.md` line, a map note's trap) is deleted in the same
-change. Keep no table pairing rules with their enforcers: the lint configuration
-is that list, and what stays in `CLAUDE.md` is judgement.
+The prose rule the check replaces (a guidance-file line, in `AGENTS.md` and in
+`CLAUDE.md` wherever either holds it, a `docs/agents/thegraph.md` line, a map
+note's trap) is deleted in the same change. Keep no table pairing rules with
+their enforcers: the lint configuration is that list, and what stays in the
+guidance files is judgement.

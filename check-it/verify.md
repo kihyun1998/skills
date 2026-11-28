@@ -1,11 +1,12 @@
 # A project's verify skill, in (1)
 
-Read when the repository has a `.claude/skills/` folder: this is how `check-it`
-finds a verify skill there, puts its check on (1)'s list, runs it and reads it.
+Read when the repository has a `.claude/skills/` or `.agents/skills/` folder at
+its root: this is how `check-it` finds a verify skill there, puts its check on (1)'s list, runs it and reads it.
 
 A **verify skill** is defined in `GLOSSARY.md`: the project-local skill
 `create-formal-verification-skill` writes, under the repository's
-`.claude/skills/`, committed or not. Nothing here builds one or calls that skill
+`.claude/skills/`, where Claude Code finds it, or `.agents/skills/`, where Codex
+and Antigravity do, committed or not. Nothing here builds one or calls that skill
 (#78).
 
 **The signal is mechanical**: the files the diff touches (`git diff HEAD
@@ -24,7 +25,8 @@ review, so the decision model does not pick it and nobody removes it (ADR-0102,
 amended for #105). A skill that covers only some functions of a file
 still counts the file: whether the change reaches a covered function is the
 verify skill's own first step, and the check runs either way. The candidates are
-found by reading each `.claude/skills/*/SKILL.md`: one that names the files it
+found by reading each `.claude/skills/*/SKILL.md` and `.agents/skills/*/SKILL.md`,
+a folder that resolves to one already read counted once: one that names the files it
 covers and the commit it was confirmed at (its sync commit) is a verify skill,
 wherever in it it writes them, and one without both is not.
 

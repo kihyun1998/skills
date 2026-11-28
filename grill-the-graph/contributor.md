@@ -14,7 +14,7 @@ holds the reasons, including why the rule below overrides
 | | Default | Contributor mode |
 |---|---|---|
 | Build file | `docs/agents/thegraph.md` | same path, listed in `.git/info/exclude` |
-| Comment rule | `CLAUDE.md`, from §3's table | `CLAUDE.local.md`, listed in `.git/info/exclude`, the text below |
+| Comment rule | the guidance file §3 names, from §3's table | `CLAUDE.local.md`, listed in `.git/info/exclude`, the text below |
 | Map | §3 makes its folder | none, and the closing report does not name `grill-map` |
 | Attribution | kept, unless the maintainer turns it off at §4 | always off: `.claude/settings.local.json` and `.git/hooks/pre-push`, installed as [attribution.md](attribution.md) says |
 

@@ -74,7 +74,7 @@ one green, and report a check not run, with why. **The same
 failure surviving three fixes stops the repairs** and goes to a person as a
 design question. **Where a verify skill covers a file the diff touches, its
 check is on the list**, run without being asked: where the repository has a
-`.claude/skills/` folder, read [verify.md](verify.md), which says how it is
+`.claude/skills/` or `.agents/skills/` folder, read [verify.md](verify.md), which says how it is
 found, run and read.
 
 ### Choosing the reviews
@@ -339,7 +339,7 @@ report with its ground, and is not carried.
 ### Where the files landed
 
 `make-it` wrote the home for every new or moved file down as **concrete paths**, read
-against the tree as it is, the layout rule `CLAUDE.md`, `GLOSSARY.md` or a decision
+against the tree as it is, the layout rule a guidance file, `GLOSSARY.md` or a decision
 record states, and the folder-structure reference. This is where that answer gets
 checked: list what the diff actually added or moved, and match it.
 

@@ -111,8 +111,9 @@ step. A build goes inside the tree it builds and is deleted with it.
 
 **A comment is one of the few kinds the repository's comment rule allows, and
 nothing else; a surprise in our own code is fixed, not explained.** Which kinds,
-and where everything else goes, is written in the repo's `CLAUDE.md`, or in
-`CLAUDE.local.md` in a repository you contribute to, because comments are
+and where everything else goes, is written in the repo's guidance files, read as
+[`read-it`'s guidance.md](../read-it/guidance.md) says, or in `CLAUDE.local.md`
+in a repository you contribute to, because comments are
 written on every edit and most edits never pass through here. `grill-the-graph`
 puts it there and `check-it` holds each change to it through `comment-it`.
 Follow that, not a copy of it — and where it defers to the repository's own
@@ -153,8 +154,8 @@ Where a file goes is where a boundary is **physically** expressed, so putting on
 in the wrong place breaks the boundary while producing no error, no failing test
 and no warning.
 
-Read three things together: the tree as it actually is, any layout rule
-`CLAUDE.md`, `GLOSSARY.md` or a decision record already states, and the
+Read three things together: the tree as it actually is, any layout rule a
+guidance file, `GLOSSARY.md` or a decision record already states, and the
 folder-structure reference the build names. **A stated rule beats what the tree
 merely happens to look like** — otherwise you ratify the drift instead of
 catching it. Write the answer down as concrete paths; `check-it` matches the final

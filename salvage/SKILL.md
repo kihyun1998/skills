@@ -145,7 +145,7 @@ part goes on by its own rules:
 - **Code that reads the file at run time** (a test, a script, a CI step that opens
   it): name the code and propose its new source of truth, usually the map note the
   matching Step moves to. Whether that code changes is the maintainer's.
-- **A recorded decision to keep it**: a `CLAUDE.md` line or a decision record
+- **A recorded decision to keep it**: a guidance-file line ([`read-it`'s guidance.md](../read-it/guidance.md)) or a decision record
   saying the file stays. Show it and skip the file, unless the maintainer says to
   clear it now. A line that only points at the file, or says `theflow` still
   runs, is not one: it is repointed (below).
@@ -154,14 +154,14 @@ Otherwise each part goes where the repositories that did this sent it:
 
 | `theflow.md` part | Goes to |
 |---|---|
-| the project's identity, where `CLAUDE.md` lacks it | `CLAUDE.md` |
+| the project's identity, where the guidance files lack it | `CLAUDE.md` |
 | the prior art it cross-checks, Step 1's reference routing | the References in `docs/agents/thegraph.md`, in its shape (*Into the new build* below) |
 | the deliberate divergences | the map, or the record that decided each where one did |
 | the tie-breaker, which source wins where they disagree | the Binding column of those References: a person answered it, layer by layer where it was. An old build's one sentence for a whole repository is still dropped (*Salvage the answers*) |
-| the hidden-state list, branch and PR rules | the map notes they describe; branch and PR rules to `CLAUDE.md` where it states none |
+| the hidden-state list, branch and PR rules | the map notes they describe; branch and PR rules to `CLAUDE.md` where the guidance files state none |
 | module map, Step 2's boundary rule, Step 4's proofs, Step 6's surfaces, Step 7's gates, release and downstream loop | the map notes they describe, a territory or an invariant |
 | Step 5's sacred paths, as `theflow.md` itself lists them | map invariant notes: a person answered them, so they are kept. A line that only points at an old build's list leaves that list to *Salvage the answers* |
-| what the repository already states (CI commands, a boundary `CLAUDE.md` holds, a module list `ls` gives) | dropped, saying where it is stated |
+| what the repository already states (CI commands, a boundary the guidance files hold, a module list `ls` gives) | dropped, saying where it is stated |
 | the war-story index | `lessons.md`, re-indexed or merged into the map |
 
 **An old `thegraph.md` shares this table** rather than having its own: the same

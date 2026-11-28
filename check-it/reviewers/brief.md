@@ -61,7 +61,8 @@ prompt is all you get.
 - The repository: `{{repo}}`
 - The issue: {{issue}}
 - The issue's text: {{issue_text}}.
-- The repository's records: its `CLAUDE.md`, its decision records and the
+- The repository's records: its guidance files, read as
+  `{{skills}}/read-it/guidance.md` says, its decision records and the
   conventions it writes down.
 - The run folder: `{{run_folder}}`
 - The ledger: `{{ledger}}`

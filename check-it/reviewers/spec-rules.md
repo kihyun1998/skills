@@ -7,13 +7,14 @@ issue, the records, the run folder and the rule to edit nothing.
 ## What you answer
 
 Read the **whole** diff, the issue, and what this repo wrote down: its
-`CLAUDE.md`, decision records and conventions. The issue is the text at the
+guidance files (the brief says how they are read), decision records and
+conventions. The issue is the text at the
 end of this prompt where the brief says it is there; judge the spec against
 it, and name a link in it you could not follow as *not read*. Answer two questions, reported
 apart, each with its own worst finding and never merged into one ranking:
 
 - **Rules: does it hold up** against what this repo wrote down: its
-  `CLAUDE.md`, its decision records, its conventions? Whether it is built well
+  guidance files, its decision records, its conventions? Whether it is built well
   for maintaining, where nothing written says, is the refactoring reviewer's
   question (4), not this one.
 - **Spec: does it do what the issue asked?** What is missing, what crept in that

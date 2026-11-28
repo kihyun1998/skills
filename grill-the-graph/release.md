@@ -15,7 +15,7 @@ ask it again.
 
 Where the answer is `pub-ready`, the copies of the release bar written before it
 are sorted in the same approval. Read each place a release rule lives —
-`CLAUDE.md`, `docs/agents/release.md`, a map note on releasing, another section
+the guidance files, `docs/agents/release.md`, a map note on releasing, another section
 of `docs/agents/thegraph.md` — and sort every line:
 
 | The line | Goes |

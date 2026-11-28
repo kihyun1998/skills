@@ -184,13 +184,21 @@ file
 
 **Stand-in** (thegraph):
 What a repository already holds to measure something in place of a person — a
-demo world, a capture mode, fakes, recorded fixtures — as it names them in
-`CLAUDE.md` and `docs/agents/*.md`, and nowhere else: not guessed from code,
+demo world, a capture mode, fakes, recorded fixtures — as it names them in its
+**Guidance files** and `docs/agents/*.md`, and nowhere else: not guessed from code,
 not remembered. `read-it` returns them as one `stand-ins` line (name, what it
 measures, what it cannot reach, its command, whether it opens a window);
 `check-it` and `ask-it` match an item that would reach a person unmeasured
 against it, and a match runs only on the person's yes (#153).
 _Avoid_: fake (one kind of stand-in), test double (make-it's sense, a seam in a test)
+
+**Guidance files** (read-it):
+A repository's root `AGENTS.md` and its Claude file (`CLAUDE.md` or
+`.claude/CLAUDE.md`), where it writes its rules down for agents. How a skill
+reads a rule from them and writes one to them is `read-it/guidance.md`, and
+nowhere else; which product loads which file is `ki-setup`'s (#161).
+_Avoid_: CLAUDE.md (one of the files), instructions file (the user-level file
+under `~/.claude`)
 
 **Cluster run** (thegraph):
 A `/thegraph` run over an **Anchor**'s open sub-issues, decided by the tracker
@@ -476,7 +484,7 @@ property a script can check against a diff. Ownership — which module a file
 belongs to — is one such property; **visibility** (does the barrel export it) and
 **element-tree dependence** (does the test drive the public widget) are others of
 equal standing, and a repo may keep several axes at once, each yielding its own
-check. Written as a layout rule in `CLAUDE.md`, `GLOSSARY.md` or a decision
+check. Written as a layout rule in a guidance file, `GLOSSARY.md` or a decision
 record, it is what `make-it` places a new file by and what `check-it` matches the
 diff's added and moved files against, which is why a rule stated as a layer name is not one —
 it cannot be matched against a diff, and a directory nobody named is a directory
@@ -697,7 +705,7 @@ nothing else (ADR-0103).
   supplies — they were in the build's schema while being absent from the
   invariant/build split, which is how a value stays answerable while reading as
   unowned. An extraction that leaves a question with no named answerer is not
-  finished. The seams are now read from `CLAUDE.md`, which is the only place a
+  finished. The seams are now read from the **Guidance files**, the only place a
   repository states its own identity, and a build that asked for them was asking a
   question its answerer could draft.
 - **Every step and every sibling is model-invoked while `thegraph` is

@@ -37,14 +37,14 @@ the caller reports it so.
 
 ## The rule comes from the repository, never from here
 
-Read the repository's comment rule from its `CLAUDE.md`, or from `AGENTS.md`
-where that is the only guidance file. This skill holds no copy of the list;
+Read the repository's comment rule from its guidance files, as
+[`read-it`'s guidance.md](../read-it/guidance.md) says. This skill holds no copy of the list;
 judge against what that file says today.
 
 - **Contributor mode** — a `CLAUDE.local.md` comment rule that defers to the
   upstream repository's own guidance: **do not run.** Report *"contributor
   mode: comments follow upstream; not run"* and nothing else.
-- **No comment rule** in either file: **judge nothing and flag nothing for
+- **No comment rule** in any of them: **judge nothing and flag nothing for
   deletion.** Report that the rule is missing and that `grill-the-graph` writes
   it.
 

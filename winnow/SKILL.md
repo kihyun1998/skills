@@ -9,7 +9,7 @@ description: "Cut an always-loaded agent document (CLAUDE.md, AGENTS.md, a skill
 
 **It runs on a document an agent loads every time**: a repository's `CLAUDE.md`
 or `AGENTS.md`, a `SKILL.md` body, a doc a pointer pulls in on most runs. Every
-line there is paid for on every session. Source comments follow the comment rule in `CLAUDE.md`;
+line there is paid for on every session. Source comments follow the comment rule in the guidance files ([`read-it`'s guidance.md](../read-it/guidance.md));
 decision records are out of scope, since they are where history is kept.
 
 Load `ki-writing-for-agents` first. It holds the levers — pointers, disclosure,
@@ -155,7 +155,7 @@ the repository's own rules.
 
 ## Boundaries
 
-- **The comment rule** in `CLAUDE.md` says which comments may stay and where
+- **The comment rule** in the guidance files says which comments may stay and where
   the rest goes; this sorts an agent document into itself and its detail docs.
 - **`sweep`** asks whether a change made a surface wrong; this asks whether a
   paragraph earns its place in a document every run loads.

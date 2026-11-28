@@ -53,7 +53,7 @@ told you arrives later as rework — the imports, the module wiring, the history
    directory *contains*, not just its name.
 
 3. **Establish our own side, and say which input won.** A layout rule already
-   declared in `CLAUDE.md`, `GLOSSARY.md`, or a decision record **outranks** what
+   declared in a guidance file ([`read-it`'s guidance.md](../read-it/guidance.md)), `GLOSSARY.md`, or a decision record **outranks** what
    the tree merely happens to look like — otherwise the pass ratifies the drift
    it was bought to catch. Where the tree contradicts itself — the same kind of
    file living in two places, nothing declaring which is the rule — a tree cannot
@@ -133,7 +133,7 @@ told you arrives later as rework — the imports, the module wiring, the history
 - **Move nothing.** Restructuring is its own change, filed as one. A move made
   without the rule written down drifts straight back, which is why the rule is
   the deliverable and the move is the follow-up.
-- **The tree is the whole subject.** Comment paragraphs belong to the comment rule in `CLAUDE.md` and the
+- **The tree is the whole subject.** Comment paragraphs belong to the comment rule in the guidance files and the
   surfaces that describe behaviour belong to `sweep`; borrowing either here
   duplicates a judgement that already has a home.
 - **An unclassified difference is reported, not omitted.** Later, a difference
@@ -143,7 +143,7 @@ told you arrives later as rework — the imports, the module wiring, the history
 
 Nothing invokes this skill; a person runs it, and the two artifacts are the
 report. The **tree rule** is read once the person has it written as a layout rule
-in `CLAUDE.md`, `GLOSSARY.md` or a decision record: `make-it` reads it there to
+in a guidance file, `GLOSSARY.md` or a decision record: `make-it` reads it there to
 place a new file, and `check-it` matches the diff's added and moved files against
 it. Where it is written is the person's call. The **deliberate-divergence list**,
 written with the rule in a decision record, is what `lens` grades a finding

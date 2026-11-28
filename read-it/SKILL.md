@@ -36,7 +36,8 @@ plus a line of what the project is. Read it whole; there is nothing to skim.
 
 **It answers very little on purpose**, holding only what a person already knows
 and no file in the repo states. Everything else is read where it is said:
-`CLAUDE.md` for the project's identity and its seams, `GLOSSARY.md` for the
+the guidance files for the project's identity and its seams, read as
+[guidance.md](guidance.md) says, `GLOSSARY.md` for the
 glossary, the decision records for what has already been settled. Where the file
 is absent, say so and name what you read in its place.
 
@@ -100,7 +101,8 @@ Two things carry forward, and both matter later:
 
 A repository's **stand-ins** are what it already holds to measure something in
 place of a person: a demo world, a capture mode, fakes, recorded fixtures. Read
-`CLAUDE.md` and every `docs/agents/*.md` for the ones it names, and take only
+the guidance files, as [guidance.md](guidance.md) says, and every
+`docs/agents/*.md` for the ones it names, and take only
 those: a stand-in guessed from the code, or remembered from an earlier run, is
 not one. Return them as one line, which the run sheet carries:
 
@@ -108,8 +110,9 @@ not one. Return them as one line, which the run sheet carries:
 stand-ins: <name> — measures <what>; cannot reach <what>; `<command>`; <opens a window | headless> | <the next one> …
 ```
 
-Where the repository writes none, the line says so: `stand-ins: none written in
-CLAUDE.md or docs/agents/`. `check-it` and `ask-it` match an item that would
+Where the repository writes none, the line says so and names the guidance files
+it read, as in `stand-ins: none written in AGENTS.md (CLAUDE.md imports it) or
+docs/agents/`. `check-it` and `ask-it` match an item that would
 go to a person unmeasured against this line; a rule that names a stand-in is
 read here, before the moment it applies.
 
