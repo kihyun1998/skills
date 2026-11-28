@@ -430,9 +430,10 @@ test('the worker rules hold the kill and ledger rules only', () => {
   assert.match(worker('taskkill /IM node.exe').message, /^thegraph-herdr worker: .*#144/);
   assert.equal(worker('cargo clean').code, 0);
   assert.equal(worker('claude -p x').code, 0);
-  assert.equal(worker('echo x > C:/Temp/thegraph/run.made.md').code, 2);
-  assert.match(worker('echo x > C:/Temp/thegraph/run.made.md').message, /^thegraph-herdr worker: .*#138/);
-  assert.equal(worker('echo x >> C:/Temp/thegraph/run.made.md').code, 0);
+  assert.equal(worker('echo x > C:/Temp/thegraph/kubeckup-20261128-0912-1a2b3c4d.md.made.md').code, 2);
+  assert.match(worker('echo x > C:/Temp/thegraph/kubeckup-20261128-0912-1a2b3c4d.md.made.md').message, /^thegraph-herdr worker: .*#138/);
+  assert.equal(worker('echo x >> C:/Temp/thegraph/kubeckup-20261128-0912-1a2b3c4d.md.made.md').code, 0);
+  assert.equal(worker('rm C:/Temp/thegraph/kubeckup-20261128-0912-1a2b3c4d.md.made.md.made.md').code, 0);
   assert.equal(decide(JSON.stringify({ tool_input: { command: 'ls' } }), { rules: ['kill'] }).code, 0);
 });
 
@@ -559,14 +560,24 @@ test('the tracker rule is check-it-reviewer\'s, not a worker\'s', () => {
   assert.deepEqual(run('gh issue comment 1 -b x', 'C:/Users/me', { rules: ['kill'] }), { code: 0 });
 });
 
-const LEDGERS = ['C:/Temp/thegraph/run.made.md', 'C:/Temp/made-20261124-0949-abcd1234/made.md'];
+const SHEET = 'C:/Temp/thegraph/kubeckup-20261128-0912-1a2b3c4d.md';
+const LEDGERS = [SHEET + '.made.md', 'C:/Temp/made-20261124-0949-abcd1234/made.md', 'C:/Users/me/.claude/x/y/scratchpad/made/made.md'];
+const NOT_LEDGERS = [
+  SHEET + '.made.md.made.md',
+  SHEET.replace('.md', '.182.md') + '.made.md',
+  'C:/Temp/thegraph/run.made.md',
+  'C:/Temp/thegraph/kubeckup-20261128-0912-1a2b3c4.md.made.md',
+  'C:/Temp/thegraph/-20261128-0912-1a2b3c4d.md.made.md',
+  'C:/Temp/thegraph/kubeckup-20261128-1a2b3c4d.md.made.md',
+  'C:/Temp/run/lens.made.md',
+];
 const tool = (tool_name, file_path, rules) =>
   decide(JSON.stringify({ tool_name, cwd: REPO, tool_input: { file_path, content: 'x' } }), { env, fs, ...(rules ? { rules } : {}) });
 const ledgerOnly = (command, tool_name = 'Bash') =>
   decide(JSON.stringify({ tool_name, cwd: 'C:/Temp/run', tool_input: { command } }), { env, fs, rules: ['ledger'] });
 
 test('a Write or Edit on a run ledger is refused, and one on any other file is let through', () => {
-  for (const L of [...LEDGERS, 'C:\\Temp\\thegraph\\run.made.md', 'C:/Temp/thegraph/RUN.MADE.MD']) {
+  for (const L of [...LEDGERS, 'C:\\Temp\\thegraph\\kubeckup-20261128-0912-1a2b3c4d.md.made.md', 'C:/Temp/thegraph/KUBECKUP-20261128-0912-1A2B3C4D.MD.MADE.MD', 'C:/Temp/made-20261124-0949-abcd1234/MADE.MD']) {
     for (const t of ['Write', 'Edit']) {
       const refused = tool(t, L);
       assert.equal(refused.code, 2, t + ' ' + L);
@@ -574,7 +585,7 @@ test('a Write or Edit on a run ledger is refused, and one on any other file is l
       assert.equal(tool(t, L, WORKER_RULES).code, 2, 'worker ' + t + ' ' + L);
     }
   }
-  for (const p of ['C:/Temp/run/lens/report.md', 'C:/Temp/thegraph/run.md', 'C:/Temp/thegraph/run.made/notes.md', 'D:/repo/made.md.bak', 'D:/repo/premade.md']) {
+  for (const p of ['C:/Temp/run/lens/report.md', SHEET, SHEET.replace('.md', '.md.made/notes.md'), 'D:/repo/made.md.bak', 'D:/repo/premade.md', ...NOT_LEDGERS]) {
     assert.deepEqual(tool('Write', p), { code: 0 }, p);
     assert.deepEqual(tool('Edit', p, WORKER_RULES), { code: 0 }, p);
   }
@@ -631,6 +642,47 @@ test('a shell command that rewrites a run ledger is refused, in every form that 
       `'x' | Out-File -FilePath:${L}`,
       `Remove-Item -LiteralPath:${L}`,
     ]) assert.equal(ledgerOnly(c, 'PowerShell').code, 2, c);
+  }
+});
+
+test('a file whose name repeats or misshapes a ledger\'s is no ledger, and is removed or rewritten like any other file (#182)', () => {
+  for (const p of NOT_LEDGERS) {
+    for (const c of [`rm ${p}`, `rm -f "${p}"`, `mv ${p} C:/Temp/run/old.md`, `echo x > ${p}`]) {
+      assert.deepEqual(ledgerOnly(c), { code: 0 }, c);
+      assert.deepEqual(decide(JSON.stringify({ tool_name: 'Bash', cwd: 'C:/Temp/run', tool_input: { command: c } }), { env, fs, rules: WORKER_RULES }), { code: 0 }, 'worker ' + c);
+    }
+    assert.deepEqual(ledgerOnly(`Remove-Item -LiteralPath '${p}'`, 'PowerShell'), { code: 0 }, p);
+    assert.equal(ledgerOnly(`node -e "require('fs').rmSync('${p}')"`).code, 2, 'inline code naming made.md is still refused: ' + p);
+  }
+});
+
+const EXPANDED = [
+  'C:/Temp/thegraph/*.made.md',
+  'C:/Temp/thegraph/*.md.made.md',
+  'C:/Temp/thegraph/kubeckup-*.md.made.md',
+  'C:/Temp/thegraph/kubeckup-2026112?-0912-1a2b3c4d.md.made.md',
+  'C:/Temp/thegraph/kubeckup-[0-9]*.md.made.md',
+  'C:/Temp/thegraph/{kubeckup-20261128-0912-1a2b3c4d,x}.md.made.md',
+  'C:/Temp/thegraph/$SHEET.made.md',
+  'C:/Temp/thegraph/${SHEET}.made.md',
+  'C:/Temp/thegraph/$(cat n).made.md',
+  'C:/Temp/thegraph/`cat n`.made.md',
+  'C:/Temp/made-*/made.md',
+  'C:/Temp/thegraph/*.MD.MADE.MD',
+];
+
+test('a ledger name the shell expands is judged by its ending, as before #182, so a glob or a variable that may name a ledger is refused', () => {
+  for (const p of EXPANDED) {
+    for (const c of [`rm ${p}`, `rm -f "${p}"`, `echo x > ${p}`, `mv C:/Temp/run/new.md ${p}`]) {
+      assert.equal(ledgerOnly(c).code, 2, c);
+      assert.equal(decide(JSON.stringify({ tool_name: 'Bash', cwd: 'C:/Temp/run', tool_input: { command: c } }), { env, fs, rules: WORKER_RULES }).code, 2, 'worker ' + c);
+    }
+    assert.equal(tool('Write', p).code, 2, 'Write ' + p);
+    assert.equal(tool('Edit', p, WORKER_RULES).code, 2, 'worker Edit ' + p);
+  }
+  assert.equal(ledgerOnly('Remove-Item C:/Temp/thegraph/*.made.md', 'PowerShell').code, 2);
+  for (const c of ['rm C:/Temp/run/*.md', 'rm C:/Temp/thegraph/*.made.md.bak', 'rm "$L"', 'echo x > C:/Temp/run/$N.md', `rm ${SHEET}.made.md.made.md`]) {
+    assert.deepEqual(ledgerOnly(c), { code: 0 }, c);
   }
 });
 

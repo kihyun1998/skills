@@ -474,8 +474,10 @@ kinds of call:
   `Stop-Process -Name` (and `spps`, `kill -Name`), `Get-Process` by name piped
   through any stages to `Stop-Process`, and `wmic process` by name. This is the
   one list;
-- one that rewrites a run's ledger, a file named `made.md` or ending
-  `.made.md`, instead of appending to it (#138): a `Write` or `Edit` on it,
+- one that rewrites a run's ledger instead of appending to it (#138), a file
+  named `made.md` or `<repo>-<yyyymmdd>-<hhmm>-<8 hex>.md.made.md` (the run
+  sheet's name as `thegraph` gives it, with `.made.md` added), and no file of
+  any other name (#182): a `Write` or `Edit` on it,
   and in a shell a redirection with `>`, `>|`, `&>` or `>&` to a file,
   `rm`, `mv`, a copy's destination, `sed -i`, `sort -o`, `perl -i` or
   `ruby -i`, `Set-Content`, `Clear-Content`, `tee` or `Out-File` without
@@ -483,7 +485,10 @@ kinds of call:
   inline code (`node -e`, `python -c` and the like) whose code names it, and a
   PowerShell method call that takes it as an argument. `>>`, `Add-Content`,
   `tee -a`, `Out-File -Append`, a read, and its path handed to a script or
-  set in a variable pass. A `thegraph-herdr`
+  set in a variable pass. A path with a glob, a brace, a variable or a
+  command substitution in its file name cannot be read as written, so one
+  ending `made.md` is taken for a ledger (`rm <dir>/*.made.md`). A
+  `thegraph-herdr`
   worker's hook ([scripts/no-image-kill.mjs](scripts/no-image-kill.mjs)) holds
   this rule and the kill rule, and no other.
 

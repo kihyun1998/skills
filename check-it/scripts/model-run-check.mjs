@@ -79,7 +79,11 @@ const FILE_TOOLS = new Set(['Write', 'Edit']);
 const INTERPRETERS = new Set(['node', 'bun', 'deno', 'python', 'python3', 'py', 'perl', 'ruby', 'php']);
 const INLINE_FLAG = /^(-[a-zA-Z]*[ecpEr]|--eval|--print)$/;
 const IN_PLACE = new Set(['perl', 'ruby']);
-const ledgerPath = (word) => /(^|[\\/])([^\\/]*\.)?made\.md$/i.test(word.replace(/[,;)]+$/, ''));
+const LEDGER_NAME = /^(made|.+-\d{8}-\d{4}-[0-9a-f]{8}\.md\.made)\.md$/i;
+const ledgerPath = (word) => {
+  const name = word.replace(/[,;)]+$/, '').split(/[\\/]/).pop();
+  return /^[\w-][\w.-]*$/.test(name) ?LEDGER_NAME.test(name) : /^(.*\.)?made\.md$/i.test(name);
+};
 const namesLedger = (word) => /(^|[^A-Za-z0-9_-])made\.md/i.test(word);
 
 const TRACKERS = new Set(['gh', 'glab']);

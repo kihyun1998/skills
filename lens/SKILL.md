@@ -28,7 +28,7 @@ and runs `git init` in the copy where the probe needs git: a linked worktree's
 `.git` is a file pointing at the reviewed repository's own, so a copy that keeps
 it writes there, and so does a worktree. That copy, and anything the pass
 builds, installs or starts, goes in its own folder in the run folder the brief
-names (where it names none, the run folder those rules fall back to), gets a ledger line when it is made, and is deleted
+names (where it names none, the run folder those rules fall back to), gets a line when it is made in the ledger the brief names, as written (where it names none, the ledger those rules fall back to), and is deleted
 before the report returns, its size in the report, a build inside the copy
 going with it, as
 [`clean-it`'s rules](../clean-it/RULES.md) say. The fork still has editing tools (a

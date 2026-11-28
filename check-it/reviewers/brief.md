@@ -27,9 +27,12 @@ prompt is all you get.
   Stop;`), since the shell goes back to the repository between calls and the
   hook reads what follows a `cd` that could fail as run in the repository.
 - **What you copy, build, install or start follows the cleanup rules** in
-  `{{skills}}/clean-it/RULES.md`: a ledger line when it is made, deleted before
-  your report returns with its size in the report. A build goes inside your
-  copy and goes with it.
+  `{{skills}}/clean-it/RULES.md`: a line in the ledger below when it is made,
+  deleted before your report returns with its size in the report. A build goes
+  inside your copy and goes with it.
+- **The ledger is the path *The ledger* below names, as written.** Build none
+  from the names `clean-it`'s rules give a ledger: a path built from this
+  one is a file no other agent reads (#182).
 - **The ledger is shared by every agent of the run, and only appended to.**
   Add a line with `>>` (`Add-Content` in PowerShell), and never write the
   file whole or edit a line in it, your own included: a deletion is a new line,

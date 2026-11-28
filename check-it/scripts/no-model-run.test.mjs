@@ -50,7 +50,7 @@ test('the hooks still refuse when they are run through a link, as the installed 
 });
 
 test('both hooks refuse a Write, an Edit or a shell rewrite of the run ledger, and let an append through', () => {
-  const ledger = join(tmpdir(), 'thegraph', 'run.made.md');
+  const ledger = join(tmpdir(), 'thegraph', 'kubeckup-20261128-0912-1a2b3c4d.md.made.md');
   const write = (tool_name) => JSON.stringify({ tool_name, cwd: repo, tool_input: { file_path: ledger, content: 'x' } });
   for (const [file, who] of [['no-model-run.mjs', 'check-it-reviewer'], ['no-image-kill.mjs', 'thegraph-herdr worker']]) {
     for (const stdin of [write('Write'), write('Edit'), input(`echo x > "${ledger}"`, tmpdir())]) {
