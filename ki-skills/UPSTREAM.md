@@ -42,7 +42,8 @@ git -C matt log --oneline abeeaf9..origin/main -- skills/engineering/tdd skills/
 ## Changes from upstream
 
 Every file not listed is byte-identical to the commit above. The listed ones differ
-only where a copied skill names itself or another of the sixteen, so the set calls
+where a copied skill names itself or another of the sixteen, and only there except
+where the paragraph after the list says otherwise, so the set calls
 itself and not the upstream skills: the `name:` line, and each such name as a
 slash command, in backticks, or as the name given to the Skill tool, is the
 `ki-` name (`setup-matt-pocock-skills` is `ki-setup`). Prose, titles and
@@ -72,6 +73,19 @@ slash command, in backticks, or as the name given to the Skill tool, is the
 - `ki-improve-codebase-architecture/SKILL.md`
 - `ki-improve-codebase-architecture/HTML-REPORT.md`
 
+Changed beyond names (kihyun1998/skills#160): `ki-setup/SKILL.md` makes the
+root `AGENTS.md` the canonical guidance file, which Codex and Antigravity read and
+Claude Code reads through an `@AGENTS.md` import, where upstream edits whichever
+of `CLAUDE.md` and `AGENTS.md` exists and never creates the other. Exploration
+reads every guidance file at the root and below it; step 4 moves a lone
+`CLAUDE.md`'s common rules to `AGENTS.md` and leaves `@AGENTS.md` plus the
+Claude-only rules, checks that each rule is kept exactly once, never writes
+through a symlink, reports every
+other combination's conflicts without merging, and leaves out the template text
+that names a skill not installed; step 3's draft and step 5's report say what
+step 4 did. Why: a repository with only `CLAUDE.md` stayed unread by Codex and
+Antigravity (#154, decision 12).
+
 Left as upstream, on purpose:
 
 - `research`, `prototype` and `grilling` in `ki-setup/issue-tracker-*.md` and
@@ -80,4 +94,4 @@ Left as upstream, on purpose:
 - `/triage` in `ki-triage/AGENT-BRIEF.md`: an example of a good brief about an
   imagined command, not a call to the skill.
 - No `requires:` key, though `ki-tdd`, `ki-triage`, `ki-grill-with-docs` and others
-  invoke one another: upstream has none, and the copies change only names.
+  invoke one another: upstream has none, and no change from upstream adds one.

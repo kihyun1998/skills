@@ -5,6 +5,10 @@
 > installed, and the catalog calls the `ki-` copies. Both of the reopening grounds
 > below came true (#137). The other calls stand: a folder of its own kind, only the
 > names among the copies renamed, and the commit only, with no sync script.
+>
+> **Amended for kihyun1998/skills#160.** `ki-setup` no longer writes the same files
+> as upstream: it makes `AGENTS.md` the canonical guidance file, as #154's decision 12
+> settled. A copy changed beyond names says what and why in `ki-skills/UPSTREAM.md`.
 
 **Status:** accepted.
 
