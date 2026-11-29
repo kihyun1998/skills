@@ -695,7 +695,7 @@ test('the proving agent on Antigravity writes only under its copy, never through
   }
 });
 
-test('the Antigravity hook reads ~ and $VAR from its own environment, and still judges the repository it was given, not one CLAUDE_PROJECT_DIR names (test double for agy\'s hook input)', (t) => {
+test('the Antigravity hook reads ~ and $VAR from its own environment, and still judges the repository it was given, not one CLAUDE_PROJECT_DIR names (test double for agy\'s hook input)', { skip: process.platform === 'win32' && 'the commands are read as a POSIX shell reads them (platform darwin), and these paths are Windows ones' }, (t) => {
   const { root, repo, folder } = hookPlace(t);
   const env = { HOME: join(root, 'home'), TMPDIR: join(root, 'tmp'), CLAUDE_PROJECT_DIR: join(root, 'elsewhere') };
   const verdict = (command, cwd) => JSON.parse(agyVerdict(hookCall('run_command', { CommandLine: command, Cwd: cwd }), { platform: 'darwin', repo, folder, env })).decision;
