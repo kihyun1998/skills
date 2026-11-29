@@ -1,11 +1,11 @@
 # kihyun-skills
 
-Personal collection of [Claude Code](https://claude.com/claude-code) and [Codex](https://openai.com/codex/) skills.
+Personal collection of [Claude Code](https://claude.com/claude-code), [Codex](https://openai.com/codex/) and [Antigravity](https://antigravity.google/) skills.
 
 Each top-level folder containing a `SKILL.md`, and each such folder inside
 `ki-skills/`, is one skill. This repo is the
 single source of truth; skills become active by linking them into each agent's
-skill directory, where Claude Code and Codex discover them.
+skill directory, where Claude Code, Codex and Antigravity discover them.
 
 ## Skills
 
@@ -50,12 +50,18 @@ skill directory, where Claude Code and Codex discover them.
 
 ## Install
 
-To sync the skills and the mods in one go — `--dry-run` previews both, and
-`--claude` or `--codex` limits the skills to that agent:
+To sync the skills for Claude Code, Codex and Antigravity and the mods in one
+go:
 
 ```sh
-./scripts/sync.sh                  # runs install-skills.sh, then install-mods.sh
+./scripts/sync.sh                  # runs install-skills.sh, install-gemini.sh, then install-mods.sh
 ```
+
+`--claude`, `--codex` or `--antigravity` limits the run to that product's
+targets: `--claude` runs `install-skills.sh --claude` and the mods, which are
+Claude Code plugins; `--codex` runs `install-skills.sh --codex`; `--antigravity`
+runs `install-gemini.sh`. Several can be given together. `--dry-run` previews
+every installer that runs.
 
 Each script below also runs on its own, and takes the flags only it knows.
 
@@ -133,8 +139,7 @@ It links every skill whose install targets allow `antigravity` into
 `~/.gemini/config/skills`, the global skills folder the Antigravity App, CLI and
 IDE all read, and `docs/environment/CLAUDE.md` as `~/.gemini/GEMINI.md`, one of
 the two global rules files all three read. A replaced folder or file goes to
-`~/.gemini/skills-replaced/`. No agent definitions are linked. `sync.sh` does not
-run it yet.
+`~/.gemini/skills-replaced/`. No agent definitions are linked.
 
 It reports, and never touches, even with `--replace-copies`:
 
@@ -212,7 +217,7 @@ Writing one, and the checks: [`herdr-mods/README.md`](herdr-mods/README.md).
 ```
 .
 ├── .claude-plugin/ marketplace.json — generated from mods/ by install-mods; do not edit
-├── scripts/        install scripts — sync.sh runs two: symlink skills, install mods; install-herdr-mods.sh runs alone — and check-links.mjs, which CI runs on every push and pull request
+├── scripts/        install scripts — sync.sh runs three: symlink skills for Claude Code and Codex, for Antigravity, install mods; install-herdr-mods.sh runs alone — and check-links.mjs, which CI runs on every push and pull request
 ├── docs/agents/    config the Matt Pocock engineering skills read for this repo
 ├── AGENTS.md       this repo's guidance, for every coding agent
 ├── CLAUDE.md       `@AGENTS.md`, so Claude Code loads the same guidance
