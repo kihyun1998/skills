@@ -197,7 +197,8 @@ it out. The closing report lists what was removed or edited, or *kept*.
 ## The binding
 
 A map that is only written is pure cost. Bind it before closing, next to the
-hub link in every identity doc the repo has (`CLAUDE.md`, `AGENTS.md`) — and
+hub link in the guidance file [`read-it`'s guidance.md](../read-it/guidance.md) writes a rule to,
+once, so a `CLAUDE.md` that imports `AGENTS.md` carries no second copy — and
 where one already carries a map binding, revise that one rather than adding a
 second:
 

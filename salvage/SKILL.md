@@ -14,7 +14,7 @@ and generates nothing.
 This removes the old one. **The whole job is telling two things apart** — what a
 person sat down and answered, which has to survive, and what was copied out of
 the repository, which is why the old build went. What survives does not all go to
-the same place: some belongs in the new build, some in `CLAUDE.md`, some in a
+the same place: some belongs in the new build, some in the repository's guidance file, some in a
 decision record, and a `theflow.md`'s mostly in the map.
 
 Leave nothing behind. A half-cleared repo is worse than an uncleared one: it has
@@ -154,11 +154,11 @@ Otherwise each part goes where the repositories that did this sent it:
 
 | `theflow.md` part | Goes to |
 |---|---|
-| the project's identity, where the guidance files lack it | `CLAUDE.md` |
+| the project's identity, where the guidance files lack it | the guidance file [`read-it`'s guidance.md](../read-it/guidance.md) writes a rule to |
 | the prior art it cross-checks, Step 1's reference routing | the References in `docs/agents/thegraph.md`, in its shape (*Into the new build* below) |
 | the deliberate divergences | the map, or the record that decided each where one did |
 | the tie-breaker, which source wins where they disagree | the Binding column of those References: a person answered it, layer by layer where it was. An old build's one sentence for a whole repository is still dropped (*Salvage the answers*) |
-| the hidden-state list, branch and PR rules | the map notes they describe; branch and PR rules to `CLAUDE.md` where the guidance files state none |
+| the hidden-state list, branch and PR rules | the map notes they describe; branch and PR rules to that guidance file where the guidance files state none |
 | module map, Step 2's boundary rule, Step 4's proofs, Step 6's surfaces, Step 7's gates, release and downstream loop | the map notes they describe, a territory or an invariant |
 | Step 5's sacred paths, as `theflow.md` itself lists them | map invariant notes: a person answered them, so they are kept. A line that only points at an old build's list leaves that list to *Salvage the answers* |
 | what the repository already states (CI commands, a boundary the guidance files hold, a module list `ls` gives) | dropped, saying where it is stated |
@@ -227,7 +227,7 @@ approval; that approval then shows the file with them filled in. Guessing them i
 the same act as guessing a sacred path, and a spec recorded as an example gets
 written up as a deliberate difference and shipped.
 
-**Into `CLAUDE.md`**: **the seams** — which surfaces are core, which reach the
+**Into the guidance file** `read-it`'s guidance.md writes a rule to: **the seams** — which surfaces are core, which reach the
 core through a declared seam, what a consumer owns by definition. A repository
 states its identity there or it states it nowhere, and that is where these are
 read from now.
@@ -246,7 +246,7 @@ read from now.
 
 - a war-story section goes to `lessons.md`
 - a list of hidden state goes to the map notes it describes
-- issue-reference conventions go to `CLAUDE.md`, as branch and PR rules do
+- issue-reference conventions go to that guidance file, as branch and PR rules do
 - anything else goes to the map note it describes
 
 Where any of these would go to map notes and the repository has no map with

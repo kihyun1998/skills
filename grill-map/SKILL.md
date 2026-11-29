@@ -187,8 +187,8 @@ synced-at line is what update reads from; the date is its fallback when the
 commit is gone.
 
 **Done when** every territory from step 2 has a note, the hub links them all,
-both stamps are written, and every identity doc carries the hub link and the
-[binding](NOTES.md#the-binding) — or, in a repo with no
+both stamps are written, and the guidance file [`read-it`'s guidance.md](../read-it/guidance.md)
+writes a rule to carries the hub link and the [binding](NOTES.md#the-binding), once — or, in a repo with no
 identity doc, the hub says so and the closing report names it.
 
 ### 5. The reading test
@@ -404,7 +404,7 @@ the diff alone. The diff says where to look; the note says what was claimed.
   and a territory that still reaches the fact gains a blast edge to it. Sites
   that could now change apart: each keeps or gains its own line, with no edge.
   Either way the territories' cross-cutting link goes when the note does.
-- **Every identity doc**, changed in the range or not — make sure it carries the
+- **The guidance file `read-it`'s guidance.md writes a rule to**, changed in the range or not — make sure it carries the
   hub link and the [binding](NOTES.md#the-binding), so one missing before the
   range is caught too.
 
@@ -431,7 +431,7 @@ step 3. Keep each invariant's territories and the territories' cross-cutting
 sections pointing at each other.
 
 **Done when** every note named in step 1 has been reread and either changed or
-confirmed unchanged, every identity doc carries the hub link and the binding,
+confirmed unchanged, that guidance file carries the hub link and the binding,
 and no other note was edited in this step except for back-links, the hub's link
 to a note this step wrote, the links a moved path needs, and a fold's edits.
 
