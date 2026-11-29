@@ -109,6 +109,7 @@ const realDeps = {
     pathDirs: (process.env.PATH ?? '').split(delimiter).filter((d) => d !== ''),
     isFile,
     execPath: process.execPath,
+    env: process.env,
   }),
   spawn: spawnRunner,
   node: process.execPath,

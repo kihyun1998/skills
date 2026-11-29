@@ -848,7 +848,7 @@ function message(who, found, root) {
   }
 }
 
-export function decide(stdin, { rules = ALL_RULES, who = 'check-it-reviewer', env = {}, fs = REAL_FS } = {}) {
+export function decide(stdin, { rules = ALL_RULES, who = 'check-it-reviewer', env = {}, fs = REAL_FS, guard = [] } = {}) {
   let input;
   try {
     input = JSON.parse(stdin);
@@ -868,9 +868,11 @@ export function decide(stdin, { rules = ALL_RULES, who = 'check-it-reviewer', en
   if (set.has('repo') && cwd === null) return { code: 2, message: who + ': the call carries no working directory, so whether it runs inside the reviewed repository cannot be told, and it is refused' };
   const rootDir = set.has('repo') ? findRoot(env.CLAUDE_PROJECT_DIR || cwd, fs.exists) : null;
   const drives = /^[A-Za-z]:/.test(rootDir ?? cwd ?? '');
-  const roots = rootDir === null ? [] : protectedRoots(rootDir, fs, drives);
+  const held = set.has('repo') ? guard.map((g) => canonical(g, drives)) : [];
+  const roots = [...(rootDir === null ? [] : protectedRoots(rootDir, fs, drives)), ...held];
   const ctx = { rules: set, roots, env, drives };
   const ps = input.tool_name === 'PowerShell';
   const found = inspect(command, { cwd: cwd === null ? null : canonical(cwd, drives), stack: [], ps }, ctx, 0);
-  return found ? { code: 2, message: message(who, found, rootDir) } : { code: 0 };
+  const where = held.length ? `${rootDir}, or the folder ${guard.join(' or ')} that holds this review's hook` : rootDir;
+  return found ? { code: 2, message: message(who, found, where) } : { code: 0 };
 }

@@ -142,4 +142,5 @@ started in the background is Claude Code's, and does not apply.
 
 Another CLI is one more runner: an entry in the script's runner table, with how
 it is found, started and read, a calling product in its product table, and a
-column this table can name (#141, #158).
+column this table can name (#141, #158); Antigravity is the second
+([antigravity.md](antigravity.md), #162).

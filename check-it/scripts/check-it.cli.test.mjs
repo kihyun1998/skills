@@ -460,3 +460,56 @@ test('the Windows opener, run by PowerShell on a path that is not there, parses 
   assert.doesNotMatch(r.stderr, /ParserError|FullyQualifiedErrorId/);
   assert.match(r.stderr.trim(), /^[^\n]+$/);
 });
+
+function fakeAgy(name, script) {
+  const bin = join(scratch, `agy-${name}`);
+  mkdirSync(bin, { recursive: true });
+  const listing = `if (process.argv[2] === 'models') { console.log('gemini-x-high      Gemini X (High)'); process.exit(0); }`;
+  writeFileSync(join(bin, 'agy'), `#!/usr/bin/env node\n${listing}\n${script}\n`);
+  chmodSync(join(bin, 'agy'), 0o755);
+  return { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` };
+}
+
+test('run from Antigravity, through the real script, starts agy in a hook folder whose deny hook refuses a write and a model run, and saves the response as the report (test double for agy)', { skip: process.platform === 'win32' && 'the agy test double is a POSIX script; agy is agy.exe on Windows' }, (t) => {
+  t.after(() => rmSync(bugReport, { force: true }));
+  const ledger = join(scratch, 'run.made.md');
+  const folder = join(runFolder, 'check-it.bug.agy');
+  const env = fakeAgy('ok', `
+const fs = require('node:fs');
+const { execSync } = require('node:child_process');
+const args = process.argv.slice(2);
+const sent = JSON.parse(fs.readFileSync(0, 'utf8').trim());
+const hooks = JSON.parse(fs.readFileSync('.agents/hooks.json', 'utf8'))['check-it-review'].PreToolUse[0];
+const ask = (name, a) => JSON.parse(execSync(hooks.hooks[0].command, { input: JSON.stringify({ toolCall: { name, args: a }, stepIdx: 1, conversationId: 'c', workspacePaths: [process.cwd()] }), encoding: 'utf8' })).decision;
+const repo = args[args.indexOf('--add-dir') + 1];
+const decisions = {
+  write: ask('write_to_file', { TargetFile: repo + '/src/kept.c', CodeContent: 'x' }),
+  model: ask('run_command', { CommandLine: 'agy -p "find bugs"', Cwd: repo }),
+  hookRewrite: ask('run_command', { CommandLine: 'echo {} > ' + process.cwd() + '/.agents/hooks.json', Cwd: '/' }),
+  read: ask('run_command', { CommandLine: 'git diff HEAD', Cwd: repo }),
+};
+const report = JSON.stringify({ cwd: process.cwd(), mode: args[args.indexOf('--mode') + 1], matcher: hooks.matcher, prompt: sent.event === 'user' && sent.message.content.startsWith('# How you work'), repo, decisions });
+console.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: report, usage: { input_tokens: 1234, output_tokens: 5, cache_read_tokens: 34 } } }));`);
+  const before = existsSync(ledger) ? readFileSync(ledger, 'utf8') : '';
+  const r = call(here, ['run', 'bug', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-x-high', ...brief], repo, env);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /cost: bug on Antigravity gemini-x-high: \d+ s, 1,234 input tokens \(34 cached\), 5 output tokens/);
+  assert.deepEqual(JSON.parse(readFileSync(bugReport, 'utf8')), {
+    cwd: folder, mode: 'plan', matcher: '*', prompt: true, repo: top,
+    decisions: { write: 'deny', model: 'deny', hookRewrite: 'deny', read: 'auto_approve' },
+  });
+  assert.ok(!existsSync(folder));
+  const added = readFileSync(ledger, 'utf8').slice(before.length).split('\n').filter((l) => l !== '');
+  assert.equal(added[0], `${folder} | check-it run bug | hook folder | step end`);
+  assert.match(added[1], /check-it\.bug\.agy \| deleted, /);
+});
+
+test('run from Antigravity, through the real script, reports a run that ends without SUCCESS as not run and saves nothing (test double for agy)', { skip: process.platform === 'win32' && 'the agy test double is a POSIX script; agy is agy.exe on Windows' }, () => {
+  const env = fakeAgy('waiting', `
+console.log(JSON.stringify({ event: 'result', result: { status: 'WAITING', response: 'Implementation Plan: ...', usage: { input_tokens: 1, output_tokens: 1 } } }));`);
+  const r = call(here, ['run', 'bug', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-x-high', ...brief], repo, env);
+  assert.equal(r.status, 4, r.stderr);
+  assert.match(r.stderr, /^check-it: Antigravity exited 0 on bug but gave no report \(status WAITING\)\. Antigravity has no other product to fall back to, so report bug as not run, never as passed\n$/);
+  assert.ok(!existsSync(bugReport));
+  assert.ok(!existsSync(join(runFolder, 'check-it.bug.agy')));
+});

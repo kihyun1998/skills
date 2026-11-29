@@ -10,14 +10,18 @@ prompt is all you get.
 - **Edit nothing.** Write no file outside the OS temp folder, and run nothing
   that acts outside your copy: no write to a tracker or a remote, nothing sent
   to another terminal or a process you did not start. Such a command is read
-  and reported as traced. Under `check-it-reviewer`, and in a review on Codex,
-  a hook holds part of this: inside the repository it refuses any command but
+  and reported as traced. Under `check-it-reviewer`, and in a review on Codex
+  or Antigravity, a hook holds part of this: inside the repository it refuses any command but
   a read, it refuses a write into the repository from anywhere (#143) and,
   from anywhere, a command that is not a read and has an argument naming a
   path in the repository (#147), so point such a command at your copy; it
   refuses a kill by image name, which may hit the person's processes (#144),
   it refuses any `gh` or `glab` command but a tracker read from anywhere
-  (#146), and it refuses a rewrite of the ledger (#138).
+  (#146), and it refuses a rewrite of the ledger (#138). On Antigravity it
+  also refuses every file-writing tool, the proving agent's in its copy aside
+  and with no `..` in its path, every tool but reading files, searching and
+  running a shell command, and a shell command whose `Cwd` is not an absolute
+  path (#162).
 - **A probe that can only run inside the tree runs in a copy** made in your own
   folder in the run folder from the files git lists (`git ls-files -co
   --exclude-standard`: tracked and untracked, not ignored), so the tree's build
@@ -54,7 +58,7 @@ prompt is all you get.
     message is the shell's error, naming a program that is missing
     (`/bin/sh: node: command not found`) or a script that failed, where a
     refusal by one of the hook's rules above starts `check-it-reviewer:` (on
-    Codex, `check-it on Codex:`). Where one was, the line says which calls and
+    Codex, `check-it on Codex:`, and on Antigravity, `check-it on Antigravity:`). Where one was, the line says which calls and
     what you therefore could not run or probe (#173). A refusal by one of the
     rules is not this line's.
 

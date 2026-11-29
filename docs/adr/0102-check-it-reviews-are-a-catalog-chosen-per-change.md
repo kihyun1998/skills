@@ -2,7 +2,7 @@
 
 **Status:** accepted. Implements #91; amended for #86, #95, #97, #102, #105,
 #112 and #114, folded for #125 on 2026-11-23 into this one current record, and
-amended since for #140, #141, #146, #138, #149, #150 and #158.
+amended since for #140, #141, #146, #138, #149, #150, #158 and #162.
 The amendment history is in git:
 `git log -p -- docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md`
 shows the record before the fold.
@@ -75,6 +75,18 @@ was decided, on what, and what would reopen it.
   files git lists, the one folder the sandbox lets it write, deleted when the
   run ends; the repository stays read-only and the hook unchanged. The Codex
   column's models are proposals until the real runs confirm them (#169).
+- **Antigravity is the third calling product** (#162). From Antigravity every
+  role runs on Antigravity through `check-it.mjs run`, as a fresh headless
+  `agy` in `--mode plan` with the prompt on stdin, the decision model and the
+  proving agent included, and a failed run is reported as not run, as from
+  Codex. `agy` has no read-only sandbox to hold it, so a `PreToolUse` hook is
+  the boundary: written for the run into a folder the script makes and starts
+  `agy` in, matching every tool, it approves reads, searches and the shell
+  commands `check-it-reviewer`'s decision script lets through, with that
+  folder held as the repository is, and hard-denies every other tool and
+  every file write but the proving agent's in its copy. The Antigravity
+  column's slugs, which carry their effort, are proposals until the real runs
+  confirm them (#169).
 - **How a Codex review is held** (#146): read-only files in Codex's
   `unelevated` Windows sandbox, with command network on, so a reviewer reads
   its tracker with the person's own login; only the core environment, so no
@@ -218,6 +230,18 @@ maintainer was shown:
   sandbox` the profile with that copy as its one `write` path let a write and
   `git init` run there and refused one in the repository, the run folder and
   `/tmp`. Not measured: a real review run from Codex, and Windows.
+- **For Antigravity** (#162): #154's grilling decided the headless `agy` in
+  plan mode with a deny hook and the Antigravity column; at #162's confirm
+  stop the maintainer chose, as for Codex, the proving agent reproducing in a
+  copy the script makes over a static proving agent. Derived at build from
+  Antigravity's documentation read raw on 2026-11-29, `agy` not being
+  installed: a hook loads only from a workspace's `.agents/hooks.json`, the
+  global `~/.gemini/config/hooks.json` or a plugin, so the run writes its own
+  workspace folder; headless `agy` soft-denies a tool its policy would ask
+  about, so the hook answers `auto_approve` to what it allows; and a prompt
+  goes on stdin as a `stream-json` event, since a Windows command line holds
+  32,767 characters. Not measured: any real `agy` run, so whether plan mode
+  offers the shell and the file tools and returns a `SUCCESS` result is open.
 - **For the script** (#114): `check-it` had grown to 673 body lines against the
   repository's 500-line guidance, an agent not following the prose had twice
   been answered with more prose (#87, #92), and #87 measured a quarter of
@@ -251,6 +275,10 @@ The runs, times, tokens and costs behind each are in
   or a pick costing more than the reviews it saves.
 - The real Codex runs (#169) refusing a proposed model, or the proving agent's
   copy failing on a platform's sandbox.
+- The real Antigravity runs (#169) showing plan mode withholding the shell or
+  the file tools, or ending in a plan rather than a report, or another hook's
+  answer overriding this hook's `deny`, or a run with `--sandbox`, which the
+  call does not pass, holding what the hook lets through.
 - #96's measurements, or a later trial, showing a Codex review missing what a
   Claude review of the same change caught, or Codex out of usage printing what
   the script does not read as out of usage.

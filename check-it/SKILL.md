@@ -51,8 +51,8 @@ picks are fixed, and `sweep` (12) runs on the change as it then stands.
 **What each review cost goes in the result**, one line per review that ran,
 and one per call of the decision model: its wall-clock time and its tokens.
 A review or a pick on Claude is an `Agent` call, whose completion reports
-`subagent_tokens` and `duration_ms`; one on Codex has the cost line its
-script prints (*A review on Codex*). A person weighs the pick against these
+`subagent_tokens` and `duration_ms`; one on Codex or Antigravity has the cost
+line its script prints (*A review on Codex*, *A review on Antigravity*). A person weighs the pick against these
 numbers, so a line left out is a call whose cost nobody can weigh.
 
 **A prose change has no gates to run and no round trip to prove**: it runs 2
@@ -142,23 +142,24 @@ and none is pre-ticked.
 
 **Each review runs on a runner and a model fixed for its role and for the
 product calling this skill, whatever model the session runs on** (ADR-0102,
-amended for #86, #141 and #158): a session on a smaller model would otherwise
+amended for #86, #141, #158 and #162): a session on a smaller model would otherwise
 hand its reviews that model too. The calling product is the CLI this skill
-runs in, Claude Code or Codex, and it picks the column; the runner is the CLI
-a review runs in: Claude, through `Agent`, or Codex, through this skill's
-script. Each product completes the check with only its own CLI installed, so
-from Codex every row is Codex.
+runs in, Claude Code, Codex or Antigravity, and it picks the column; the runner
+is the CLI a review runs in: Claude, through `Agent`, or Codex or Antigravity,
+through this skill's script. Each product completes the check with only its
+own CLI installed, so from Codex every row is Codex and from Antigravity every
+row is Antigravity.
 
-| Review | From Claude Code: runner, model, effort | From Codex: runner, model, effort (proposed) |
-|---|---|---|
-| the refactoring reviewer (4) | Claude, Opus 5.5, `medium` | Codex, `gpt-6.1-sol`, `medium` |
-| the spec and rules reviewer (5) | Codex, `gpt-6.1-sol`; falls back to Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` |
-| the bug reviewer (6) | Codex, `gpt-6.1-sol`; falls back to Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` |
-| the security reviewer (7) | Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` |
-| `lens` (8) | Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` |
-| `comment-it` (9) | Codex, `gpt-6-luna`; falls back to Claude, Sonnet 5.5, `medium` | Codex, `gpt-6-luna`, `medium` |
-| the proving agent (11) | Claude, Opus 5.5, `medium` | Codex, `gpt-6.1-sol`, `medium` |
-| the decision model (*Choosing the reviews*) | Claude, Haiku 5.5, `medium` | Codex, `gpt-6-luna`, `medium` |
+| Review | From Claude Code: runner, model, effort | From Codex: runner, model, effort (proposed) | From Antigravity: runner, model (proposed) |
+|---|---|---|---|
+| the refactoring reviewer (4) | Claude, Opus 5.5, `medium` | Codex, `gpt-6.1-sol`, `medium` | Antigravity, `gemini-4-neon-medium` |
+| the spec and rules reviewer (5) | Codex, `gpt-6.1-sol`; falls back to Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
+| the bug reviewer (6) | Codex, `gpt-6.1-sol`; falls back to Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
+| the security reviewer (7) | Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
+| `lens` (8) | Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
+| `comment-it` (9) | Codex, `gpt-6-luna`; falls back to Claude, Sonnet 5.5, `medium` | Codex, `gpt-6-luna`, `medium` | Antigravity, `gemini-4-hydrogen-medium` |
+| the proving agent (11) | Claude, Opus 5.5, `medium` | Codex, `gpt-6.1-sol`, `medium` | Antigravity, `gemini-4-neon-medium` |
+| the decision model (*Choosing the reviews*) | Claude, Haiku 5.5, `medium` | Codex, `gpt-6-luna`, `medium` | Antigravity, `gemini-4-hydrogen-medium` |
 
 **The Codex column is a proposal, to be confirmed** from the real Codex runs
 (#169): each model is one `codex debug models` listed on 2026-11-28
@@ -168,17 +169,32 @@ column's Codex rows already run, and each effort the Claude Code column's.
 Those Codex rows name no effort, so Codex runs them at the model's own
 default.
 
+**The Antigravity column is a proposal too, to be confirmed** from the real
+Antigravity runs (#169), since `agy` is not installed where it was written.
+Each slug is one in the `agy models` listing Antigravity's headless-mode
+documentation prints (read 2026-11-29): the Opus rows on Gemini 4 Neon, the
+model that documentation lists first and its models page calls the default for
+new conversations, and the Sonnet and Haiku rows on Gemini 4 Hydrogen, the one
+its models page offers on every plan and names for fast everyday work, each at
+the Claude Code column's effort. An `agy` slug carries its effort
+(`gemini-4-neon-high`), so these rows name none apart from it. Gemini 4 Neon
+is on Google AI Pro and Ultra only; on another plan the listing does not name
+it, and those rows are refused until the person changes them.
+
 **A Claude row is set on its `Agent` call**, as `model` and `effort`: `model:
 "opus"`, `model: "sonnet"` or `model: "haiku"`, and the effort as the row says. `lens`'s and
 `comment-it`'s frontmatter also names a model, for a caller that runs them with
 `Skill`; here the `Agent` call sets it. **A Codex row from Claude Code falls
 back to the Claude model it names** (*A review on Codex*); a row from Codex has
-no other product to fall back to, so a failed run is reported as not run. From
+no other product to fall back to, so a failed run is reported as not run, and
+so has a row from Antigravity. From
 Claude Code, the proving agent and the decision model run only on Claude: #158
 left the Claude Code route as it was, and whether Claude Code may run them on
-Codex is #164's to decide. From
-Codex they run on Codex, the proving agent in a copy the script makes
-([codex.md](codex.md)). The verify check has no row: it is part
+Codex is #164's to decide, as is any review crossing to another product from
+Codex or Antigravity. From
+Codex they run on Codex and from Antigravity on Antigravity, the proving agent
+in a copy the script makes ([codex.md](codex.md),
+[antigravity.md](antigravity.md)). The verify check has no row: it is part
 of (1), runs the project's own command in this session, and its reading follows
 that project's skill.
 
@@ -193,9 +209,10 @@ changed row takes effect for that run, except
 that an `Agent` call takes only a model alias (`sonnet`, `opus`, `haiku`,
 `fable`), so a Claude model with none cannot go on a row, and a session on another
 Opus version runs the Opus rows on its own version. A Codex model and effort
-are what `codex debug models` lists for that model: the script refuses any
-other before Codex starts and puts no other in its place, so that review is
-not run. The confirm stop says so
+are what `codex debug models` lists for that model, and an Antigravity model
+one `agy models` lists, with no effort apart from its slug: the script refuses
+any other before the runner starts and puts no other in its place, so that
+review is not run. The confirm stop says so
 when it shows the table, and a change asked anyway that cannot apply is
 reported as not applied, with the reason.
 
@@ -205,6 +222,13 @@ reported as not applied, with the reason.
 which from Codex is every row: how that review is started, held, reported and
 costed, when it falls back to its row's Claude model, and what a Codex caller
 does where this file says `Agent` or `Skill`.
+
+### A review on Antigravity
+
+**Read [antigravity.md](antigravity.md) where a review's row names Antigravity
+as its runner**, which from Antigravity is every row: how that review is
+started, held by its deny hook, reported and costed, and what an Antigravity
+caller does where this file says `Agent` or `Skill`.
 
 ### Each review's own brief
 
@@ -325,7 +349,8 @@ is an answer: the run goes on to `sweep` (12) with nothing
 fixed.
 
 **After the answer**, each picked finding is fixed through `make-it`, called
-again with `Skill` (from Codex, as [codex.md](codex.md) says), then `check-it`
+again with `Skill` (from Codex or Antigravity, as [codex.md](codex.md) and
+[antigravity.md](antigravity.md) say), then `check-it`
 is called again the same way for 1 to 3 only: that call starts no decision model, and a review runs again only where a
 fix opened a surface it did not walk (*Going back, and stopping*). The two
 calls are what the thegraph-panel mod reads as the fix and the recheck (#152). **A passed finding the person left
@@ -423,10 +448,10 @@ ADR-0095, ADR-0102), 4 to 9 and 11, and so does the decision model that picks
 them. That is the point: the hand that shaped the change is the worst judge of it. So the brief
 is all it gets: the prompt of a newly started agent (not a fork of this
 conversation, which inherits it), started with `Agent` as `check-it-reviewer`
-on its row's model and effort, or, on a Codex row, by the script (*A review on
-Codex*). **No review starts a model run** (#123, #131), and none writes to a
-tracker (#146); a Codex review is held to both by the same decision script, as
-its Codex hook (*A review on Codex*).
+on its row's model and effort, or, on a Codex or Antigravity row, by the script
+(*A review on Codex*, *A review on Antigravity*). **No review starts a model
+run** (#123, #131), and none writes to a tracker (#146); a Codex or Antigravity
+review is held to both by the same decision script, as its hook.
 That type, [agents/check-it-reviewer.md](agents/check-it-reviewer.md), has no
 `Agent` and no `Skill` tool, and a `PreToolUse` hook on its `Bash`,
 `PowerShell`, `Write` and `Edit` ([scripts/no-model-run.mjs](scripts/no-model-run.mjs), deciding
@@ -519,7 +544,7 @@ until the person is asked, through the question tool where there is one: *open t
 again* (recommended, since the default agent holds `Agent` and `Skill` and only
 its brief stops it using them, ADR-0053), or *run on the default agent this
 once*, which starts each review and the decision model as the default agent
-with the same prompt. The result names each one run that way. A review on Codex needs no type and
+with the same prompt. The result names each one run that way. A review on Codex or Antigravity needs no type and
 starts; where it falls back to Claude, it waits with the Claude reviews. **A session started before the definition
 changed** still starts the type, on the grant it had then. So each review's
 report opens by saying whether `Agent` or `Skill` is in its tool list, and the
@@ -527,7 +552,7 @@ result names each review that had one as run on an older definition or the
 default agent.
 
 **The prompt is what this skill's script prints, handed to `Agent` as it is**,
-or on a Codex row to Codex by the script itself (ADR-0102, amended for #114). Run it in the repository, `<check-it>` being this
+or on a Codex or Antigravity row to that CLI by the script itself (ADR-0102, amended for #114). Run it in the repository, `<check-it>` being this
 skill's folder:
 
 ```
@@ -543,8 +568,8 @@ node <check-it>/scripts/check-it.mjs prompt <review> --issue <issue> [--issue-fi
 - `<issue file>` is the issue's body and its decision comments as the caller
   read them from the tracker, written to the path `name issue --sheet <run
   sheet>` prints (`thegraph` writes it at its confirm stop, with `--child` in
-  a cluster). The script puts it at the end of every review's prompt, Claude's
-  and Codex's, and the brief says it is there, so every review judges
+  a cluster). The script puts it at the end of every review's prompt, Claude's,
+  Codex's and Antigravity's, and the brief says it is there, so every review judges
   against the text the caller confirmed, whether or not it can reach the
   tracker (#146). Pass it wherever it exists; without it the brief tells the
   review to read the tracker.

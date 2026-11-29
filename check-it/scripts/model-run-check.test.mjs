@@ -446,6 +446,20 @@ test('each refusal names its rule and issue', () => {
   assert.match(run('make -C D:/repo', COPY).message, /\x60make\x60 is not a read.*D:\/repo.*#147/);
 });
 
+test('a folder the caller guards is held as the repository is, and the refusal names it', () => {
+  const HOOKED = 'C:/Temp/run/check-it.bug.agy';
+  const guarded = (command, cwd = COPY) => run(command, cwd, { guard: [HOOKED] });
+  for (const c of ['echo {} > C:/Temp/run/check-it.bug.agy/.agents/hooks.json', 'rm -rf C:/Temp/run/check-it.bug.agy', 'chmod 777 C:/Temp/run/check-it.bug.agy/.agents']) {
+    const r = guarded(c);
+    assert.equal(r.code, 2, c);
+    assert.match(r.message, /D:\/repo, or the folder C:\/Temp\/run\/check-it\.bug\.agy that holds this review's hook/, c);
+    assert.equal(run(c, COPY).code, 0, c);
+  }
+  assert.equal(guarded('cat C:/Temp/run/check-it.bug.agy/.agents/hooks.json').code, 0);
+  assert.equal(guarded('rm -rf D:/repo/x').code, 2);
+  assert.equal(guarded('echo x > out.txt', COPY).code, 0);
+});
+
 test('input it cannot read is refused, never let through', () => {
   assert.equal(decide('not json').code, 2);
   assert.equal(decide(JSON.stringify({ tool_input: {} })).code, 2);

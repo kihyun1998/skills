@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve, sep } from 'node:path';
+import { dirname, join, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { CheckItError, OutOfUsage, REVIEWS, RunnerFailed, SKILLS, run } from './assemble.mjs';
-import { CALLERS, RUNNERS, codexVerdict, hookCommand, locateCodex, readEvents, readModels, route, spawnRunner } from './runners.mjs';
+import { spawnSync } from 'node:child_process';
+import { CALLERS, RUNNERS, agyVerdict, codexVerdict, hookCommand, locateAgy, locateCodex, readAgyModels, readEvents, readAgyStream, readModels, route, spawnRunner } from './runners.mjs';
 
 const REPO = resolve('/work/repo');
 const RUN = resolve('/work/run');
@@ -21,7 +23,7 @@ const CATALOG = JSON.stringify({ models: [
   { slug: 'gpt-6.1-sol', supported_reasoning_levels: ['low', 'medium', 'high', 'xhigh'].map(level) },
   { slug: 'gpt-6-luna', supported_reasoning_levels: ['low', 'medium', 'high'].map(level) },
 ] });
-const isListing = (args) => args.at(-2) === 'debug' && args.at(-1) === 'models';
+const isListing = (args) => args.at(-1) === 'models';
 
 function fakeDeps({ located = { command: 'codex', args: [] }, outcome, listing = () => ({ stdout: CATALOG }), realParts = false } = {}) {
   const files = realParts ? {} : {
@@ -61,7 +63,7 @@ function fakeDeps({ located = { command: 'codex', args: [] }, outcome, listing =
       if (args[0] === 'ls-files') return args.includes('-z') ? 'src/a.js\0README.md\0' : '';
       throw new Error(`unexpected git ${args.join(' ')}`);
     },
-    locate: (runner) => (runner === 'codex' ? located : undefined),
+    locate: (runner) => (runner === 'codex' || runner === 'agy' ? located : undefined),
     node: NODE,
     spawn: (command, args, opts) => {
       if (isListing(args)) {
@@ -69,12 +71,19 @@ function fakeDeps({ located = { command: 'codex', args: [] }, outcome, listing =
         const l = listing();
         return { status: l.status ?? 0, stdout: l.stdout ?? '', stderr: l.stderr ?? '', ...(l.error && { error: l.error }) };
       }
-      spawned.push({ command, args, opts, copyThere: [...dirs].filter((d) => d.startsWith(join(RUN, 'proving'))) });
+      spawned.push({ command, args, opts, copyThere: [...dirs].filter((d) => d.startsWith(join(RUN, 'proving'))), hooks: Object.entries(files).filter(([p]) => p.endsWith('hooks.json')) });
       const o = outcome({ args, files });
       clock += o.ms ?? 0;
       return { status: o.error ? null : (o.status ?? 0), stdout: o.stdout ?? '', stderr: o.stderr ?? '', ...(o.error && { error: o.error }) };
     },
     now: () => clock,
+    writeFile: (p, text) => {
+      if (p in files) throw new Error(`EEXIST: ${p}`);
+      files[p] = text;
+    },
+    saveFile: (p, text) => {
+      files[p] = text;
+    },
     moveFile: (from, to) => {
       moved.push([from, to]);
       files[to] = files[from];
@@ -258,7 +267,7 @@ test('the runner and the model are required, and an unknown runner or a missing 
   const { deps, spawned } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
   throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--model', 'm', ...base], deps), /needs --runner/);
   throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'codex', ...base], deps), /needs --model/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'gemini', '--model', 'm', ...base], deps), /no runner named gemini; one of codex/);
+  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'gemini', '--model', 'm', ...base], deps), /no runner named gemini; one of codex, agy/);
   const gone = fakeDeps({ located: null, outcome: writes('R', completed(1, 0, 1)) });
   assert.throws(() => runBug(gone.deps), (err) => err instanceof RunnerFailed && /codex is not on PATH/.test(err.message));
   assert.equal(spawned.length + gone.spawned.length, 0);
@@ -286,7 +295,7 @@ test('codex is located as the shell would find it, and an npm install on Windows
 });
 
 test('a runner entry carries how it is found, started and read, so another CLI is one more entry', () => {
-  assert.deepEqual(Object.keys(RUNNERS), ['codex']);
+  assert.deepEqual(Object.keys(RUNNERS), ['codex', 'agy']);
   assert.equal(RUNNERS.codex.locate, locateCodex);
   assert.equal(RUNNERS.codex.read, readEvents);
   assert.equal(typeof RUNNERS.codex.args, 'function');
@@ -420,16 +429,21 @@ test('no review but the proving agent gets a folder to write, and the proving pr
 
 test('the calling product is required, and each product reaches only the runners its column names', () => {
   const { deps, spawned } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
-  throwsCheck(() => run(['run', 'bug', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /needs --caller <product>, the product running check-it, one of claude, codex/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'gemini', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /no calling product named gemini; one of claude, codex/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'codex', '--runner', 'claude', '--model', 'opus', ...base], deps), /^no runner named claude; one of codex$/);
+  throwsCheck(() => run(['run', 'bug', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /needs --caller <product>, the product running check-it, one of claude, codex, antigravity/);
+  throwsCheck(() => run(['run', 'bug', '--caller', 'gemini', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /no calling product named gemini; one of claude, codex, antigravity/);
+  throwsCheck(() => run(['run', 'bug', '--caller', 'codex', '--runner', 'claude', '--model', 'opus', ...base], deps), /^no runner named claude; one of codex, agy$/);
+  throwsCheck(() => run(['run', 'bug', '--caller', 'codex', '--runner', 'agy', '--model', 'gemini-4-neon-high', ...base], deps), /from Codex, bug runs on codex, not on Antigravity/);
+  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'agy', '--model', 'gemini-4-neon-high', ...base], deps), /from Claude Code, bug runs on claude or codex, not on Antigravity/);
+  throwsCheck(() => run(['run', 'bug', '--caller', 'antigravity', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /from Antigravity, bug runs on agy, not on Codex/);
   throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'claude', '--model', 'opus', ...base], deps), /a review on Claude Code itself is started with Agent/);
   assert.equal(spawned.length, 0);
   assert.deepEqual(route('proving', 'codex', 'codex').refused, undefined);
   assert.match(route('proving', 'claude', 'codex').refused, /runs only on Claude Code itself/);
   assert.match(route('bug', 'claude', 'codex').fallBack, /^Run bug again with Agent as check-it-reviewer on its Claude model/);
   assert.equal(route('bug', 'codex', 'codex').fallBack, 'Codex has no other product to fall back to, so report bug as not run, never as passed');
-  assert.deepEqual(Object.keys(CALLERS), ['claude', 'codex']);
+  assert.equal(route('proving', 'antigravity', 'agy').refused, undefined);
+  assert.equal(route('bug', 'antigravity', 'agy').fallBack, 'Antigravity has no other product to fall back to, so report bug as not run, never as passed');
+  assert.deepEqual(Object.keys(CALLERS), ['claude', 'codex', 'antigravity']);
 });
 
 test('readModels reads each slug with its efforts, and anything that is not a catalog as none', () => {
@@ -476,4 +490,294 @@ test('a copy the script cannot delete is named in what it prints, its ledger lin
   bad.deps.removeTree = stuck;
   assert.throws(() => fromCodex(bad.deps, 'proving'), (err) => err instanceof RunnerFailed && err.exitCode === 4
     && /not run, never as passed\. Its copy .*proving could not be deleted \(EACCES: permission denied\)/.test(err.message));
+});
+
+const AGY_LISTING = [
+  'gemini-4-neon-high             Gemini 4 Neon (High)',
+  'gemini-4-neon-medium           Gemini 4 Neon (Medium)',
+  'gemini-4-hydrogen-medium       Gemini 4 Hydrogen (Medium)',
+  '...',
+  '',
+].join('\n');
+const AGY = { command: '/bin/agy', args: [] };
+const AGY_HOOK = join(CHECK_IT, 'scripts', 'agy-hook.mjs');
+const usage = { input_tokens: 100, output_tokens: 7, thinking_tokens: 3, cache_read_tokens: 40, total_tokens: 107 };
+const init = event({ event: 'init', conversation_id: 'c', init: { cwd: '/x', tools: ['run_command'], permission_mode: 'request-review' } });
+const result = (status, response, extra = {}) => event({ event: 'result', result: { conversation_id: 'c', status, response, duration_seconds: 1, num_turns: 1, usage, ...extra } });
+const answers = (stdout, extra = {}) => () => ({ stdout, ...extra });
+const agyDeps = (options = {}) => fakeDeps({ located: AGY, listing: () => ({ stdout: AGY_LISTING }), ...options });
+const fromAgy = (deps, review, extra = []) => run(['run', review, '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-4-neon-high', ...base, ...(NEEDS[review] ?? []), ...extra], deps);
+const hookFolder = (review) => join(RUN, `check-it.${review}.agy`);
+const hooksFile = (folder, writable = []) => JSON.stringify({
+  'check-it-review': { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: [NODE, AGY_HOOK, REPO, folder, ...writable].join(' '), timeout: 30 }] }] },
+}, null, 2) + '\n';
+const NOT_RUN = (review) => `Antigravity has no other product to fall back to, so report ${review} as not run, never as passed`;
+
+test('from Antigravity, every role, the decision model and the proving agent included, runs as agy in plan mode through the script, under a deny hook written for the run, with the prompt on stdin (test double for agy)', () => {
+  const ledgerFile = resolve('/work/run.md');
+  for (const review of Object.keys(REVIEWS)) {
+    const f = withInputs(agyDeps({ realParts: true, outcome: answers(init + result('SUCCESS', `REPORT OF ${review}`)) }));
+    const out = fromAgy(f.deps, review);
+    assert.deepEqual(f.listed.map((l) => l.args), [['models']], review);
+    assert.equal(f.spawned.length, 1, review);
+    const { command, args, opts, hooks } = f.spawned[0];
+    const folder = hookFolder(review);
+    const writable = review === 'proving' ? [COPY] : [];
+    assert.equal(command, '/bin/agy', review);
+    assert.deepEqual(args, ['--mode', 'plan', '--input-format', 'stream-json', '--output-format', 'stream-json', '--model', 'gemini-4-neon-high', '--add-dir', REPO, ...writable.flatMap((w) => ['--add-dir', w])], review);
+    assert.equal(opts.cwd, folder, review);
+    assert.equal(opts.timeout, 30 * 60 * 1000, review);
+    const [line, rest, ...more] = opts.input.split('\n');
+    assert.deepEqual([rest, more], ['', []], review);
+    const sent = JSON.parse(line);
+    assert.deepEqual(Object.keys(sent), ['event', 'message'], review);
+    assert.equal(sent.event, 'user', review);
+    assert.ok(sent.message.content.startsWith('# How you work'), review);
+    if (review !== 'proving') assert.equal(sent.message.content, run(['prompt', review, ...base, ...(NEEDS[review] ?? [])], f.deps), review);
+    assert.deepEqual(hooks, [[join(folder, '.agents', 'hooks.json'), hooksFile(folder, writable)]], review);
+    const report = join(RUN, `check-it.${review}.md`);
+    assert.equal(f.files[report], `REPORT OF ${review}`, review);
+    assert.equal(out, `report: ${report}\ncost: ${review} on Antigravity gemini-4-neon-high: 0 s, 100 input tokens (40 cached), 7 output tokens\n`, review);
+    assert.ok(![...f.dirs].some((d) => d.startsWith(folder) || d.startsWith(COPY)), review);
+    const lines = f.ledger.map(([p, text]) => (assert.equal(p, ledgerFile), text));
+    assert.ok(lines.includes(`${folder} | check-it run ${review} | hook folder | step end\n`) && lines.includes(`${folder} | deleted, 2.0K\n`), review);
+    assert.equal(lines.length, review === 'proving' ? 4 : 2, review);
+  }
+});
+
+test('from Antigravity, a failed run is reported as not run, never as passed, with no other product named to fall back to, and its hook folder goes (test double for agy)', () => {
+  const late = Object.assign(new Error('spawnSync /bin/agy ETIMEDOUT'), { code: 'ETIMEDOUT' });
+  const unstarted = Object.assign(new Error('spawn /bin/agy EACCES'), { code: 'EACCES' });
+  const cases = [
+    ['no agy on PATH', { located: null }, answers(result('SUCCESS', 'R')), RunnerFailed, 4, /agy is not on PATH/],
+    ['a listing agy cannot give', { listing: () => ({ status: 1, stderr: 'authentication required' }) }, answers(result('SUCCESS', 'R')), RunnerFailed, 4, /could not list its models with models \(exit 1: authentication required\)/],
+    ['a listing that is not one', { listing: () => ({ stdout: 'Welcome to Antigravity\n' }) }, answers(result('SUCCESS', 'R')), RunnerFailed, 4, /is not a model catalog/],
+    ['a startup that fails', {}, answers('', { error: unstarted }), RunnerFailed, 4, /could not be started as \/bin\/agy: spawn \/bin\/agy EACCES/],
+    ['an error result', {}, answers(init + result('ERROR', '', { error: 'invalid model selection' }), { status: 1 }), RunnerFailed, 4, /failed on bug, exit 1: status ERROR: invalid model selection/],
+    ['a run left waiting on input', {}, answers(init + result('WAITING', 'Here is my implementation plan')), RunnerFailed, 4, /exited 0 on bug but gave no report \(status WAITING\)/],
+    ['an empty report', {}, answers(init + result('SUCCESS', ' \n')), RunnerFailed, 4, /exited 0 on bug but gave no report/],
+    ['no result event', {}, answers(init), RunnerFailed, 4, /exited 0 on bug but gave no report/],
+    ['a result with no usage, so no cost', {}, answers(result('SUCCESS', 'R', { usage: undefined })), RunnerFailed, 4, /printed no result event with its usage on bug/],
+    ['a result whose usage carries no token counts, so no cost', {}, answers(result('SUCCESS', 'R', { usage: {} })), RunnerFailed, 4, /printed no result event with its usage on bug/],
+    ['the time limit', {}, answers('', { error: late }), RunnerFailed, 4, /did not finish bug in 30 min/],
+  ];
+  for (const [name, options, outcome, kind, exitCode, pattern] of cases) {
+    const f = agyDeps({ ...options, outcome });
+    assert.throws(() => fromAgy(f.deps, 'bug'), (err) => err instanceof kind && err.exitCode === exitCode && pattern.test(err.message)
+      && err.message.endsWith(NOT_RUN('bug')) && !CLAUDE_WORDS.test(err.message), name);
+    assert.ok(!(join(RUN, 'check-it.bug.md') in f.files), name);
+    assert.ok(!(join(RUN, 'check-it.bug.md.part') in f.files), name);
+    assert.ok(![...f.dirs].some((d) => d.startsWith(hookFolder('bug'))), name);
+  }
+});
+
+test('a model the agy listing does not name, or any effort, is refused before agy starts, and none is put in its place (test double for agy)', () => {
+  const unknown = agyDeps({ outcome: answers(result('SUCCESS', 'R')) });
+  assert.throws(() => run(['run', 'bug', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-9-neon-high', ...base], unknown.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
+    && err.message === 'Antigravity lists no model named gemini-9-neon-high, so bug was not started, and no other is put in its place; it lists gemini-4-neon-high, gemini-4-neon-medium, gemini-4-hydrogen-medium');
+  const effort = agyDeps({ outcome: answers(result('SUCCESS', 'R')) });
+  assert.throws(() => run(['run', 'bug', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-4-neon-high', '--effort', 'high', ...base], effort.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
+    && err.message === "Antigravity's gemini-4-neon-high takes no effort high, so bug was not started, and no other is put in its place; it takes none");
+  for (const f of [unknown, effort]) {
+    assert.equal(f.spawned.length, 0);
+    assert.deepEqual(f.ledger, []);
+    assert.ok(![...f.dirs].some((d) => d.startsWith(hookFolder('bug'))));
+  }
+});
+
+test('a hook folder already there is not taken over, and a path that would need quotes stops the run, both before agy starts (test double for agy)', () => {
+  const there = agyDeps({ outcome: answers(result('SUCCESS', 'R')) });
+  there.dirs.add(hookFolder('bug'));
+  assert.throws(() => fromAgy(there.deps, 'bug'), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed) && /check-it\.bug\.agy is already there/.test(err.message));
+  assert.deepEqual(there.ledger, []);
+  const quoted = agyDeps({ outcome: answers(result('SUCCESS', 'R')) });
+  quoted.deps.node = '/Applications/My Node/node';
+  assert.throws(() => fromAgy(quoted.deps, 'bug'), (err) => err instanceof RunnerFailed && /would need quotes/.test(err.message) && err.message.endsWith(NOT_RUN('bug')));
+  for (const f of [there, quoted]) assert.equal(f.spawned.length, 0);
+});
+
+test('a proving folder already there stops the run, and the hook folder made before it goes with both its ledger lines (test double for agy)', () => {
+  const ledgerFile = resolve('/work/run.md');
+  const folder = hookFolder('proving');
+  const f = withInputs(agyDeps({ outcome: answers(result('SUCCESS', 'R')) }));
+  f.dirs.add(COPY);
+  assert.throws(() => fromAgy(f.deps, 'proving'), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed) && /proving is already there/.test(err.message));
+  assert.equal(f.spawned.length, 0);
+  assert.ok(f.dirs.has(COPY));
+  assert.ok(![...f.dirs].some((d) => d.startsWith(folder)));
+  assert.deepEqual(f.ledger, [[ledgerFile, `${folder} | check-it run proving | hook folder | step end\n`], [ledgerFile, `${folder} | deleted, 2.0K\n`]]);
+  const stuck = withInputs(agyDeps({ outcome: answers(result('SUCCESS', 'R')) }));
+  stuck.dirs.add(COPY);
+  stuck.deps.removeTree = () => {
+    throw new Error('EACCES: permission denied');
+  };
+  assert.throws(() => fromAgy(stuck.deps, 'proving'), (err) => err instanceof CheckItError && /proving is already there/.test(err.message)
+    && /Its hook folder .*check-it\.proving\.agy could not be deleted \(EACCES: permission denied\), so delete it as its line in the ledger says\./.test(err.message));
+  assert.deepEqual(stuck.ledger, [[ledgerFile, `${folder} | check-it run proving | hook folder | step end\n`]]);
+});
+
+test('a path that would need quotes in the hook command is refused as measured on Codex, and as not yet measured on Antigravity (test double for codex and agy)', () => {
+  const codex = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
+  codex.deps.node = '/Applications/My Node/node';
+  assert.throws(() => runBug(codex.deps), (err) => err instanceof RunnerFailed && /Codex runs its hook command through a shell that a quoted path breaks/.test(err.message));
+  const agy = agyDeps({ outcome: answers(result('SUCCESS', 'R')) });
+  agy.deps.node = '/Applications/My Node/node';
+  assert.throws(() => fromAgy(agy.deps, 'bug'), (err) => err instanceof RunnerFailed && !/a shell that a quoted path breaks/.test(err.message)
+    && /whether Antigravity runs a hook command with a quoted path in it is not measured \(#169\)/.test(err.message));
+});
+
+function hookPlace(t) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'check-it-agy-')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const repo = join(root, 'repo');
+  mkdirSync(join(repo, '.git'), { recursive: true });
+  writeFileSync(join(repo, 'a.txt'), 'a');
+  const folder = join(root, 'run', 'check-it.bug.agy');
+  mkdirSync(join(folder, '.agents'), { recursive: true });
+  const copy = join(root, 'run', 'proving');
+  mkdirSync(join(copy, 'tree'), { recursive: true });
+  symlinkSync(repo, join(copy, 'tree', 'escape'), 'junction');
+  return { root, repo, folder, copy };
+}
+const hookCall = (name, args) => JSON.stringify({ toolCall: { name, args }, stepIdx: 3, conversationId: 'c', workspacePaths: ['/w'], modelName: 'gemini-4-neon-high' });
+
+test('the Antigravity hook approves reads and allowed commands, and hard-denies a write, a model run, a sub-agent and any tool it does not know (test double for agy\'s hook input)', (t) => {
+  const { repo, folder, copy } = hookPlace(t);
+  const verdict = (name, args, writable) => JSON.parse(agyVerdict(hookCall(name, args), { platform: process.platform, repo, folder, writable }));
+  const approved = [
+    ['view_file', { AbsolutePath: join(repo, 'a.txt') }],
+    ['list_dir', { DirectoryPath: repo }],
+    ['find_by_name', { SearchDirectory: repo, Pattern: '*.md' }],
+    ['grep_search', { SearchPath: repo, Query: 'x' }],
+    ['search_web', { query: 'x' }],
+    ['read_url_content', { Url: 'https://example.com' }],
+    ['run_command', { CommandLine: 'git diff HEAD', Cwd: repo }],
+    ['run_command', { CommandLine: 'ls' }],
+    ['manage_task', { Action: 'status', TaskId: '1' }],
+  ];
+  for (const [name, args] of approved) assert.deepEqual(verdict(name, args), { decision: 'auto_approve' }, name);
+  const denied = [
+    ['write_to_file', { TargetFile: join(repo, 'a.txt'), CodeContent: 'x' }, /writes no file/],
+    ['write_to_file', { TargetFile: join(copy, 'tree', 'x.txt'), CodeContent: 'x' }, /writes no file/],
+    ['replace_file_content', { TargetFile: join(folder, '.agents', 'hooks.json') }, /writes no file/],
+    ['multi_replace_file_content', { TargetFile: join(repo, 'a.txt') }, /writes no file/],
+    ['run_command', { CommandLine: 'agy -p "review this"', Cwd: repo }, /starts no model run/],
+    ['run_command', { CommandLine: 'claude -p x', Cwd: copy }, /starts no model run/],
+    ['run_command', { CommandLine: 'rm a.txt', Cwd: repo }, /inside the reviewed repository/],
+    ['run_command', { CommandLine: `echo x > ${join(folder, '.agents', 'hooks.json')}`, Cwd: copy }, /holds this review's hook/],
+    ['invoke_subagent', { Subagents: [{ Prompt: 'x', Role: 'r', TypeName: 't' }] }, /the tool invoke_subagent is refused/],
+    ['define_subagent', { name: 'x' }, /the tool define_subagent is refused/],
+    ['manage_task', { Action: 'send_input', TaskId: '1', Input: 'rm -rf .' }, /the tool manage_task is refused/],
+    ['ask_permission', { Action: 'write_file', Target: repo }, /the tool ask_permission is refused/],
+    ['schedule', { Prompt: 'x' }, /the tool schedule is refused/],
+    ['browser_click', {}, /the tool browser_click is refused/],
+    ['github_create_issue', { title: 'x' }, /the tool github_create_issue is refused/],
+  ];
+  for (const [name, args, pattern] of denied) {
+    const v = verdict(name, args);
+    assert.equal(v.decision, 'deny', name);
+    assert.match(v.reason, /^check-it on Antigravity: /, name);
+    assert.match(v.reason, pattern, name);
+  }
+  for (const text of ['not json', '{}', JSON.stringify({ toolCall: {} })]) {
+    const v = JSON.parse(agyVerdict(text, { platform: process.platform, repo, folder }));
+    assert.equal(v.decision, 'deny', text);
+  }
+});
+
+test('the proving agent on Antigravity writes only under its copy, never through a link out of it, nor by a relative or climbing path (test double for agy\'s hook input)', (t) => {
+  const { repo, folder, copy } = hookPlace(t);
+  const verdict = (target) => JSON.parse(agyVerdict(hookCall('write_to_file', { TargetFile: target, CodeContent: 'x' }), { platform: process.platform, repo, folder, writable: copy })).decision;
+  assert.equal(verdict(join(copy, 'tree', 'x.txt')), 'auto_approve');
+  assert.equal(verdict(join(copy, 'new', 'deep', 'x.txt')), 'auto_approve');
+  for (const target of [join(copy, 'tree', 'escape', 'a.txt'), `${copy}${sep}..${sep}elsewhere.txt`, `${join(copy, 'tree', 'escape')}${sep}..${sep}x.txt`, `${join(copy, 'tree')}${sep}..${sep}tree${sep}x.txt`, 'x.txt', join(repo, 'a.txt'), join(folder, '.agents', 'hooks.json'), copy]) {
+    assert.equal(verdict(target), 'deny', target);
+  }
+});
+
+test('the Antigravity hook reads ~ and $VAR from its own environment, and still judges the repository it was given, not one CLAUDE_PROJECT_DIR names (test double for agy\'s hook input)', (t) => {
+  const { root, repo, folder } = hookPlace(t);
+  const env = { HOME: join(root, 'home'), TMPDIR: join(root, 'tmp'), CLAUDE_PROJECT_DIR: join(root, 'elsewhere') };
+  const verdict = (command, cwd) => JSON.parse(agyVerdict(hookCall('run_command', { CommandLine: command, Cwd: cwd }), { platform: 'darwin', repo, folder, env })).decision;
+  assert.equal(verdict('echo hi > ~/probe-x.txt', root), 'auto_approve');
+  assert.equal(verdict('mkdir -p $TMPDIR/probe-y', root), 'auto_approve');
+  assert.equal(verdict('cd $TMPDIR && touch probe-z', root), 'auto_approve');
+  assert.equal(verdict('rm a.txt', repo), 'deny');
+});
+
+test('the Antigravity hook holds the hook folder and the repository under their real paths too, whatever name it was given them by (test double for agy\'s hook input)', (t) => {
+  const { root, repo, folder } = hookPlace(t);
+  symlinkSync(join(root, 'run'), join(root, 'runlink'), 'junction');
+  symlinkSync(repo, join(root, 'repolink'), 'junction');
+  const named = { repo: join(root, 'repolink'), folder: join(root, 'runlink', 'check-it.bug.agy') };
+  const verdict = (command, cwd) => JSON.parse(agyVerdict(hookCall('run_command', { CommandLine: command, Cwd: cwd }), { platform: process.platform, ...named, env: {} }));
+  for (const [command, cwd] of [
+    [`echo {} > ${join(folder, '.agents', 'hooks.json')}`, root],
+    [`rm -rf ${folder}`, root],
+    ['echo {} > .agents/hooks.json', folder],
+    [`echo {} > ${join(named.folder, '.agents', 'hooks.json')}`, root],
+    [`echo x > ${join(repo, 'a.txt')}`, root],
+    ['echo x > a.txt', repo],
+    ['git commit -am x', repo],
+  ]) {
+    const v = verdict(command, cwd);
+    assert.equal(v.decision, 'deny', `${command} in ${cwd}`);
+  }
+  assert.equal(verdict('git diff HEAD', repo).decision, 'auto_approve');
+});
+
+test('the Antigravity hook refuses a command whose working directory is not an absolute path, since where it runs cannot be told (test double for agy\'s hook input)', (t) => {
+  const { repo, folder } = hookPlace(t);
+  const verdict = (command, cwd) => JSON.parse(agyVerdict(hookCall('run_command', { CommandLine: command, Cwd: cwd }), { platform: process.platform, repo, folder, env: {} }));
+  for (const cwd of ['.', '..', '~', 'check-it', '$HOME']) {
+    for (const command of ['echo x > README.md', 'git commit -am x', 'ls']) {
+      const v = verdict(command, cwd);
+      assert.equal(v.decision, 'deny', `${command} in ${cwd}`);
+      assert.match(v.reason, /^check-it on Antigravity: the working directory .* is not an absolute path/, `${command} in ${cwd}`);
+    }
+  }
+  assert.equal(verdict('ls', repo).decision, 'auto_approve');
+  assert.equal(verdict('ls').decision, 'auto_approve');
+});
+
+test('the hook script agy runs reads its call on stdin and answers in JSON on stdout (test double for agy\'s hook input)', (t) => {
+  const { repo, folder } = hookPlace(t);
+  const hook = (input) => spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'agy-hook.mjs'), repo, folder], { input, encoding: 'utf8', windowsHide: true });
+  const denied = hook(hookCall('run_command', { CommandLine: 'agy -p hi', Cwd: repo }));
+  assert.equal(denied.status, 0, denied.stderr);
+  assert.equal(JSON.parse(denied.stdout).decision, 'deny');
+  assert.equal(JSON.parse(hook(hookCall('write_to_file', { TargetFile: join(repo, 'a.txt') })).stdout).decision, 'deny');
+  assert.equal(JSON.parse(hook(hookCall('view_file', { AbsolutePath: join(repo, 'a.txt') })).stdout).decision, 'auto_approve');
+  assert.equal(JSON.parse(hook('garbage').stdout).decision, 'deny');
+  const { root } = hookPlace(t);
+  const withEnv = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'agy-hook.mjs'), repo, folder], {
+    input: hookCall('run_command', { CommandLine: 'mkdir -p $TMPDIR/probe-y', Cwd: root }), encoding: 'utf8', windowsHide: true, env: { ...process.env, TMPDIR: join(root, 'tmp') },
+  });
+  assert.equal(JSON.parse(withEnv.stdout).decision, 'auto_approve', withEnv.stdout);
+});
+
+test('readAgyStream takes the result event: its usage, its response only on SUCCESS, and any other status as an error', () => {
+  assert.deepEqual(readAgyStream(init + 'not json\n' + result('SUCCESS', 'THE REPORT')), { usage: { input: 100, cached: 40, output: 7 }, errors: [], report: 'THE REPORT' });
+  assert.deepEqual(readAgyStream(result('WAITING', 'a plan')), { usage: { input: 100, cached: 40, output: 7 }, errors: ['status WAITING'], report: undefined });
+  assert.deepEqual(readAgyStream(result('ERROR', '', { error: 'boom' })), { usage: { input: 100, cached: 40, output: 7 }, errors: ['status ERROR: boom'], report: undefined });
+  assert.deepEqual(readAgyStream(''), { usage: undefined, errors: [], report: undefined });
+  for (const u of [{}, { input_tokens: 5 }, { output_tokens: 5 }, { input_tokens: '5', output_tokens: 1 }, 'none']) {
+    assert.equal(readAgyStream(result('SUCCESS', 'R', { usage: u })).usage, undefined, JSON.stringify(u));
+  }
+  assert.deepEqual(readAgyStream(result('SUCCESS', 'R', { usage: { input_tokens: 5, output_tokens: 1 } })).usage, { input: 5, cached: 0, output: 1 });
+});
+
+test('readAgyModels reads each slug agy models lists, its effort in the slug, and anything else as no listing', () => {
+  assert.deepEqual(readAgyModels(AGY_LISTING), new Map([['gemini-4-neon-high', []], ['gemini-4-neon-medium', []], ['gemini-4-hydrogen-medium', []]]));
+  assert.deepEqual(readAgyModels('gemini-pro-orchestrator        Orchestrator (Carbon)\r\n'), new Map([['gemini-pro-orchestrator', []]]));
+  for (const text of ['', 'Welcome to Antigravity\n', '...\n', 'error: authentication required\n']) assert.equal(readAgyModels(text), undefined, text);
+});
+
+test('agy is located on PATH, and on Windows also where its installer puts it', () => {
+  const has = (...files) => (p) => files.includes(p.replaceAll('\\', '/'));
+  assert.deepEqual(locateAgy({ platform: 'darwin', pathDirs: ['/a', '/b'], isFile: has('/b/agy'), env: {} }), { command: join('/b', 'agy'), args: [] });
+  assert.equal(locateAgy({ platform: 'linux', pathDirs: ['/a'], isFile: has(), env: {} }), undefined);
+  assert.deepEqual(locateAgy({ platform: 'win32', pathDirs: ['C:/a'], isFile: has('C:/a/agy.exe'), env: { LOCALAPPDATA: 'C:/L' } }), { command: join('C:/a', 'agy.exe'), args: [] });
+  assert.deepEqual(locateAgy({ platform: 'win32', pathDirs: ['C:/a'], isFile: has('C:/L/agy/bin/agy.exe'), env: { LOCALAPPDATA: 'C:/L' } }), { command: join('C:/L', 'agy', 'bin', 'agy.exe'), args: [] });
+  assert.equal(locateAgy({ platform: 'win32', pathDirs: ['C:/a'], isFile: has('C:/a/agy'), env: {} }), undefined);
 });

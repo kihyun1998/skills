@@ -626,19 +626,26 @@ function checkModel(runner, located, review, opts, repo, deps, failed) {
 
 const sizeText = (bytes) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 ** 2 ? `${(bytes / 1024).toFixed(1)}K` : `${(bytes / 1024 ** 2).toFixed(1)}M`);
 
-function fillCopy(repo, { folder, tree }, ledger, deps) {
-  deps.appendFile(ledger, `${folder} | check-it run proving | copy | step end\n`);
+function fillCopy(repo, tree, deps) {
   deps.makeDir(tree);
   for (const p of zsplit(deps.git(repo, ['ls-files', '-co', '--exclude-standard', '-z']))) deps.copyEntry(join(repo, p), join(tree, p));
 }
 
-function removeCopy(folder, ledger, deps) {
+function removeMade(folder, what, ledger, deps) {
   try {
     const bytes = deps.removeTree(folder);
     deps.appendFile(ledger, `${folder} | deleted, ${sizeText(bytes)}\n`);
     return '';
   } catch (err) {
-    return ` Its copy ${folder} could not be deleted (${err.message}), so delete it as its line in the ledger says.`;
+    return ` Its ${what} ${folder} could not be deleted (${err.message}), so delete it as its line in the ledger says.`;
+  }
+}
+
+function fillHookFolder(folder, files, deps) {
+  for (const [rel, text] of Object.entries(files)) {
+    const path = join(folder, rel);
+    deps.makeDir(dirname(path));
+    deps.writeFile(path, text);
   }
 }
 
@@ -650,7 +657,8 @@ export function runReview(review, opts, deps) {
   if (refused) fail(refused);
   const spec = REVIEWS[review];
   const repo = repoRoot(opts, deps);
-  const copy = spec?.copy && { folder: join(runFolderOf(opts, deps), 'proving') };
+  const runFolder = runFolderOf(opts, deps);
+  const copy = spec?.copy && { folder: join(runFolder, 'proving') };
   if (copy) copy.tree = join(copy.folder, 'tree');
   const prompt = assemblePrompt(review, opts, deps, copy);
   const ledger = resolve(deps.cwd, opts.ledger);
@@ -666,21 +674,37 @@ export function runReview(review, opts, deps) {
   if (!located) failed(`${opts.runner} is not on PATH, so ${review} did not run on ${runner.name}`);
   checkModel(runner, located, review, opts, repo, deps, failed);
   deps.removeFile(part);
-  const hook = runner.hook?.({ node: deps.node, skills: deps.skills });
-  if (runner.hook && hook === undefined) failed(`${runner.name} runs its hook command through a shell that a quoted path breaks, and the path of ${deps.node} or of the skills folder ${deps.skills} would need quotes, so ${review} did not run on ${runner.name}`);
-  if (copy && !deps.makeFolder(copy.folder)) fail(`${copy.folder} is already there, made by another proving run or left by one that did not end; run proving again once that run has ended, or delete the folder as its line in the ledger says`);
+  const folder = runner.folder && join(runFolder, `${basename(report).replace(/\.md$/, '')}.agy`);
+  const hook = runner.hook?.({ node: deps.node, skills: deps.skills, repo, folder, writable: copy?.folder });
+  if (runner.hook && hook === undefined) failed(`${runner.name} ${runner.quoting}, and the path of ${deps.node}, of the skills folder ${deps.skills}${folder ? `, of the repository ${repo} or of the run folder ${runFolder}` : ''} would need quotes, so ${review} did not run on ${runner.name}`);
+  const toMake = [
+    ...(folder ? [{ path: folder, what: 'hook folder', by: `check-it run ${review}`, other: `another run of ${review}`, again: review, fill: () => fillHookFolder(folder, runner.folder(hook), deps) }] : []),
+    ...(copy ? [{ path: copy.folder, what: 'copy', by: 'check-it run proving', other: 'another proving run', again: 'proving', fill: () => fillCopy(repo, copy.tree, deps) }] : []),
+  ];
+  const made = [];
+  const removeAll = () => made.reverse().map((m) => removeMade(m.path, m.what, ledger, deps)).join('');
+  for (const m of toMake) {
+    if (!deps.makeFolder(m.path)) {
+      const gone = removeAll();
+      fail(`${m.path} is already there, made by ${m.other} or left by one that did not end; run ${m.again} again once that run has ended, or delete the folder as its line in the ledger says${gone && `.${gone}`}`);
+    }
+    deps.appendFile(ledger, `${m.path} | ${m.by} | ${m.what} | step end\n`);
+    made.push(m);
+  }
   const start = deps.now();
   let r;
   try {
-    if (copy) fillCopy(repo, copy, ledger, deps);
-    r = deps.spawn(located.command, [...located.args, ...runner.args({ model: opts.model, effort: opts.effort, tree: repo, report: part, hook, writable: copy?.folder })], { cwd: repo, input: prompt, timeout: runner.timeoutMs });
+    for (const m of made) m.fill();
+    const args = runner.args({ model: opts.model, effort: opts.effort, tree: repo, report: part, hook, writable: copy?.folder });
+    r = deps.spawn(located.command, [...located.args, ...args], { cwd: folder ?? repo, input: runner.input ? runner.input(prompt) : prompt, timeout: runner.timeoutMs });
   } finally {
-    if (copy) left = removeCopy(copy.folder, ledger, deps);
+    left = removeAll();
   }
   const seconds = Math.round((deps.now() - start) / 1000);
   if (r.error?.code === 'ETIMEDOUT') failed(`${runner.name} did not finish ${review} in ${runner.timeoutMs / 60000} min, so it was stopped`);
   if (r.error) failed(`${runner.name} could not be started as ${located.command}: ${r.error.message}`);
-  const { usage, errors } = runner.read(r.stdout ?? '');
+  const { usage, errors, report: given } = runner.read(r.stdout ?? '');
+  if (given !== undefined && given.trim() !== '') deps.saveFile(part, given);
   const text = deps.isFile(part) ? deps.readFile(part) : '';
   if (r.status !== 0 || text.trim() === '') {
     const said = [...errors, (r.stderr ?? '').trim()].filter((s) => s !== '');
@@ -691,9 +715,9 @@ export function runReview(review, opts, deps) {
     }
     const last = errors.at(-1) ?? (r.stderr ?? '').trim().slice(-2000);
     if (r.status !== 0) failed(`${runner.name} failed on ${review}, exit ${r.status}: ${last || 'it said nothing'}`);
-    failed(`${runner.name} exited 0 on ${review} but wrote no report at ${part}`);
+    failed(`${runner.name} exited 0 on ${review} but ${runner.writesReport ? `wrote no report at ${part}` : 'gave no report'}${errors.length ? ` (${last})` : ''}`);
   }
-  if (!usage) failed(`${runner.name} printed no turn.completed event on ${review}, so its cost is unknown and the run did not finish`);
+  if (!usage) failed(`${runner.name} printed no ${runner.usageEvent} on ${review}, so its cost is unknown and the run did not finish`);
   deps.moveFile(part, report);
   return `report: ${report}\ncost: ${review} on ${runner.name} ${opts.model}${opts.effort === undefined ? '' : ` ${opts.effort}`}: ${seconds} s, ${count(usage.input)} input tokens (${count(usage.cached)} cached), ${count(usage.output)} output tokens\n${left && `left: ${left.trim()}\n`}`;
 }
