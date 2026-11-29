@@ -288,3 +288,28 @@ test('prunes a link into ki-skills/ whose skill is gone', (t) => {
 function lstatSafe(p) {
   try { return lstatSync(p); } catch { return null; }
 }
+
+test('a backup whose name and stamp are taken goes beside it, never over or into it', (t) => {
+  const home = mkdtempSync(join(tmpdir(), 'install-skills-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const bin = join(home, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'date'), '#!/bin/sh\necho 20260101-000000\n');
+  chmodSync(join(bin, 'date'), 0o755);
+  const replaced = join(home, '.codex', 'skills-replaced');
+  mkdirSync(join(replaced, 'ki-tdd-20260101-000000'), { recursive: true });
+  writeFileSync(join(replaced, 'ki-tdd-20260101-000000', 'SKILL.md'), 'old');
+  writeFileSync(join(replaced, 'AGENTS.md-20260101-000000'), 'old instructions');
+  mkdirSync(join(home, '.agents', 'skills', 'ki-tdd'), { recursive: true });
+  writeFileSync(join(home, '.agents', 'skills', 'ki-tdd', 'SKILL.md'), 'mine');
+  writeFileSync(join(home, '.codex', 'AGENTS.md'), 'my instructions');
+  const r = spawnSync('bash', [script, '--codex', '--replace-copies'], { encoding: 'utf8', env: { ...process.env, HOME: home, CODEX_HOME: join(home, '.codex'), PATH: `${bin}:${process.env.PATH}` } });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.equal(readFileSync(join(replaced, 'ki-tdd-20260101-000000', 'SKILL.md'), 'utf8'), 'old');
+  assert.ok(!existsSync(join(replaced, 'ki-tdd-20260101-000000', 'ki-tdd')));
+  assert.equal(readFileSync(join(replaced, 'ki-tdd-20260101-000000-2', 'SKILL.md'), 'utf8'), 'mine');
+  assert.equal(readFileSync(join(replaced, 'AGENTS.md-20260101-000000'), 'utf8'), 'old instructions');
+  assert.equal(readFileSync(join(replaced, 'AGENTS.md-20260101-000000-2'), 'utf8'), 'my instructions');
+  assert.match(r.stdout, /moving the folder to .*ki-tdd-20260101-000000-2 \(not deleted\)/);
+  assert.match(r.stdout, /moving it to .*AGENTS\.md-20260101-000000-2 \(not deleted\)/);
+});

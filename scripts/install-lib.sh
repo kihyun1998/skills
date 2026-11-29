@@ -63,7 +63,7 @@ sync_skills() {
     done
     for target in ${skill_dirs[@]+"${skill_dirs[@]}"}; do
         found=1
-        local name link current verdict state detail stamp backup
+        local name link current verdict state detail backup
         name="${target##*/}"; link="$skills_home/$name"
         if should_install_skill "$target" "$agent"; then
             :
@@ -74,7 +74,7 @@ sync_skills() {
         if [ -e "$link" ]; then
             verdict="$(compare_shadow "$link" "$target")"; state="${verdict%%$'\t'*}"; detail="${verdict#*$'\t'}"; shadowed=$((shadowed + 1)); [ "$state" = identical ] || differing=$((differing + 1))
             if [ "$replace_copies" -eq 0 ]; then echo "  shadow $name - a real folder shadows the repo skill" >&2; echo "         $detail"; echo '         your edits in this repo are NOT live for this skill'; continue; fi
-            stamp="$(date -u +%Y%m%d-%H%M%S)"; backup="$backup_home/$name-$stamp"; echo "  replace $name - $detail"; echo "         moving the folder to $backup (not deleted)"; run mkdir -p "$backup_home"; run mv "$link" "$backup"; run link_dir "$target" "$link" && linked=$((linked + 1)); continue
+            backup="$(free_backup "$backup_home/$name")"; echo "  replace $name - $detail"; echo "         moving the folder to $backup (not deleted)"; run mkdir -p "$backup_home"; run mv "$link" "$backup"; run link_dir "$target" "$link" && linked=$((linked + 1)); continue
         fi
         echo "  link  $name -> $target"; run link_dir "$target" "$link" && linked=$((linked + 1))
     done
@@ -92,8 +92,14 @@ link_file() {
     esac
     [ -L "$link" ] || { echo "  fail  $(basename "$link") - could not link it (on Windows, turn on Developer Mode); skipped" >&2; return 1; }
 }
+free_backup() {
+    local base="$1-$(date -u +%Y%m%d-%H%M%S)" path n=2
+    path="$base"
+    while [ -e "$path" ] || [ -L "$path" ]; do path="$base-$n"; n=$((n + 1)); done
+    printf '%s\n' "$path"
+}
 sync_file() {
-    local source="$1" link="$2" backup_home="$3" name stamp
+    local source="$1" link="$2" backup_home="$3" name backup
     name="$(basename "$link")"
     if [ -L "$link" ]; then
         [ "$(readlink "$link")" = "$source" ] && { echo "  ok    $name - already linked"; return; }
@@ -104,8 +110,8 @@ sync_file() {
             echo "  shadow $name - a real file is there, and it is what loads" >&2
             echo "         re-run with --replace-copies to move it to $backup_home (not deleted)"; return
         fi
-        stamp="$(date -u +%Y%m%d-%H%M%S)"; echo "  replace $name - moving it to $backup_home/$name-$stamp (not deleted)"
-        run mkdir -p "$backup_home"; run mv "$link" "$backup_home/$name-$stamp"
+        backup="$(free_backup "$backup_home/$name")"; echo "  replace $name - moving it to $backup (not deleted)"
+        run mkdir -p "$backup_home"; run mv "$link" "$backup"
     fi
     echo "  link  $name -> $source"; run mkdir -p "$(dirname "$link")"; run link_file "$source" "$link" || true
 }
