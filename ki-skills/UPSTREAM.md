@@ -86,6 +86,10 @@ that names a skill not installed; step 3's draft and step 5's report say what
 step 4 did. Why: a repository with only `CLAUDE.md` stayed unread by Codex and
 Antigravity (#154, decision 12).
 
+Where `AGENTS.md` sits beside a Claude file that does not import it, step 4 puts
+the block in that Claude file, as `read-it`'s `guidance.md` writes a rule there
+(kihyun1998/skills#160's finding 11, kept at its run's ask-it).
+
 Left as upstream, on purpose:
 
 - `research`, `prototype` and `grilling` in `ki-setup/issue-tracker-*.md` and
