@@ -84,7 +84,8 @@ true`), each a call for the person.
 
 ## 3. Confirm
 
-Ask with the question tool, one group at a time, the largest first: all of it,
+Ask as [`thegraph`](../thegraph/SKILL.md)'s *What holds everywhere* says a
+question is put, one group at a time, the largest first: all of it,
 some of it (name which), or none. A worktree with changes, and a process, are
 asked one by one. Nothing is deleted on silence.
 

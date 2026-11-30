@@ -67,7 +67,8 @@ before their yes.
 
 Show the whole draft, every field with its source or its *assumed* mark. Pick
 the two or three questions whose answers would change the screen most and ask
-them one at a time with the question tool, in the order the answers depend on
+them one at a time, as [`thegraph`](../thegraph/SKILL.md)'s *What holds
+everywhere* says a question is put, in the order the answers depend on
 each other, each naming why and how many remain
 ([ADR-0064](../docs/adr/0064-a-human-stop-asks-one-reply-at-a-time.md)). The
 draft stays in view while they are asked: it is what lets the person correct an
