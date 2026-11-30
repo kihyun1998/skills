@@ -126,6 +126,15 @@ evidence:**
 
 ## The rule has a firing mechanism and no check, and those are different things
 
+> **Amended for #165 on 2026-11-30.** A stop names the product's question tool
+> where the product offers one: `AskUserQuestion` in Claude Code,
+> `request_user_input` in Codex's Plan mode, `ask_question` in Antigravity.
+> Where none is offered, the stop writes its questions in plain text, numbered,
+> with a recommendation, and **ends the turn** (#154 decision 7). Ending the turn
+> is the firing mechanism there: prose answered unprompted while the run goes on
+> still does not fire, and a reply that must arrive before anything else runs
+> does. `thegraph`'s *What holds everywhere* holds the rule.
+
 > **Amended 2026-09-03 — this section first said the rule had no firing
 > mechanism, conflating the mechanism with the check.** The stops now name
 > `AskUserQuestion`, which is a firing mechanism in ADR-0039's sense: it is what

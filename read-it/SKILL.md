@@ -140,9 +140,8 @@ that one is theirs to reverse, so carry it forward as theirs and say so.
 ## Restate it, then stop
 
 **Say what you read the issue to be, in your own words, and what this change will
-do — then stop and ask.** Use the tool that renders a question where the harness
-has one: a stop that prints its plan and trusts the reader to interrupt is not a
-stop.
+do — then stop and ask**, as `thegraph`'s *What holds everywhere* says a
+question is put.
 
 **This is the only guaranteed stop.** Every later one is conditional, so a change
 where nothing goes wrong reaches a person for the first time with the work already

@@ -222,6 +222,17 @@ test('the decision model at the start reads the diff; at the confirm stop the pl
   throwsCheck(() => prompt('pick-confirm', deps), /needs --change/);
 });
 
+test('lens on an open decision weighs the options in --change and reads no diff; without it, the diff as before', () => {
+  const { deps, calls } = fakeDeps({ files: { [resolve('/work/o.md')]: 'ISSUE AND OPTIONS', [resolve('/work/i.md')]: 'ISSUE TEXT' } });
+  const out = prompt('lens', deps, ['--change', 'o.md', '--issue-file', 'i.md']);
+  assert.match(out, /\nchange: the options of an open decision, at the end of this prompt: nothing is written yet, so there is no diff\n/);
+  assert.match(out, /LENS ARG from .*lens\n\n# The options\n\nISSUE AND OPTIONS\n\n# The issue's text\n\nISSUE TEXT\n$/);
+  assert.ok(!calls.some((c) => c.args[0] === 'diff'), 'an open decision reads no diff');
+  throwsCheck(() => prompt('lens', deps), /the diff is empty/);
+  throwsCheck(() => prompt('bug', deps, ['--change', 'o.md']), /--change applies only to pick-confirm and lens/);
+  throwsCheck(() => prompt('lens', deps, ['--change', 'missing.md']), /could not be read/);
+});
+
 test('the confirm-stop section of the decision model\'s part reaches only the confirm stop, and its absence stops both', () => {
   const { deps } = fakeDeps({ tracked: ['a.js'], files: { [resolve('/work/c.md')]: 'ISSUE AND STATEMENTS' } });
   assert.doesNotMatch(prompt('pick', deps), /At the confirm stop|CONFIRM PARAGRAPH|# The planned change/);

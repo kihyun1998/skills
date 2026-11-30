@@ -98,6 +98,34 @@ test('a default sync exposes the skills and the shared user instructions to Clau
   assert.deepEqual(recorded(), [call(home, 'install-mods.sh')]);
 });
 
+const skillSource = (name) => [join(repo, name), join(repo, 'ki-skills', name)].find((dir) => existsSync(join(dir, 'SKILL.md')));
+
+function calledBy(root) {
+  const seen = new Set();
+  const visit = (name) => {
+    const dir = skillSource(name);
+    assert.ok(dir, `${name} is not a skill in this catalog`);
+    const requires = readFileSync(join(dir, 'SKILL.md'), 'utf8').match(/^requires:\s*\[([^\]]*)\]/m)?.[1] ?? '';
+    for (const next of requires.split(',').map((s) => s.trim()).filter(Boolean)) {
+      if (!seen.has(next)) { seen.add(next); visit(next); }
+    }
+  };
+  visit(root);
+  return [...seen].sort();
+}
+
+test('a default sync puts thegraph and every skill it calls in Claude Code, Codex and Antigravity, and its openai.yaml, read through the Codex link, carries the block on implicit invocation', (t) => {
+  const { home, sync } = fixture(t, ['install-skills.sh', 'install-gemini.sh']);
+  ok(sync([]));
+  const called = calledBy('thegraph');
+  for (const step of ['read-it', 'make-it', 'check-it', 'ask-it', 'lens', 'ki-tdd']) assert.ok(called.includes(step), `thegraph's requires reach ${step}`);
+  for (const skills of [join(home, '.claude', 'skills'), join(home, '.agents', 'skills'), join(home, '.gemini', 'config', 'skills')]) {
+    for (const name of ['thegraph', ...called]) linksTo(join(skills, name), skillSource(name));
+  }
+  const policy = readFileSync(join(home, '.agents', 'skills', 'thegraph', 'agents', 'openai.yaml'), 'utf8');
+  assert.match(policy, /^policy:\n {2}allow_implicit_invocation: false$/m);
+});
+
 const TARGETS = [
   [['--claude'], ['.claude']],
   [['--codex'], ['.agents', '.codex']],

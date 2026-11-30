@@ -186,7 +186,7 @@ the Claude Code column's effort. An `agy` slug carries its effort
 is on Google AI Pro and Ultra only; on another plan the listing does not name
 it, and those rows are refused until the person changes them.
 
-**A Claude row is set on its `Agent` call**, as `model` and `effort`: `model:
+**From Claude Code, a Claude row is set on its `Agent` call**, as `model` and `effort`: `model:
 "opus"`, `model: "sonnet"` or `model: "haiku"`, and the effort as the row says. `lens`'s and
 `comment-it`'s frontmatter also names a model, for a caller that runs them with
 `Skill`; here the `Agent` call sets it. From Codex or Antigravity a Claude row
@@ -351,7 +351,8 @@ The proving agent and the scripts do not change: the match is this session's.
 In a
 `thegraph-herdr` worker the question goes through the conductor (the brief's
 `## Question` and its `hc send` line); anywhere else, in a `thegraph` session or
-a direct `/check-it`, it is asked directly with the question tool. A report
+a direct `/check-it`, it is asked directly, as `thegraph`'s *What holds
+everywhere* says a question is put. A report
 with no finding in it asks nothing, and the result says the reviews found
 nothing.
 
@@ -575,14 +576,15 @@ renamed copy, nor a repository path written another way (escaped, globbed,
 braced, drive-relative, `file:///`, `\\?\`, or built from pieces), reached
 through a symbolic link, or deleted as the source of a move-like copy option
 (`rsync --remove-source-files`, `tar --remove-files`, `robocopy /MOVE`): limits
-of reading text, accepted with #131's renamed copy (#147). **Where the session's agent list lacks the type**
+of reading text, accepted with #131's renamed copy (#147). **From Claude Code, where the session's agent list lacks the type**
 (a session started before the install), no review and no decision model starts
-until the person is asked, through the question tool where there is one: *open the session
+until the person is asked, as `thegraph`'s *What holds everywhere* says a
+question is put: *open the session
 again* (recommended, since the default agent holds `Agent` and `Skill` and only
 its brief stops it using them, ADR-0053), or *run on the default agent this
 once*, which starts each review and the decision model as the default agent
 with the same prompt. The result names each one run that way. A review on Codex or Antigravity needs no type and
-starts; where it falls back to Claude, it waits with the Claude reviews. **A session started before the definition
+starts; where it falls back to Claude, it waits with the Claude reviews. **A Claude Code session started before the definition
 changed** still starts the type, on the grant it had then. So each review's
 report opens by saying whether `Agent` or `Skill` is in its tool list, and the
 result names each review that had one as run on an older definition or the
@@ -601,7 +603,9 @@ node <check-it>/scripts/check-it.mjs prompt <review> --issue <issue> [--issue-fi
   start, and `pick-confirm` for it at a confirm stop.
 - `proving` adds `--findings <report>` for each saved report of 4, 6, 7 and 8
   that ran, and of 5 and 9 where they ran on Codex; `pick-confirm` adds `--change <file>`, the issue and the two
-  statements.
+  statements. `lens` takes `--change <file>` only on `thegraph`'s open-decision
+  route, where it holds the issue and the options, read in place of the diff,
+  since nothing is written yet.
 - `<issue file>` is the issue's body and its decision comments as the caller
   read them from the tracker, written to the path `name issue --sheet <run
   sheet>` prints (`thegraph` writes it at its confirm stop, with `--child` in

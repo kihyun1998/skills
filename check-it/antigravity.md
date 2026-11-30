@@ -16,7 +16,8 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
   another calling product, `--unverified` included, is *Each review's runner
   and model* in SKILL.md. It takes no `--effort`: an `agy` slug
   carries its effort (`gemini-4-neon-high`). `proving` takes `--findings` and
-  `pick-confirm` takes `--change`, as their `prompt` does, and in a cluster
+  `pick-confirm` takes `--change`, and `lens` on `thegraph`'s open-decision
+  route, as their `prompt` does, and in a cluster
   `pick-confirm` takes `--child` with `--sheet`, as `name` does.
 - **The model is checked before anything starts.** The script reads `agy
   models`, Antigravity's own listing, and stops with exit 1, starting nothing,

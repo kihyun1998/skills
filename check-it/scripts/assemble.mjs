@@ -24,7 +24,7 @@ export const REVIEWS = {
   'spec-rules': { file: 'reviewers/spec-rules.md' },
   bug: { file: 'reviewers/bug.md' },
   security: { file: 'reviewers/security.md' },
-  lens: { skill: 'lens', file: 'reviewers/lens.md', drop: 'A second reader' },
+  lens: { skill: 'lens', file: 'reviewers/lens.md', drop: 'A second reader', options: true },
   'comment-it': { skill: 'comment-it', file: 'reviewers/comment-it.md' },
   proving: { file: 'reviewers/proving.md', findings: true, copy: 'reviewers/proving-copy.md' },
   pick: { file: 'reviewers/decision-model.md', confirm: false },
@@ -88,7 +88,9 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 the files the diff touches that a verify skill covers, or none
   prompt <review> --issue <issue> [--issue-file <file>] --run-folder <dir> --ledger <file> [--findings <report> ...] [--change <file>]
                                 the prompt handed to Agent as it is, the change read as range reads it,
-                                and the issue's text from --issue-file at its end where given;
+                                or from --change: pick-confirm's planned change, or lens's options for
+                                an open decision, which has no diff yet; and the issue's text from
+                                --issue-file at its end where given;
                                 <review> is one of
                                 ${Object.keys(REVIEWS).join(', ')}
   run <review> --caller <product> --runner <runner> --model <model> [--effort <effort>] [--unverified] --issue <issue> [--issue-file <file>] --run-folder <dir> --ledger <file> [--findings <report> ...] [--change <file>] [--sheet <run sheet> [--child <issue>]]
@@ -554,12 +556,17 @@ export function assemblePrompt(review, opts, deps, copy) {
   if (spec.findings && !opts.findings?.length) fail(`prompt ${review} needs --findings <report> for each report whose findings it proves`);
   if (!spec.findings && opts.findings) fail(`--findings applies only to proving`);
   if (spec.confirm && !opts.change) fail(`prompt ${review} needs --change <file> holding the issue and the two statements`);
-  if (!spec.confirm && opts.change) fail(`--change applies only to pick-confirm`);
+  if (!spec.confirm && !spec.options && opts.change) fail(`--change applies only to pick-confirm and lens`);
+  const options = spec.options && opts.change;
 
   const repo = repoRoot(opts, deps);
   const runFolder = runFolderOf(opts, deps);
   const checkIt = join(deps.skills, 'check-it');
-  const change = spec.confirm ? 'the planned change, at the end of this prompt' : changeLine(changedFiles(repo, deps, runFolder));
+  const change = spec.confirm
+    ? 'the planned change, at the end of this prompt'
+    : options
+      ? 'the options of an open decision, at the end of this prompt: nothing is written yet, so there is no diff'
+      : changeLine(changedFiles(repo, deps, runFolder));
   const skillDir = spec.skill ? join(deps.skills, spec.skill) : undefined;
   const issueFile = opts['issue-file'] && resolve(deps.cwd, opts['issue-file']);
   const issueText = issueFile && read(deps, issueFile, `the issue file ${issueFile}`).trim();
@@ -604,9 +611,10 @@ export function assemblePrompt(review, opts, deps, copy) {
       parts.push(`## ${p}\n\n${read(deps, p, `the report ${p}`).trim()}`);
     }
   }
-  if (spec.confirm) {
+  if (opts.change) {
     const p = resolve(deps.cwd, opts.change);
-    parts.push(`# The planned change\n\n${read(deps, p, `the planned change ${p}`).trim()}`);
+    const heading = spec.confirm ? 'The planned change' : 'The options';
+    parts.push(`# ${heading}\n\n${read(deps, p, `${heading.toLowerCase()} ${p}`).trim()}`);
   }
   if (issueFile) parts.push(`# The issue's text\n\n${issueText}`);
   return `${parts.join('\n\n')}\n`;

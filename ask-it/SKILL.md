@@ -82,7 +82,8 @@ person may make a matched run automatic.
 
 **One item, one answer, and the count that remains**
 ([ADR-0064](../docs/adr/0064-a-human-stop-asks-one-reply-at-a-time.md)), put
-with the tool that renders a question. Present each as a proposal to confirm, so
+as `thegraph`'s *What holds everywhere* says a question is put. Present each as
+a proposal to confirm, so
 that the person replies rather than composing the sentence you should have
 written. Where the answer is genuinely open-ended rather than a disposition,
 plain text is right.

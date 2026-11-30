@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// It runs main() unconditionally: it is reached through the ~/.claude/skills
-// link, where argv[1] and import.meta.url name different paths.
+// It runs main() unconditionally: it is reached through a product's skills
+// link (~/.claude/skills, ~/.agents/skills, ~/.gemini/config/skills), where
+// argv[1] and import.meta.url name different paths.
 
 import { appendFileSync, chmodSync, closeSync, copyFileSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';

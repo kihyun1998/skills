@@ -16,7 +16,8 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   names one). Whether the script starts a pairing with another calling
   product, `--unverified` included, is *Each review's runner and model* in
   SKILL.md. `proving` takes `--findings` and
-  `pick-confirm` takes `--change`, as their `prompt` does, and in a cluster
+  `pick-confirm` takes `--change`, and `lens` on `thegraph`'s open-decision
+  route, as their `prompt` does, and in a cluster
   `pick-confirm` takes `--child` with `--sheet`, as `name` does.
 - **The model is checked before anything starts** (#158). The script reads
   `codex debug models`, Codex's own listing, and stops with exit 1, starting

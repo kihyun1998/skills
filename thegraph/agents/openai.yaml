@@ -1,0 +1,7 @@
+interface:
+  display_name: "Thegraph"
+  short_description: "Take one change from an issue to done."
+  default_prompt: "Use $thegraph to take this issue from reading through writing, measuring and the person's decisions."
+
+policy:
+  allow_implicit_invocation: false

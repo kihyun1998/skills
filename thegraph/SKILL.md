@@ -187,7 +187,9 @@ first), and from then on gives `check-it` that folder as its run folder: in
 
 **Each issue's commit goes into the main tree's branch as it lands**, and so
 does each commit `ask-it` makes, not once at the run's end: conflicts stay small and early, and the installed skills stay
-current, since `~/.claude/skills` points at the main tree. Once the commit is in
+current, since each product's skills folder links into the main tree (for this
+catalog `~/.claude/skills`, `~/.agents/skills` and `~/.gemini/config/skills`,
+as its README says). Once the commit is in
 the worktree and `git -C <worktree> status --porcelain` is empty:
 
 1. `git -C <worktree> rebase <branch>`.
@@ -350,7 +352,10 @@ what each has to carry and what a correction to each one means.
 run, as one line.** Once ② is written, start `check-it`'s decision model on the
 issue and the two statements, with the prompt and the file names `check-it`'s
 script prints (`pick-confirm` and `change` in its *Briefing the fresh agents*;
-in a cluster with `--child`), wait for its answer, and put its pick, the floor
+in a cluster with `--child`), as `check-it` starts it from the product this
+runs in: from Claude Code, the prompt handed to `Agent`; from Codex or
+Antigravity, the script's `run` (its *A review on Codex* and *A review on
+Antigravity*). Wait for its answer, and put its pick, the floor
 added, as one line in the question that carries ②, as `check-it`'s *Choosing
 the reviews* says, which also says when it runs again. Nothing else about the
 reviews is asked, and there is no call of its own. **Before the question goes
@@ -392,7 +397,7 @@ These are `read-it`'s own four labels, returned verbatim.
 | Route | What runs |
 |---|---|
 | **trivial** | nothing. It ended at step 2, said out loud |
-| **open decision** — the issue asks for a choice, not an implementation | `lens` over the **options**, in a fresh agent briefed as `check-it` briefs it, then a person |
+| **open decision** — the issue asks for a choice, not an implementation | `lens` over the **options**, in a fresh agent started as `check-it` starts its `lens` review (below), then a person |
 | **prose**, **code** | `make-it` → `check-it` → `ask-it` |
 
 **The open-decision route is the one that gets missed, and missing it is
@@ -401,6 +406,15 @@ the enumeration arrives after approval and whoever approved decided on incomplet
 information — after which the costs it turns up get demoted into follow-ups. **A
 decision is presented with its consequences enumerated, or it is not ready to
 present.**
+
+**That `lens` reads the options, since nothing is written yet and there is no
+diff.** Write the issue and its options, each with what this run already knows
+of it, at the path `check-it`'s script prints for `name change --sheet <run
+sheet>`, and pass that file as `--change` where `check-it` passes the change:
+from Claude Code, the prompt `prompt lens --change <file>` prints, handed to
+`Agent` on `lens`'s row; from Codex or Antigravity, `run lens --change <file>`
+on that product's row (`check-it`'s *Briefing the fresh agents* and *Each
+review's runner and model*).
 
 The last two share a row because the conditions live inside the skills. `make-it`
 calls `design-it` first for a new screen and `encode-it` for a check-adding change, and skips its test section for a change
@@ -433,6 +447,24 @@ direction, priority, spend, what is written to a tracker or an instruction file,
 and acts on the outside world such as a push. This is the one list; every step and signal that
 says *ask* means this. Anything else is a technical call: measured, decided, and
 reported with what it was decided on.
+
+**A question goes through the product's question tool where it offers one**:
+Claude Code's `AskUserQuestion`, Codex's `request_user_input` and
+Antigravity's `ask_question`. Codex offers `request_user_input` in Plan mode
+only, unless its `default_mode_request_user_input` feature, off by default, is
+turned on; elsewhere a call answers *request_user_input is unavailable in
+Default mode* (openai/codex `808f334`: `codex-rs/tools/src/tool_config.rs`,
+`codex-rs/features/src/lib.rs`,
+`codex-rs/core/src/tools/handlers/request_user_input_spec.rs`).
+Antigravity's documentation lists `ask_question` among its tools and does not
+say in which modes it is offered. **Where no question tool is offered, or a
+call to it is refused, the question is written in plain text** as numbered
+questions, each with its options and their consequences, and a recommendation
+with its reason. **Then the turn ends**: the person's reply is the next
+message. A question printed in the middle of a turn that goes on working is
+not a stop. Every step that asks puts its question this way, and nothing about
+the question changes but the medium: the same options, one item at a time
+where the step asks one at a time.
 
 **Nothing reaches a tracker unasked.** Not through a pull-request body, not
 through a code comment — both are buried on merge. One door, at the end, and a

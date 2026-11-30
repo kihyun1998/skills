@@ -26,6 +26,13 @@
 > questions, at the confirm stop and again at `check-it`'s start, and the person
 > can change the pick in words.
 
+> **Amended for #165 on 2026-11-30.** `thegraph`'s open-decision route no
+> longer forks `lens` with `Skill` either: it starts `lens` as `check-it` does,
+> with the issue and its options as `--change` in place of a diff, through
+> `Agent` from Claude Code and through `check-it`'s script from Codex or
+> Antigravity, which offer no `Agent` (#154 decision 3). The skill, its fork and
+> its frontmatter stand for a caller that runs it with `Skill`.
+
 > **Amended for #93 on 2026-11-19.** `lens`'s sentence is now *edit nothing,
 > and write no file outside the OS temp folder*, the line `check-it`'s reviewer
 > already had: one fork had written a probe test in the reviewed repository and
