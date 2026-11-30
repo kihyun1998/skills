@@ -213,7 +213,8 @@ row's model in that product's column, and the result says it ran there because
 the other runner is unsupported. A verification run (#171) starts an unverified
 pairing with `--unverified`; nothing else passes it. From Claude Code, the
 proving agent and the decision model run only on Claude, whatever their row
-says: #164 opened the other pairings and left that route as it was. The verify
+says: from Claude Code, Claude is there, and the person kept them on it at the
+#163-#165 run's ask-it. The verify
 check has no row: it is part of (1), runs the project's own command in this
 session, and its reading follows that project's skill.
 
