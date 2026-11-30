@@ -46,7 +46,7 @@ const ALLOWED = {
   name: ['repo', 'sheet', 'run-folder', 'child'],
   verify: ['repo', 'covered', 'run-folder'],
   prompt: PROMPT_OPTIONS,
-  run: [...PROMPT_OPTIONS, 'sheet', 'child', 'caller', 'runner', 'model', 'effort'],
+  run: [...PROMPT_OPTIONS, 'sheet', 'child', 'caller', 'runner', 'model', 'effort', 'unverified'],
   open: ['sheet', 'run-folder'],
 };
 
@@ -91,16 +91,20 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 and the issue's text from --issue-file at its end where given;
                                 <review> is one of
                                 ${Object.keys(REVIEWS).join(', ')}
-  run <review> --caller <product> --runner <runner> --model <model> [--effort <effort>] --issue <issue> [--issue-file <file>] --run-folder <dir> --ledger <file> [--findings <report> ...] [--change <file>] [--sheet <run sheet> [--child <issue>]]
+  run <review> --caller <product> --runner <runner> --model <model> [--effort <effort>] [--unverified] --issue <issue> [--issue-file <file>] --run-folder <dir> --ledger <file> [--findings <report> ...] [--change <file>] [--sheet <run sheet> [--child <issue>]]
                                 runs the review as a headless process from the same prompt, saves its
                                 report where name puts it (beside --sheet where given) and prints its
-                                path and cost line; <product> is the one running check-it, one of
-                                ${Object.keys(CALLERS).join(', ')}, and <runner> one of ${Object.keys(RUNNERS).join(', ')}. A model or effort the
-                                runner's own listing does not name is refused before anything starts.
-                                proving reproduces in a copy the script makes in <dir>/proving and
-                                deletes after. Exit 3: the runner is out of usage; exit 4: it failed
-                                otherwise; either way the review falls back where its row names
-                                another product, and is not run where it names none
+                                path and cost line, which names the runner and the model it ran on;
+                                <product> is the one running check-it, one of ${Object.keys(CALLERS).join(', ')},
+                                and <runner> one of ${Object.keys(RUNNERS).join(', ')}. A runner of another product
+                                than <product> is refused before anything starts where no real run has
+                                verified that pairing (#171), unless --unverified is given, for a
+                                verification run. A model or effort the runner does not name is
+                                refused before anything starts. proving reproduces in a copy the
+                                script makes in <dir>/proving and deletes after. Exit 3: the runner is
+                                out of usage; exit 4: it failed otherwise; either way the review falls
+                                back to <product> where the runner is another product's, and is not
+                                run where it is <product>'s own
   open (--sheet <run sheet> | --run-folder <dir>)
                                 opens the findings report, where name findings puts it, in the person's
                                 default viewer for a Markdown file and returns once the viewer is started:
@@ -112,7 +116,7 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
   --repo <dir>                  the repository (default: the one the current folder is in)
 `;
 
-const FLAGS = new Set(['--paths']);
+const FLAGS = new Set(['--paths', '--unverified']);
 const VALUED = new Set(Object.values(ALLOWED).flat().map((key) => `--${key}`).filter((arg) => !FLAGS.has(arg)));
 const REPEATED = new Set(['--covered', '--findings', '--take']);
 
@@ -610,17 +614,22 @@ export function assemblePrompt(review, opts, deps, copy) {
 
 const count = (n) => n.toLocaleString('en-US');
 
-function checkModel(runner, located, review, opts, repo, deps, failed) {
+function listModels(runner, located, review, repo, deps, failed) {
   const { args, read: readList, timeoutMs } = runner.models;
   const r = deps.spawn(located.command, [...located.args, ...args], { cwd: repo, input: '', timeout: timeoutMs });
   const models = r.error || r.status !== 0 ? undefined : readList(r.stdout ?? '');
-  if (!models) {
-    const why = r.error?.message ?? (r.status !== 0 ? `exit ${r.status}: ${(r.stderr ?? '').trim().slice(-500) || 'it said nothing'}` : 'what it printed is not a model catalog');
-    failed(`${runner.name} could not list its models with ${args.join(' ')} (${why}), so ${review} did not run on ${runner.name}`);
-  }
+  if (models) return models;
+  const why = r.error?.message ?? (r.status !== 0 ? `exit ${r.status}: ${(r.stderr ?? '').trim().slice(-500) || 'it said nothing'}` : 'what it printed is not a model catalog');
+  return failed(`${runner.name} could not list its models with ${args.join(' ')} (${why}), so ${review} did not run on ${runner.name}`);
+}
+
+function checkModel(runner, located, review, opts, repo, deps, failed) {
+  const { fixed } = runner.models;
+  const models = fixed ?? listModels(runner, located, review, repo, deps, failed);
+  const says = fixed ? 'takes' : 'lists';
   const efforts = models.get(opts.model);
   const notPut = `so ${review} was not started, and no other is put in its place`;
-  if (!efforts) fail(`${runner.name} lists no model named ${opts.model}, ${notPut}; it lists ${[...models.keys()].join(', ')}`);
+  if (!efforts) fail(`${runner.name} ${says} no model named ${opts.model}, ${notPut}; it ${says} ${[...models.keys()].join(', ')}`);
   if (opts.effort !== undefined && !efforts.includes(opts.effort)) fail(`${runner.name}'s ${opts.model} takes no effort ${opts.effort}, ${notPut}; it takes ${efforts.join(', ') || 'none'}`);
 }
 
@@ -653,7 +662,7 @@ export function runReview(review, opts, deps) {
   if (!opts.runner) fail(`run ${review ?? ''} needs --runner <runner>, one of ${Object.keys(RUNNERS).join(', ')}`);
   if (!opts.model) fail(`run ${review ?? ''} needs --model <model>, the runner's model from check-it's table`);
   if (!opts.caller) fail(`run ${review ?? ''} needs --caller <product>, the product running check-it, one of ${Object.keys(CALLERS).join(', ')}`);
-  const { runner, fallBack, refused } = route(review, opts.caller, opts.runner);
+  const { runner, fallBack, refused } = route(review, opts.caller, opts.runner, { unverified: opts.unverified === true });
   if (refused) fail(refused);
   const spec = REVIEWS[review];
   const repo = repoRoot(opts, deps);
@@ -695,7 +704,7 @@ export function runReview(review, opts, deps) {
   let r;
   try {
     for (const m of made) m.fill();
-    const args = runner.args({ model: opts.model, effort: opts.effort, tree: repo, report: part, hook, writable: copy?.folder });
+    const args = runner.args({ model: opts.model, effort: opts.effort, tree: repo, report: part, hook, writable: copy?.folder, platform: deps.platform });
     r = deps.spawn(located.command, [...located.args, ...args], { cwd: folder ?? repo, input: runner.input ? runner.input(prompt) : prompt, timeout: runner.timeoutMs });
   } finally {
     left = removeAll();
@@ -703,7 +712,7 @@ export function runReview(review, opts, deps) {
   const seconds = Math.round((deps.now() - start) / 1000);
   if (r.error?.code === 'ETIMEDOUT') failed(`${runner.name} did not finish ${review} in ${runner.timeoutMs / 60000} min, so it was stopped`);
   if (r.error) failed(`${runner.name} could not be started as ${located.command}: ${r.error.message}`);
-  const { usage, errors, report: given } = runner.read(r.stdout ?? '');
+  const { usage, errors, report: given, models } = runner.read(r.stdout ?? '');
   if (given !== undefined && given.trim() !== '') deps.saveFile(part, given);
   const text = deps.isFile(part) ? deps.readFile(part) : '';
   if (r.status !== 0 || text.trim() === '') {
@@ -719,7 +728,8 @@ export function runReview(review, opts, deps) {
   }
   if (!usage) failed(`${runner.name} printed no ${runner.usageEvent} on ${review}, so its cost is unknown and the run did not finish`);
   deps.moveFile(part, report);
-  return `report: ${report}\ncost: ${review} on ${runner.name} ${opts.model}${opts.effort === undefined ? '' : ` ${opts.effort}`}: ${seconds} s, ${count(usage.input)} input tokens (${count(usage.cached)} cached), ${count(usage.output)} output tokens\n${left && `left: ${left.trim()}\n`}`;
+  const ranAs = models?.length ? ` (ran as ${models.join(', ')})` : '';
+  return `report: ${report}\ncost: ${review} on ${runner.name} ${opts.model}${opts.effort === undefined ? '' : ` ${opts.effort}`}${ranAs}: ${seconds} s, ${count(usage.input)} input tokens (${count(usage.cached)} cached), ${count(usage.output)} output tokens\n${left && `left: ${left.trim()}\n`}`;
 }
 
 const SHELL_OPEN = [

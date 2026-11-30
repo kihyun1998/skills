@@ -513,3 +513,123 @@ console.log(JSON.stringify({ event: 'result', result: { status: 'WAITING', respo
   assert.ok(!existsSync(bugReport));
   assert.ok(!existsSync(join(runFolder, 'check-it.bug.agy')));
 });
+
+const gitDir = (process.env.PATH ?? '').split(delimiter).find((d) => d !== '' && existsSync(join(d, 'git')));
+const aiOnGitDir = gitDir && ['claude', 'codex', 'agy'].find((cli) => existsSync(join(gitDir, cli)));
+const standInSkip = process.platform === 'win32' ? 'the stand-in executables are POSIX scripts; each CLI is an .exe on Windows'
+  : !gitDir ? 'no git on PATH' : aiOnGitDir ? `${gitDir}, which holds git, also holds a real ${aiOnGitDir}` : false;
+
+const STAND_INS = {
+  codex: {
+    model: ['--model', 'gpt-x', '--effort', 'high'],
+    ran: 'Codex gpt-x high',
+    listing: `if (process.argv[2] === 'debug' && process.argv[3] === 'models') { console.log(JSON.stringify({ models: [{ slug: 'gpt-x', supported_reasoning_levels: [{ effort: 'high' }] }] })); process.exit(0); }`,
+    ok: `const args = process.argv.slice(2); require('node:fs').readFileSync(0, 'utf8');
+require('node:fs').writeFileSync(args[args.indexOf('-o') + 1], 'PAIR REPORT');
+console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 10, cached_input_tokens: 0, output_tokens: 2 } }));`,
+  },
+  agy: {
+    model: ['--model', 'gemini-x-high'],
+    ran: 'Antigravity gemini-x-high',
+    listing: `if (process.argv[2] === 'models') { console.log('gemini-x-high      Gemini X (High)'); process.exit(0); }`,
+    ok: `require('node:fs').readFileSync(0, 'utf8');
+console.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: 'PAIR REPORT', usage: { input_tokens: 10, output_tokens: 2 } } }));`,
+  },
+  claude: {
+    model: ['--model', 'opus', '--effort', 'high'],
+    ran: 'Claude opus high (ran as claude-x)',
+    listing: '',
+    ok: `require('node:fs').readFileSync(0, 'utf8');
+console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'PAIR REPORT', modelUsage: { 'claude-x': { inputTokens: 10, outputTokens: 2 } } }));`,
+  },
+};
+
+function standIn(runner, state, script = STAND_INS[runner].ok) {
+  const bin = join(scratch, `stand-in-${runner}-${state}`);
+  mkdirSync(bin, { recursive: true });
+  if (state !== 'absent') {
+    const body = state === 'failing' ? "process.stderr.write('it broke'); process.exit(1);" : script;
+    writeFileSync(join(bin, runner), `#!${process.execPath}\n${STAND_INS[runner].listing}\n${body}\n`);
+    chmodSync(join(bin, runner), 0o755);
+  }
+  return { ...process.env, PATH: `${bin}${delimiter}${gitDir}` };
+}
+
+const ON_OWN = {
+  claude: 'with Agent as check-it-reviewer on its Claude model',
+  codex: 'with --runner codex on its Codex model',
+  antigravity: 'with --runner agy on its Antigravity model',
+};
+
+test('each of the six caller and other-product pairings, through the real script as its own process, runs a stand-in for the runner chosen where it is on PATH, and falls back to the calling product where it is missing or fails (test double for codex, agy and claude)', { skip: standInSkip }, (t) => {
+  t.after(() => rmSync(bugReport, { force: true }));
+  for (const [caller, runner] of [['claude', 'codex'], ['claude', 'agy'], ['codex', 'claude'], ['codex', 'agy'], ['antigravity', 'claude'], ['antigravity', 'codex']]) {
+    const name = `${caller} -> ${runner}`;
+    const unverified = caller === 'claude' && runner === 'codex' ? [] : ['--unverified'];
+    const args = ['run', 'bug', '--caller', caller, '--runner', runner, ...STAND_INS[runner].model, ...unverified, ...brief];
+    const fallBack = `Run bug again ${ON_OWN[caller]} in check-it's table, and say in the result that it fell back\n`;
+
+    const present = call(here, args, repo, standIn(runner, 'present'));
+    assert.equal(present.status, 0, `${name}: ${present.stderr}`);
+    assert.match(present.stdout, new RegExp(`^report: .*\\ncost: bug on ${STAND_INS[runner].ran.replace(/[()]/g, '\\$&')}: \\d+ s, `), name);
+    assert.equal(readFileSync(bugReport, 'utf8'), 'PAIR REPORT', name);
+    rmSync(bugReport);
+
+    for (const state of ['absent', 'failing']) {
+      const r = call(here, args, repo, standIn(runner, state));
+      assert.equal(r.status, 4, `${name} ${state}: ${r.stderr}`);
+      assert.ok(r.stderr.startsWith('check-it: ') && r.stderr.endsWith(fallBack), `${name} ${state}: ${r.stderr}`);
+      if (state === 'failing') assert.match(r.stderr, /it broke/, name);
+      assert.ok(!existsSync(bugReport) && !existsSync(`${bugReport}.part`), `${name} ${state}`);
+    }
+
+    if (unverified.length) {
+      const refused = call(here, args.filter((a) => a !== '--unverified'), repo, standIn(runner, 'present'));
+      assert.equal(refused.status, 1, name);
+      assert.match(refused.stderr, /is a pairing no real run has verified \(#171\), so it is unsupported and was not started/, name);
+      assert.ok(!existsSync(bugReport), name);
+    }
+  }
+});
+
+test('run proving from Codex on Claude, through the real script, gives claude a hook that lets Write and Edit into the copy by its real path, through a link too, and refuses them in the repository, as it refuses a model run (test double for claude)', { skip: standInSkip }, (t) => {
+  const link = join(scratch, 'run-link');
+  symlinkSync(runFolder, link, 'junction');
+  const report = join(link, 'check-it.proving.md');
+  t.after(() => {
+    rmSync(report, { force: true });
+    unlinkSync(link);
+  });
+  const env = standIn('claude', 'proving', `
+const fs = require('node:fs');
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+fs.readFileSync(0, 'utf8');
+const hook = JSON.parse(args[args.indexOf('--settings') + 1]).hooks.PreToolUse[0];
+const ask = (input) => {
+  const r = spawnSync(hook.hooks[0].command, hook.hooks[0].args, { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: process.cwd() } });
+  return r.status === 2 ? 'block' : r.status === 0 && r.stdout ? JSON.parse(r.stdout).hookSpecificOutput.permissionDecision : r.status === 0 ? 'pass' : 'exit ' + r.status;
+};
+const copy = args[args.indexOf('--add-dir') + 1];
+const real = fs.realpathSync(copy);
+const decisions = {
+  copyAsNamed: ask({ tool_name: 'Write', tool_input: { file_path: copy + '/tree/x.txt', content: 'x' } }),
+  copyReal: ask({ tool_name: 'Edit', tool_input: { file_path: real + '/tree/src/kept.c' } }),
+  repo: ask({ tool_name: 'Edit', tool_input: { file_path: process.cwd() + '/src/kept.c' } }),
+  climb: ask({ tool_name: 'Write', tool_input: { file_path: copy + '/../elsewhere.txt' } }),
+  model: ask({ tool_name: 'Bash', tool_input: { command: 'claude -p hi' }, cwd: process.cwd() }),
+  read: ask({ tool_name: 'Bash', tool_input: { command: 'git diff HEAD' }, cwd: process.cwd() }),
+};
+const tools = args[args.indexOf('--tools') + 1];
+const allowed = args.slice(args.indexOf('--allowedTools') + 1, args.indexOf('--disallowedTools'));
+console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify({ decisions, tools, allowed, copy, linked: copy !== real }), modelUsage: { 'claude-x': { inputTokens: 9, outputTokens: 1 } } }));`);
+  const r = call(here, ['run', 'proving', '--caller', 'codex', '--runner', 'claude', '--model', 'opus', '--unverified', '--issue', 'owner/repo#7', '--run-folder', link, '--ledger', join(scratch, 'run.made.md'), '--findings', join(scratch, 'run.bug.md')], repo, env);
+  assert.equal(r.status, 0, r.stderr);
+  const seen = JSON.parse(readFileSync(report, 'utf8'));
+  assert.deepEqual(seen.decisions, { copyAsNamed: 'allow', copyReal: 'allow', repo: 'block', climb: 'block', model: 'block', read: 'pass' });
+  assert.equal(seen.copy, join(link, 'proving'));
+  assert.equal(seen.linked, true);
+  assert.equal(seen.tools, 'Read,Grep,Glob,Bash,WebFetch,WebSearch,Write,Edit');
+  assert.ok(!seen.allowed.some((rule) => /^(Write|Edit)\b/.test(rule)), seen.allowed.join(' '));
+  assert.ok(!existsSync(join(runFolder, 'proving')));
+});

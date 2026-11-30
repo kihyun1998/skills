@@ -1,11 +1,20 @@
 import { spawnSync } from 'node:child_process';
-import { realpathSync } from 'node:fs';
+import { lstatSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, win32 } from 'node:path';
 import { decide } from './model-run-check.mjs';
 
 const SPENT = [/hit your usage limit/i, /reached your usage limit/i, /usage limit reached/i, /quota exceeded/i, /out of credits/i, /spend cap/i];
 
 const outOfUsage = (text) => SPENT.some((re) => re.test(text));
+
+const CLAUDE_SPENT = [/you(?:'|\u2019)ve hit your .{0,40}?(?:limit|budget)\b/i, /credit balance is too low/i, /spend limit reached/i, /exceeds your group(?:'|\u2019)s budget/i, /now requires usage credits/i];
+
+const claudeOutOfUsage = (text) => outOfUsage(text) || CLAUDE_SPENT.some((re) => re.test(text));
+
+const CLAUDE_MODELS = ['opus', 'sonnet', 'haiku', 'fable'];
+const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+
+const claudeReads = (platform) => ['Read', 'Grep', 'Glob', 'Bash', ...(platform === 'win32' ? ['PowerShell'] : []), 'WebFetch', 'WebSearch'];
 
 export const RUNNERS = {
   codex: {
@@ -50,44 +59,67 @@ export const RUNNERS = {
     outOfUsage,
     timeoutMs: 30 * 60 * 1000,
   },
+  claude: {
+    name: 'Claude',
+    locate: locateClaude,
+    args: ({ model, effort, hook, writable, platform }) => [
+      '-p', '--output-format', 'json', '--no-session-persistence', '--model', model,
+      ...(effort === undefined ? [] : ['--effort', effort]),
+      '--permission-mode', 'dontAsk',
+      '--tools', [...claudeReads(platform), ...(writable === undefined ? [] : ['Write', 'Edit'])].join(','),
+      '--allowedTools', ...claudeReads(platform),
+      '--disallowedTools', 'mcp__*', '--strict-mcp-config', '--setting-sources', 'user', '--settings', hook,
+      ...(writable === undefined ? [] : ['--add-dir', writable]),
+    ],
+    hook: ({ node, skills, writable }) => JSON.stringify({
+      disableAllHooks: false,
+      hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit', hooks: [{ type: 'command', command: node, args: [join(skills, 'check-it', 'scripts', 'claude-hook.mjs'), ...(writable === undefined ? [] : [writable])], timeout: 30, onFailure: 'block' }] }] },
+    }),
+    read: readClaudeResult,
+    usageEvent: 'result with its modelUsage',
+    models: { fixed: new Map(CLAUDE_MODELS.map((m) => [m, CLAUDE_EFFORTS])) },
+    outOfUsage: claudeOutOfUsage,
+    timeoutMs: 30 * 60 * 1000,
+  },
 };
 
 export const CALLERS = {
   claude: {
     name: 'Claude Code',
     own: 'claude',
-    reaches: ['claude', 'codex'],
+    ownByAgent: true,
     ownOnly: ['proving', 'pick', 'pick-confirm'],
-    fallBack: (review) => `Run ${review} again with Agent as check-it-reviewer on its Claude model in check-it's table, and say in the result that it fell back`,
+    onOwn: 'with Agent as check-it-reviewer on its Claude model',
   },
   codex: {
     name: 'Codex',
     own: 'codex',
-    reaches: ['codex'],
     ownOnly: [],
+    onOwn: 'with --runner codex on its Codex model',
   },
   antigravity: {
     name: 'Antigravity',
     own: 'agy',
-    reaches: ['agy'],
     ownOnly: [],
+    onOwn: 'with --runner agy on its Antigravity model',
   },
 };
 
-export function route(review, callerName, runnerName) {
+export const VERIFIED = { claude: ['codex'] };
+
+export function route(review, callerName, runnerName, { unverified = false } = {}) {
   const caller = CALLERS[callerName];
   if (!caller) return { refused: `no calling product named ${callerName}; one of ${Object.keys(CALLERS).join(', ')}` };
+  if (runnerName === caller.own && caller.ownByAgent) return { refused: `from ${caller.name}, a review on ${caller.name} itself is started with Agent, not by this script` };
   if (caller.ownOnly.includes(review) && runnerName !== caller.own) return { refused: `from ${caller.name}, ${review} runs only on ${caller.name} itself` };
   const runner = RUNNERS[runnerName];
-  if (!runner) {
-    const own = runnerName === caller.own ? `: from ${caller.name}, a review on ${caller.name} itself is started with Agent, not by this script` : '';
-    return { refused: `no runner named ${runnerName}; one of ${Object.keys(RUNNERS).join(', ')}${own}` };
+  if (!runner) return { refused: `no runner named ${runnerName}; one of ${Object.keys(RUNNERS).join(', ')}` };
+  if (runnerName === caller.own) return { runner, fallBack: `${caller.name} has no other product to fall back to, so report ${review} as not run, never as passed` };
+  const table = `${caller.onOwn} in check-it's table`;
+  if (!VERIFIED[callerName]?.includes(runnerName) && !unverified) {
+    return { refused: `from ${caller.name}, ${review} on ${runner.name} is a pairing no real run has verified (#171), so it is unsupported and was not started. Run ${review} ${table}, and say in the result that it ran there because ${runner.name} is unsupported from ${caller.name}; only a verification run passes --unverified` };
   }
-  if (!caller.reaches.includes(runnerName)) return { refused: `from ${caller.name}, ${review} runs on ${caller.reaches.join(' or ')}, not on ${runner.name}` };
-  const fallBack = runnerName === caller.own
-    ? `${caller.name} has no other product to fall back to, so report ${review} as not run, never as passed`
-    : caller.fallBack(review);
-  return { runner, fallBack };
+  return { runner, fallBack: `Run ${review} again ${table}, and say in the result that it fell back` };
 }
 
 export function readModels(stdout) {
@@ -131,8 +163,12 @@ const READS = new Set(['view_file', 'list_dir', 'find_by_name', 'grep_search', '
 const FILE_WRITES = new Set(['write_to_file', 'replace_file_content', 'multi_replace_file_content']);
 const TASK_READS = new Set(['list', 'status']);
 
-function realUnder(target, folder, realPath) {
-  if (typeof target !== 'string' || !isAbsolute(target) || target.split(/[\\/]/).includes('..')) return false;
+const NETWORK = /^[\\/]{2}/;
+
+const linkAt = (path) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() ?? false;
+
+function realUnder(target, folder, realPath, isLink = linkAt) {
+  if (typeof target !== 'string' || NETWORK.test(target) || !isAbsolute(target) || target.split(/[\\/]/).includes('..') || isLink(target)) return false;
   let head = resolve(target);
   const tail = [];
   for (;;) {
@@ -156,6 +192,11 @@ function realUnder(target, folder, realPath) {
   return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel);
 }
 
+const writeRefused = (name, target, writable) => {
+  const climbs = typeof target === 'string' && target.split(/[\\/]/).includes('..') ? ' Name it with no .. in it, since .. after a link leaves the folder the link is in.' : '';
+  return `a review writes no file${writable === undefined ? '' : ` outside its copy ${writable}`}, so this ${name} on ${target} is refused.${climbs} Write in your report what the change would be instead`;
+};
+
 const realOr = (path, realPath) => {
   try {
     return realPath(path);
@@ -164,7 +205,7 @@ const realOr = (path, realPath) => {
   }
 };
 
-export function agyVerdict(stdin, { platform, repo, folder, writable, env = {}, realPath = realpathSync }) {
+export function agyVerdict(stdin, { platform, repo, folder, writable, env = {}, realPath = realpathSync, isLink = linkAt }) {
   const who = 'check-it on Antigravity';
   const deny = (reason) => JSON.stringify({ decision: 'deny', reason: `${who}: ${reason}` });
   const approve = JSON.stringify({ decision: 'auto_approve' });
@@ -179,9 +220,7 @@ export function agyVerdict(stdin, { platform, repo, folder, writable, env = {}, 
   if (typeof name !== 'string' || name === '') return deny('the hook could not read the tool call, so it is refused');
   if (READS.has(name) || (name === 'manage_task' && TASK_READS.has(args.Action))) return approve;
   if (FILE_WRITES.has(name)) {
-    if (writable !== undefined && realUnder(args.TargetFile, writable, realPath)) return approve;
-    const climbs = typeof args.TargetFile === 'string' && args.TargetFile.split(/[\\/]/).includes('..') ? ' Name it with no .. in it, since .. after a link leaves the folder the link is in.' : '';
-    return deny(`a review writes no file${writable === undefined ? '' : ` outside its copy ${writable}`}, so this ${name} on ${args.TargetFile} is refused.${climbs} Write in your report what the change would be instead`);
+    return writable !== undefined && realUnder(args.TargetFile, writable, realPath, isLink) ? approve : deny(writeRefused(name, args.TargetFile, writable));
   }
   if (name === 'run_command') {
     const cwd = typeof args.Cwd === 'string' && args.Cwd !== '' ? args.Cwd : folder;
@@ -195,6 +234,22 @@ export function agyVerdict(stdin, { platform, repo, folder, writable, env = {}, 
     return approve;
   }
   return deny(`a review reads files, searches and runs shell commands, and nothing else, so the tool ${name} is refused`);
+}
+
+const CLAUDE_FILE_WRITES = new Set(['Write', 'Edit']);
+
+export function claudeVerdict(stdin, { writable, env = {}, realPath = realpathSync, isLink = linkAt }) {
+  const who = 'check-it on Claude';
+  let input;
+  try {
+    input = JSON.parse(stdin);
+  } catch {
+    input = undefined;
+  }
+  if (!CLAUDE_FILE_WRITES.has(input?.tool_name)) return decide(stdin, { who, env });
+  const target = input.tool_input?.file_path;
+  if (writable === undefined || !realUnder(target, writable, realPath, isLink)) return { code: 2, message: `${who}: ${writeRefused(input.tool_name, target, writable)}` };
+  return { code: 0, allow: JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } }) };
 }
 
 export function readAgyStream(stdout) {
@@ -228,14 +283,49 @@ export function readAgyModels(stdout) {
   return models.size ? models : undefined;
 }
 
-export function locateAgy({ platform, pathDirs, isFile, env }) {
-  const exe = platform === 'win32' ? 'agy.exe' : 'agy';
-  const dirs = platform === 'win32' && env.LOCALAPPDATA ? [...pathDirs, join(env.LOCALAPPDATA, 'agy', 'bin')] : pathDirs;
-  for (const dir of dirs) {
+function locateOnPath(name, installed, { platform, pathDirs, isFile, env }) {
+  const exe = platform === 'win32' ? `${name}.exe` : name;
+  const extra = platform === 'win32' ? installed(env) : undefined;
+  for (const dir of extra ? [...pathDirs, extra] : pathDirs) {
     const path = join(dir, exe);
     if (isFile(path)) return { command: path, args: [] };
   }
   return undefined;
+}
+
+export function locateAgy(where) {
+  return locateOnPath('agy', (env) => env.LOCALAPPDATA && join(env.LOCALAPPDATA, 'agy', 'bin'), where);
+}
+
+export function locateClaude(where) {
+  return locateOnPath('claude', (env) => env.USERPROFILE && join(env.USERPROFILE, '.local', 'bin'), where);
+}
+
+const finite = (n) => (Number.isFinite(n) ? n : 0);
+
+export function readClaudeResult(stdout) {
+  const parse = (text) => {
+    try {
+      return JSON.parse(text);
+    } catch {
+      return undefined;
+    }
+  };
+  const lines = stdout.split(/\r?\n/).map(parse).filter((e) => e?.type === 'result');
+  const last = lines.at(-1) ?? [parse(stdout)].find((e) => e?.type === 'result');
+  if (!last) return { usage: undefined, errors: [], report: undefined, models: [] };
+  const entries = last.modelUsage && typeof last.modelUsage === 'object' ? Object.entries(last.modelUsage) : [];
+  const counted = entries.length > 0 && entries.every(([, u]) => Number.isFinite(u?.inputTokens) && Number.isFinite(u?.outputTokens));
+  const usage = counted ? entries.reduce((t, [, u]) => ({
+    input: t.input + u.inputTokens + finite(u.cacheReadInputTokens) + finite(u.cacheCreationInputTokens),
+    cached: t.cached + finite(u.cacheReadInputTokens),
+    output: t.output + u.outputTokens,
+  }), { input: 0, cached: 0, output: 0 }) : undefined;
+  const models = entries.map(([m]) => m);
+  if (last.subtype === 'success' && last.is_error !== true) return { usage, errors: [], report: typeof last.result === 'string' ? last.result : undefined, models };
+  const errors = Array.isArray(last.errors) ? last.errors.filter((e) => typeof e === 'string') : [];
+  const said = errors.length ? `${last.subtype}: ${errors.join('; ')}` : typeof last.result === 'string' && last.result !== '' ? last.result : `${last.subtype}`;
+  return { usage, errors: [said], report: undefined, models };
 }
 
 export function readEvents(stdout) {

@@ -2,7 +2,7 @@
 
 **Status:** accepted. Implements #91; amended for #86, #95, #97, #102, #105,
 #112 and #114, folded for #125 on 2026-11-23 into this one current record, and
-amended since for #140, #141, #146, #138, #149, #150, #158 and #162.
+amended since for #140, #141, #146, #138, #149, #150, #158, #162 and #164.
 The amendment history is in git:
 `git log -p -- docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md`
 shows the record before the fold.
@@ -87,6 +87,26 @@ was decided, on what, and what would reopen it.
   every file write but the proving agent's in its copy. The Antigravity
   column's slugs, which carry their effort, are proposals until the real runs
   confirm them (#169).
+- **Any product's runner, falling back to the calling product** (#164,
+  amending the two items above). A row may name another product's runner: from
+  Codex or Antigravity a Claude row runs as a fresh headless `claude -p`
+  through `check-it.mjs run`, never through `Agent`, its tools cut by the CLI
+  to reading, searching, the shell and the web (`--tools`, no MCP tool or
+  server, `--permission-mode dontAsk`), a hook given through `--settings`
+  holding every shell call to `check-it-reviewer`'s rules and approving the
+  proving agent's `Write` and `Edit` only under its copy by real path, as
+  Antigravity's does, and only the person's user settings read. A review on another
+  product's runner falls back to the calling product when that runner is
+  missing or fails, the result saying so; on the calling product's own runner
+  a failed run is still reported as not run. Every review's cost line names
+  the runner and the model it ran on, on Claude also the model the CLI
+  reports. **Only a pairing a real run has verified is used** (#154 decision
+  4): today only Claude Code calling Codex (#141, #146). Every other pairing
+  is announced as unsupported before anything starts and runs on the calling
+  product, the script refusing it unless `--unverified` is given, for the
+  verification runs (#171), which add each pairing they verify to the
+  script's list. From Claude Code the proving agent and the decision model
+  still run only on Claude.
 - **How a Codex review is held** (#146): read-only files in Codex's
   `unelevated` Windows sandbox, with command network on, so a reviewer reads
   its tracker with the person's own login; only the core environment, so no
@@ -242,6 +262,27 @@ maintainer was shown:
   goes on stdin as a `stream-json` event, since a Windows command line holds
   32,767 characters. Not measured: any real `agy` run, so whether plan mode
   offers the shell and the file tools and returns a `SUCCESS` result is open.
+- **For any product's runner** (#164): #154's grilling (2026-11-27) decided
+  that mixing is allowed for review runners only, falling back to the calling
+  product, that a Claude reviewer from Codex or Antigravity takes the same
+  headless route as the other runners, since in-session sub-agents inherit the
+  parent's write permissions, and that a combination no real run exercised is
+  announced as unsupported and runs on the calling product; the person
+  confirmed at #164's confirm stop that this leaves only Claude Code calling
+  Codex in use until #171. Derived at build from `claude --help` (Claude Code
+  2.1.332) and Claude Code's documentation read raw on 2026-11-30: `--tools`
+  removes every built-in tool it does not name, a hook that blocks stops a
+  call before any allow rule, a hook in exec form needs no quoting, a hook's
+  `allow` approves a call in `dontAsk` while an allow rule for a path must
+  match both the path named and its real path, which macOS's `/var` link
+  breaks, so the hook and not an allow rule bounds the proving copy (#164's
+  check-it), and a
+  `-p` run shows no trust dialog, so a reviewed tree's settings hooks, `env`,
+  `apiKeyHelper` and `.mcp.json` would run unless `--setting-sources user`
+  leaves them out. Not measured: any real `claude -p` review, and whether a
+  Codex conductor's sandbox lets the `claude` it starts reach its API. Known
+  gap, from the same documentation: without managed settings, an installed
+  mod answering `tool.check` can approve a call the hook blocked.
 - **For the script** (#114): `check-it` had grown to 673 body lines against the
   repository's 500-line guidance, an agent not following the prose had twice
   been answered with more prose (#87, #92), and #87 measured a quarter of
@@ -275,6 +316,9 @@ The runs, times, tokens and costs behind each are in
   or a pick costing more than the reviews it saves.
 - The real Codex runs (#169) refusing a proposed model, or the proving agent's
   copy failing on a platform's sandbox.
+- The verification runs (#171) showing a pairing failing where its runner
+  runs alone, or a headless Claude review withheld a read it needs under
+  `dontAsk`, or a mod approving what the hook blocked.
 - The real Antigravity runs (#169) showing plan mode withholding the shell or
   the file tools, or ending in a plan rather than a report, or another hook's
   answer overriding this hook's `deny`, or a run with `--sandbox`, which the

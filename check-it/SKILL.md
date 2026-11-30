@@ -49,10 +49,14 @@ report and one question (*One report, one question*), the findings the person
 picks are fixed, and `sweep` (12) runs on the change as it then stands.
 
 **What each review cost goes in the result**, one line per review that ran,
-and one per call of the decision model: its wall-clock time and its tokens.
-A review or a pick on Claude is an `Agent` call, whose completion reports
-`subagent_tokens` and `duration_ms`; one on Codex or Antigravity has the cost
-line its script prints (*A review on Codex*, *A review on Antigravity*). A person weighs the pick against these
+and one per call of the decision model: the runner and the model it ran on,
+its wall-clock time and its tokens. A review or a pick on Claude from Claude
+Code is an `Agent` call, whose completion reports `subagent_tokens` and
+`duration_ms`; one through this skill's script has the cost line it prints,
+which names the runner and the model, and on Claude also the model the CLI
+says it ran (*A review on Codex*, *A review on Antigravity*, *A review on
+Claude from Codex or Antigravity*). A review that fell back says so in its
+line, with the runner it was meant for. A person weighs the pick against these
 numbers, so a line left out is a call whose cost nobody can weigh.
 
 **A prose change has no gates to run and no round trip to prove**: it runs 2
@@ -142,11 +146,12 @@ and none is pre-ticked.
 
 **Each review runs on a runner and a model fixed for its role and for the
 product calling this skill, whatever model the session runs on** (ADR-0102,
-amended for #86, #141, #158 and #162): a session on a smaller model would otherwise
+amended for #86, #141, #158, #162 and #164): a session on a smaller model would otherwise
 hand its reviews that model too. The calling product is the CLI this skill
 runs in, Claude Code, Codex or Antigravity, and it picks the column; the runner
-is the CLI a review runs in: Claude, through `Agent`, or Codex or Antigravity,
-through this skill's script. Each product completes the check with only its
+is the CLI a review runs in: Claude, through `Agent` from Claude Code and
+through this skill's script from the other two, or Codex or Antigravity,
+through the script. Each product completes the check with only its
 own CLI installed, so from Codex every row is Codex and from Antigravity every
 row is Antigravity.
 
@@ -184,19 +189,33 @@ it, and those rows are refused until the person changes them.
 **A Claude row is set on its `Agent` call**, as `model` and `effort`: `model:
 "opus"`, `model: "sonnet"` or `model: "haiku"`, and the effort as the row says. `lens`'s and
 `comment-it`'s frontmatter also names a model, for a caller that runs them with
-`Skill`; here the `Agent` call sets it. **A Codex row from Claude Code falls
-back to the Claude model it names** (*A review on Codex*); a row from Codex has
-no other product to fall back to, so a failed run is reported as not run, and
-so has a row from Antigravity. From
-Claude Code, the proving agent and the decision model run only on Claude: #158
-left the Claude Code route as it was, and whether Claude Code may run them on
-Codex is #164's to decide, as is any review crossing to another product from
-Codex or Antigravity. From
-Codex they run on Codex and from Antigravity on Antigravity, the proving agent
-in a copy the script makes ([codex.md](codex.md),
-[antigravity.md](antigravity.md)). The verify check has no row: it is part
-of (1), runs the project's own command in this session, and its reading follows
-that project's skill.
+`Skill`; here the `Agent` call sets it. From Codex or Antigravity a Claude row
+is the same alias and effort, passed to `claude -p` by the script.
+
+**A row may name another product's runner** (#164): the Claude Code column's
+Codex rows do, and any row changes to another product's runner where the person
+asks. **A review on another product's runner falls back to the calling
+product** when that runner is missing or its run fails, unasked, and the result
+names it as fallen back, with what the script said: from Claude Code to the
+row's Claude model with `Agent` (*A review on Codex*), from Codex to the row's
+Codex model, and from Antigravity to its Antigravity model, each through the
+script. A review on the calling product's own runner has nothing to fall back
+to, so a failed run is reported as not run, never as passed.
+
+**Only a pairing a real run has verified is used** (#154 decision 4). A
+pairing is a calling product and another product's runner; of the six, only
+Claude Code calling Codex is verified, by #141's and #146's runs, and the
+script holds that list (`VERIFIED` in [scripts/runners.mjs](scripts/runners.mjs)).
+Any other pairing is announced as unsupported before anything starts, by the
+confirm stop when it shows the table and by the script, which refuses it with
+exit 1 and starts nothing; that review then runs on the calling product, its
+row's model in that product's column, and the result says it ran there because
+the other runner is unsupported. A verification run (#171) starts an unverified
+pairing with `--unverified`; nothing else passes it. From Claude Code, the
+proving agent and the decision model run only on Claude, whatever their row
+says: #164 opened the other pairings and left that route as it was. The verify
+check has no row: it is part of (1), runs the project's own command in this
+session, and its reading follows that project's skill.
 
 `thegraph` and `thegraph-herdr` show this table at their confirm stop, before
 the reading question that carries the pick. A direct `/check-it` shows it with
@@ -209,18 +228,22 @@ changed row takes effect for that run, except
 that an `Agent` call takes only a model alias (`sonnet`, `opus`, `haiku`,
 `fable`), so a Claude model with none cannot go on a row, and a session on another
 Opus version runs the Opus rows on its own version. A Codex model and effort
-are what `codex debug models` lists for that model, and an Antigravity model
-one `agy models` lists, with no effort apart from its slug: the script refuses
+are what `codex debug models` lists for that model, an Antigravity model
+one `agy models` lists, with no effort apart from its slug, and a Claude model
+through the script one of those four aliases, with an effort `claude --effort`
+takes (`low`, `medium`, `high`, `xhigh`, `max`): the script refuses
 any other before the runner starts and puts no other in its place, so that
 review is not run. The confirm stop says so
 when it shows the table, and a change asked anyway that cannot apply is
-reported as not applied, with the reason.
+reported as not applied, with the reason. A row changed to a pairing that is
+not verified (above) is shown at the confirm stop as unsupported, with the
+calling product's runner it will run on instead.
 
 ### A review on Codex
 
 **Read [codex.md](codex.md) where a review's row names Codex as its runner**,
 which from Codex is every row: how that review is started, held, reported and
-costed, when it falls back to its row's Claude model, and what a Codex caller
+costed, when it falls back to the calling product, and what a Codex caller
 does where this file says `Agent` or `Skill`.
 
 ### A review on Antigravity
@@ -229,6 +252,14 @@ does where this file says `Agent` or `Skill`.
 as its runner**, which from Antigravity is every row: how that review is
 started, held by its deny hook, reported and costed, and what an Antigravity
 caller does where this file says `Agent` or `Skill`.
+
+### A review on Claude from Codex or Antigravity
+
+**Read [claude-runner.md](claude-runner.md) where a review's row names Claude as its runner
+and the calling product is Codex or Antigravity**: how that review is started
+as `claude -p`, what its tools are cut to, how its hook holds it, and how it is
+reported, costed and fallen back from. From Claude Code a Claude row is an
+`Agent` call, as this file says.
 
 ### Each review's own brief
 
@@ -452,10 +483,12 @@ ADR-0095, ADR-0102), 4 to 9 and 11, and so does the decision model that picks
 them. That is the point: the hand that shaped the change is the worst judge of it. So the brief
 is all it gets: the prompt of a newly started agent (not a fork of this
 conversation, which inherits it), started with `Agent` as `check-it-reviewer`
-on its row's model and effort, or, on a Codex or Antigravity row, by the script
-(*A review on Codex*, *A review on Antigravity*). **No review starts a model
-run** (#123, #131), and none writes to a tracker (#146); a Codex or Antigravity
-review is held to both by the same decision script, as its hook.
+on its row's model and effort, or, on a Codex or Antigravity row and on a
+Claude row from Codex or Antigravity, by the script (*A review on Codex*, *A
+review on Antigravity*, *A review on Claude from Codex or Antigravity*). **No
+review starts a model run** (#123, #131), and none writes to a tracker (#146);
+a review the script starts is held to both by the same decision script, as its
+hook.
 That type, [agents/check-it-reviewer.md](agents/check-it-reviewer.md), has no
 `Agent` and no `Skill` tool, and a `PreToolUse` hook on its `Bash`,
 `PowerShell`, `Write` and `Edit` ([scripts/no-model-run.mjs](scripts/no-model-run.mjs), deciding
@@ -556,7 +589,7 @@ result names each review that had one as run on an older definition or the
 default agent.
 
 **The prompt is what this skill's script prints, handed to `Agent` as it is**,
-or on a Codex or Antigravity row to that CLI by the script itself (ADR-0102, amended for #114). Run it in the repository, `<check-it>` being this
+or, on a row the script runs, to that CLI by the script itself (ADR-0102, amended for #114 and #164). Run it in the repository, `<check-it>` being this
 skill's folder:
 
 ```

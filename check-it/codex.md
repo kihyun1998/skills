@@ -1,18 +1,21 @@
 # check-it — a review on Codex
 
-Read this where a review's row names Codex as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Claude Code the rows that say so, and from Codex every row, the decision model's and the proving agent's included.
+Read this where a review's row names Codex as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Claude Code the rows that say so, from Codex every row, the decision model's and the proving agent's included, and from Antigravity a row the person changed to Codex.
 
 **A review whose row's runner is Codex runs from the same prompt** a Claude
 reviewer gets, through the script, which prints the report's path and its cost
 line, and is awaited like any check:
 
 ```
-node <check-it>/scripts/check-it.mjs run <review> --caller <claude or codex> --runner codex --model <model> [--effort <effort>] --issue <issue> [--issue-file <issue file>] --run-folder <run folder> --ledger <ledger> [--findings <report> ...] [--change <file>] [--sheet <run sheet>]
+node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or antigravity> --runner codex --model <model> [--effort <effort>] [--unverified] --issue <issue> [--issue-file <issue file>] --run-folder <run folder> --ledger <ledger> [--findings <report> ...] [--change <file>] [--sheet <run sheet>]
 ```
 
-- **`--caller` is the product running this skill**, `claude` from Claude Code
-  and `codex` from Codex, and the model and the effort are its column's row
-  (an effort only where the row names one). `proving` takes `--findings` and
+- **`--caller` is the product running this skill**, `claude` from Claude Code,
+  `codex` from Codex and `antigravity` from Antigravity, and the model and the
+  effort are the row's Codex model and effort (an effort only where the row
+  names one). Whether the script starts a pairing with another calling
+  product, `--unverified` included, is *Each review's runner and model* in
+  SKILL.md. `proving` takes `--findings` and
   `pick-confirm` takes `--change`, as their `prompt` does, and in a cluster
   `pick-confirm` takes `--child` with `--sheet`, as `name` does.
 - **The model is checked before anything starts** (#158). The script reads
@@ -103,13 +106,16 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude or codex> --r
 - **Its cost line** is the `turn.completed` events' `input_tokens`,
   `cached_input_tokens` and `output_tokens`, with the wall time. No dollar
   figure is given.
-- **When it fails from Claude Code, it falls back without asking.** The
+- **When it fails from another product, it falls back to that product
+  without asking.** The
   script exits 3 when Codex says it is out of usage, and 4 on any other
   failure: no `codex` on PATH, a model listing it could not give, a hook
   command that would need quoting, a non-zero exit, the time limit, no report,
-  no `turn.completed`. Either way the review runs again on its row's Claude
-  model, with `Agent` as any Claude review, and the result names it as fallen
-  back, with what the script said, so the floor review still runs (#141).
+  no `turn.completed`. Either way the review runs again on the calling
+  product, as the script's message names: from Claude Code on its row's Claude
+  model, with `Agent` as any Claude review, and from Antigravity on its row's
+  Antigravity model through the script; the result names it as fallen back,
+  with what the script said, so the floor review still runs (#141, #164).
   **From Codex there is no other product to fall back to**: the same exits
   mean the review did not run, the script says so, and the result reports it
   as not run with what the script said, never as passed. A floor review not
@@ -133,8 +139,10 @@ Where [SKILL.md](SKILL.md) says to start a review or the decision model with
 `Agent`, a Codex caller runs it with `run --caller codex` above, the decision
 model as `pick` or `pick-confirm`; it waits for each, reads the report the
 script saved, and puts the cost line it printed in the result. A row the
-person changed to a runner other than Codex is reported as not applied,
-since from Codex the script reaches Codex only. Where SKILL.md says to call
+person changed to Claude or Antigravity runs with `--runner claude` or
+`--runner agy` ([claude-runner.md](claude-runner.md),
+[antigravity.md](antigravity.md)) where *Each review's runner and model* in
+SKILL.md lets that pairing run, and on Codex where it does not. Where SKILL.md says to call
 `make-it` or `check-it` again with `Skill`, a Codex caller opens that skill's
 `SKILL.md`, in the folder that holds this skill's folder, and follows it. What
 SKILL.md says about `check-it-reviewer`, the agent list and an `Agent` call
@@ -143,4 +151,7 @@ started in the background is Claude Code's, and does not apply.
 Another CLI is one more runner: an entry in the script's runner table, with how
 it is found, started and read, a calling product in its product table, and a
 column this table can name (#141, #158); Antigravity is the second
-([antigravity.md](antigravity.md), #162).
+([antigravity.md](antigravity.md), #162), and Claude through `claude -p`, for
+a Codex or Antigravity caller, the third ([claude-runner.md](claude-runner.md), #164). A
+pairing of a calling product with another product's runner is used once a
+real run has verified it, by adding it to `VERIFIED` in the script.

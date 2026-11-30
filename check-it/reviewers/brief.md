@@ -19,9 +19,11 @@ prompt is all you get.
   it refuses any `gh` or `glab` command but a tracker read from anywhere
   (#146), and it refuses a rewrite of the ledger (#138). On Antigravity it
   also refuses every file-writing tool, the proving agent's in its copy aside
-  and with no `..` in its path, every tool but reading files, searching and
+  and with no `..` in its path and no link at its end, every tool but reading files, searching and
   running a shell command, and a shell command whose `Cwd` is not an absolute
-  path (#162).
+  path (#162). On Claude started by the script, from Codex or Antigravity,
+  the session has no file-writing tool but the proving agent's, and the hook
+  refuses that agent's file write outside its copy (#164).
 - **A probe that can only run inside the tree runs in a copy** made in your own
   folder in the run folder from the files git lists (`git ls-files -co
   --exclude-standard`: tracked and untracked, not ignored), so the tree's build
@@ -57,7 +59,8 @@ prompt is all you get.
     message is the shell's error, naming a program that is missing
     (`/bin/sh: node: command not found`) or a script that failed, where a
     refusal by one of the hook's rules above starts `check-it-reviewer:` (on
-    Codex, `check-it on Codex:`, and on Antigravity, `check-it on Antigravity:`). Where one was, the line says which calls and
+    Codex, `check-it on Codex:`, on Antigravity, `check-it on Antigravity:`,
+    and on Claude started by the script, `check-it on Claude:`). Where one was, the line says which calls and
     what you therefore could not run or probe (#173). A refusal by one of the
     rules is not this line's.
 

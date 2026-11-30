@@ -1,17 +1,20 @@
 # check-it — a review on Antigravity
 
-Read this where a review's row names Antigravity as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Antigravity every row, the decision model's and the proving agent's included.
+Read this where a review's row names Antigravity as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Antigravity every row, the decision model's and the proving agent's included, and from Claude Code or Codex a row the person changed to Antigravity.
 
 **A review whose row's runner is Antigravity runs from the same prompt** a
 Claude reviewer gets, through the script, which prints the report's path and
 its cost line, and is awaited like any check:
 
 ```
-node <check-it>/scripts/check-it.mjs run <review> --caller antigravity --runner agy --model <model> --issue <issue> [--issue-file <issue file>] --run-folder <run folder> --ledger <ledger> [--findings <report> ...] [--change <file>] [--sheet <run sheet>]
+node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude or codex> --runner agy --model <model> [--unverified] --issue <issue> [--issue-file <issue file>] --run-folder <run folder> --ledger <ledger> [--findings <report> ...] [--change <file>] [--sheet <run sheet>]
 ```
 
-- **`--caller antigravity` is the product running this skill**, and the model
-  is the Antigravity column's slug. It takes no `--effort`: an `agy` slug
+- **`--caller` is the product running this skill**, `antigravity` from
+  Antigravity, `claude` from Claude Code and `codex` from Codex, and the model
+  is the row's Antigravity slug. Whether the script starts a pairing with
+  another calling product, `--unverified` included, is *Each review's runner
+  and model* in SKILL.md. It takes no `--effort`: an `agy` slug
   carries its effort (`gemini-4-neon-high`). `proving` takes `--findings` and
   `pick-confirm` takes `--change`, as their `prompt` does, and in a cluster
   `pick-confirm` takes `--child` with `--sheet`, as `name` does.
@@ -95,8 +98,10 @@ node <check-it>/scripts/check-it.mjs run <review> --caller antigravity --runner 
   its prompt and deleted as on Codex ([codex.md](codex.md)). The copy's folder
   is a second workspace folder (`--add-dir`), and the hook lets a file tool
   write only under it, its path resolved through links and refused where it
-  holds `..`, so a link the repository holds does not lead a write out of the
-  copy.
+  holds `..`, is itself a link, a dangling one included, or starts with two
+  slashes or backslashes, a network path, which is refused before anything is
+  looked up so no host is reached (#164), so a link the repository holds does
+  not lead a write out of the copy.
 - **Its report is saved** where `name` puts it, beside `--sheet` where given,
   only when the `result` event's status is `SUCCESS` and its response is not
   empty; a run that ends `WAITING`, as a plan waiting for approval would, or
@@ -106,7 +111,11 @@ node <check-it>/scripts/check-it.mjs run <review> --caller antigravity --runner 
 - **Its cost line** is the `result` event's `usage`: `input_tokens`,
   `cache_read_tokens` and `output_tokens`, with the wall time. No dollar
   figure is given.
-- **When it fails there is no other product to fall back to.** The script
+- **When it fails from Antigravity there is no other product to fall back
+  to.** From Claude Code or Codex the same exits send the review back to the
+  calling product, as on Codex (*When it fails from another product* in
+  [codex.md](codex.md)), and what this item says about not run holds from
+  Antigravity only. The script
   exits 3 when `agy` says it is out of usage and 4 on any other failure: no
   `agy` on PATH (on Windows also not at `%LOCALAPPDATA%\agy\bin\agy.exe`,
   where its installer puts it), a listing it could not give, a hook command
@@ -139,8 +148,10 @@ Where [SKILL.md](SKILL.md) says to start a review or the decision model with
 `Agent`, an Antigravity caller runs it with `run --caller antigravity` above,
 the decision model as `pick` or `pick-confirm`; it waits for each, reads the
 report the script saved, and puts the cost line it printed in the result. A
-row the person changed to a runner other than Antigravity is reported as not
-applied, since from Antigravity the script reaches `agy` only. Where SKILL.md
+row the person changed to Claude or Codex runs with `--runner claude` or
+`--runner codex` ([claude-runner.md](claude-runner.md), [codex.md](codex.md))
+where *Each review's runner and model* in SKILL.md lets that pairing run, and
+on Antigravity where it does not. Where SKILL.md
 says to call `make-it` or `check-it` again with `Skill`, an Antigravity caller
 opens that skill's `SKILL.md`, in the folder that holds this skill's folder,
 and follows it. What SKILL.md says about `check-it-reviewer`, the agent list

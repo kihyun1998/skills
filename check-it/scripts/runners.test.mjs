@@ -2,11 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CheckItError, OutOfUsage, REVIEWS, RunnerFailed, SKILLS, run } from './assemble.mjs';
+import { decide } from './model-run-check.mjs';
 import { spawnSync } from 'node:child_process';
-import { CALLERS, RUNNERS, agyVerdict, codexVerdict, hookCommand, locateAgy, locateCodex, readAgyModels, readEvents, readAgyStream, readModels, route, spawnRunner } from './runners.mjs';
+import { CALLERS, RUNNERS, VERIFIED, agyVerdict, claudeVerdict, codexVerdict, hookCommand, locateAgy, locateClaude, locateCodex, readAgyModels, readClaudeResult, readEvents, readAgyStream, readModels, route, spawnRunner } from './runners.mjs';
 
 const REPO = resolve('/work/repo');
 const RUN = resolve('/work/run');
@@ -25,7 +26,7 @@ const CATALOG = JSON.stringify({ models: [
 ] });
 const isListing = (args) => args.at(-1) === 'models';
 
-function fakeDeps({ located = { command: 'codex', args: [] }, outcome, listing = () => ({ stdout: CATALOG }), realParts = false } = {}) {
+function fakeDeps({ located = { command: 'codex', args: [] }, locatedBy, outcome, listing = () => ({ stdout: CATALOG }), realParts = false } = {}) {
   const files = realParts ? {} : {
     [join(CHECK_IT, 'reviewers/brief.md')]: 'BRIEF repo={{repo}} issue={{issue}}\nchange: {{change}}',
     [join(CHECK_IT, 'reviewers/bug.md')]: 'BUG PART',
@@ -63,7 +64,8 @@ function fakeDeps({ located = { command: 'codex', args: [] }, outcome, listing =
       if (args[0] === 'ls-files') return args.includes('-z') ? 'src/a.js\0README.md\0' : '';
       throw new Error(`unexpected git ${args.join(' ')}`);
     },
-    locate: (runner) => (runner === 'codex' || runner === 'agy' ? located : undefined),
+    locate: (runner) => (locatedBy ? locatedBy[runner] : runner === 'codex' || runner === 'agy' ? located : undefined),
+    platform: process.platform,
     node: NODE,
     spawn: (command, args, opts) => {
       if (isListing(args)) {
@@ -267,7 +269,7 @@ test('the runner and the model are required, and an unknown runner or a missing 
   const { deps, spawned } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
   throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--model', 'm', ...base], deps), /needs --runner/);
   throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'codex', ...base], deps), /needs --model/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'gemini', '--model', 'm', ...base], deps), /no runner named gemini; one of codex, agy/);
+  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'gemini', '--model', 'm', ...base], deps), /no runner named gemini; one of codex, agy, claude/);
   const gone = fakeDeps({ located: null, outcome: writes('R', completed(1, 0, 1)) });
   assert.throws(() => runBug(gone.deps), (err) => err instanceof RunnerFailed && /codex is not on PATH/.test(err.message));
   assert.equal(spawned.length + gone.spawned.length, 0);
@@ -295,7 +297,7 @@ test('codex is located as the shell would find it, and an npm install on Windows
 });
 
 test('a runner entry carries how it is found, started and read, so another CLI is one more entry', () => {
-  assert.deepEqual(Object.keys(RUNNERS), ['codex', 'agy']);
+  assert.deepEqual(Object.keys(RUNNERS), ['codex', 'agy', 'claude']);
   assert.equal(RUNNERS.codex.locate, locateCodex);
   assert.equal(RUNNERS.codex.read, readEvents);
   assert.equal(typeof RUNNERS.codex.args, 'function');
@@ -427,22 +429,35 @@ test('no review but the proving agent gets a folder to write, and the proving pr
   assert.ok(!run(['prompt', 'proving', ...base, '--findings', FINDINGS], f.deps).includes('COPY PART'));
 });
 
-test('the calling product is required, and each product reaches only the runners its column names', () => {
-  const { deps, spawned } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
+test('the calling product is required, Claude Code\'s own reviews start with Agent, and a pairing no real run has verified is refused before anything starts', () => {
+  const { deps, spawned, listed } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
   throwsCheck(() => run(['run', 'bug', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /needs --caller <product>, the product running check-it, one of claude, codex, antigravity/);
   throwsCheck(() => run(['run', 'bug', '--caller', 'gemini', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /no calling product named gemini; one of claude, codex, antigravity/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'codex', '--runner', 'claude', '--model', 'opus', ...base], deps), /^no runner named claude; one of codex, agy$/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'codex', '--runner', 'agy', '--model', 'gemini-4-neon-high', ...base], deps), /from Codex, bug runs on codex, not on Antigravity/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'agy', '--model', 'gemini-4-neon-high', ...base], deps), /from Claude Code, bug runs on claude or codex, not on Antigravity/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'antigravity', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /from Antigravity, bug runs on agy, not on Codex/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'claude', '--model', 'opus', ...base], deps), /a review on Claude Code itself is started with Agent/);
-  assert.equal(spawned.length, 0);
-  assert.deepEqual(route('proving', 'codex', 'codex').refused, undefined);
+  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'claude', '--model', 'opus', ...base], deps), /^from Claude Code, a review on Claude Code itself is started with Agent, not by this script$/);
+  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'claude', '--model', 'opus', '--unverified', ...base], deps), /is started with Agent, not by this script$/);
+  for (const [caller, runner, model, onOwn] of [
+    ['claude', 'agy', 'gemini-4-neon-high', 'with Agent as check-it-reviewer on its Claude model'],
+    ['codex', 'claude', 'opus', 'with --runner codex on its Codex model'],
+    ['codex', 'agy', 'gemini-4-neon-high', 'with --runner codex on its Codex model'],
+    ['antigravity', 'claude', 'opus', 'with --runner agy on its Antigravity model'],
+    ['antigravity', 'codex', 'gpt-6.1-sol', 'with --runner agy on its Antigravity model'],
+  ]) {
+    const from = CALLERS[caller].name;
+    const on = RUNNERS[runner].name;
+    throwsCheck(() => run(['run', 'bug', '--caller', caller, '--runner', runner, '--model', model, ...base], deps), new RegExp(`^from ${from}, bug on ${on} is a pairing no real run has verified \\(#171\\), so it is unsupported and was not started\\. Run bug ${onOwn} in check-it's table, and say in the result that it ran there because ${on} is unsupported from ${from}; only a verification run passes --unverified$`));
+  }
+  assert.equal(spawned.length + listed.length, 0);
+  assert.deepEqual(VERIFIED, { claude: ['codex'] });
+  assert.equal(route('bug', 'claude', 'codex').refused, undefined);
+  assert.equal(route('proving', 'codex', 'codex').refused, undefined);
   assert.match(route('proving', 'claude', 'codex').refused, /runs only on Claude Code itself/);
+  assert.match(route('proving', 'claude', 'codex', { unverified: true }).refused, /runs only on Claude Code itself/);
   assert.match(route('bug', 'claude', 'codex').fallBack, /^Run bug again with Agent as check-it-reviewer on its Claude model/);
   assert.equal(route('bug', 'codex', 'codex').fallBack, 'Codex has no other product to fall back to, so report bug as not run, never as passed');
   assert.equal(route('proving', 'antigravity', 'agy').refused, undefined);
   assert.equal(route('bug', 'antigravity', 'agy').fallBack, 'Antigravity has no other product to fall back to, so report bug as not run, never as passed');
+  assert.equal(route('bug', 'codex', 'claude', { unverified: true }).fallBack, "Run bug again with --runner codex on its Codex model in check-it's table, and say in the result that it fell back");
+  assert.equal(route('bug', 'antigravity', 'codex', { unverified: true }).fallBack, "Run bug again with --runner agy on its Antigravity model in check-it's table, and say in the result that it fell back");
   assert.deepEqual(Object.keys(CALLERS), ['claude', 'codex', 'antigravity']);
 });
 
@@ -780,4 +795,273 @@ test('agy is located on PATH, and on Windows also where its installer puts it', 
   assert.deepEqual(locateAgy({ platform: 'win32', pathDirs: ['C:/a'], isFile: has('C:/a/agy.exe'), env: { LOCALAPPDATA: 'C:/L' } }), { command: join('C:/a', 'agy.exe'), args: [] });
   assert.deepEqual(locateAgy({ platform: 'win32', pathDirs: ['C:/a'], isFile: has('C:/L/agy/bin/agy.exe'), env: { LOCALAPPDATA: 'C:/L' } }), { command: join('C:/L', 'agy', 'bin', 'agy.exe'), args: [] });
   assert.equal(locateAgy({ platform: 'win32', pathDirs: ['C:/a'], isFile: has('C:/a/agy'), env: {} }), undefined);
+});
+
+const CLAUDE = { command: '/bin/claude', args: [] };
+const CLAUDE_HOOK = join(CHECK_IT, 'scripts', 'claude-hook.mjs');
+const modelUsage = { 'claude-opus-5-5': { inputTokens: 30, outputTokens: 9, cacheReadInputTokens: 50, cacheCreationInputTokens: 20, costUSD: 0.1 } };
+const claudeResult = (extra = {}) => `${JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'CLAUDE REPORT', modelUsage, usage: {}, total_cost_usd: 0.1, ...extra })}\n`;
+const claudeDeps = (options = {}) => fakeDeps({ locatedBy: { claude: CLAUDE }, ...options });
+const fromCodexOnClaude = (deps, review, extra = []) => run(['run', review, '--caller', 'codex', '--runner', 'claude', '--model', 'opus', '--effort', 'high', '--unverified', ...base, ...(NEEDS[review] ?? []), ...extra], deps);
+const REVIEWER = readFileSync(join(CHECK_IT, 'agents', 'check-it-reviewer.md'), 'utf8');
+const claudeSettings = (...writable) => JSON.stringify({
+  disableAllHooks: false,
+  hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit', hooks: [{ type: 'command', command: NODE, args: [CLAUDE_HOOK, ...writable], timeout: 30, onFailure: 'block' }] }] },
+});
+const claudeArgs = ({ tools, writable = [], extra = [], effort = ['--effort', 'high'] }) => [
+  '-p', '--output-format', 'json', '--no-session-persistence', '--model', 'opus', ...effort,
+  '--permission-mode', 'dontAsk', '--tools', tools, '--allowedTools', ...READ_TOOLS,
+  '--disallowedTools', 'mcp__*', '--strict-mcp-config', '--setting-sources', 'user', '--settings', claudeSettings(...writable), ...extra,
+];
+const READ_TOOLS = ['Read', 'Grep', 'Glob', 'Bash', ...(process.platform === 'win32' ? ['PowerShell'] : []), 'WebFetch', 'WebSearch'];
+
+test('a Claude review is claude -p as a fresh process: its tools cut by the CLI to reading, searching and the shell, its hook on every shell call and file write, nothing kept, the prompt on stdin, in the repository (test double for claude)', () => {
+  for (const review of Object.keys(REVIEWS)) {
+    const f = withInputs(claudeDeps({ realParts: true, outcome: () => ({ stdout: claudeResult() }) }));
+    const out = fromCodexOnClaude(f.deps, review);
+    assert.equal(f.listed.length, 0, review);
+    assert.equal(f.spawned.length, 1, review);
+    const { command, args, opts } = f.spawned[0];
+    assert.equal(command, '/bin/claude', review);
+    const proving = review === 'proving';
+    assert.deepEqual(args, claudeArgs(proving
+      ? { tools: [...READ_TOOLS, 'Write', 'Edit'].join(','), writable: [COPY], extra: ['--add-dir', COPY] }
+      : { tools: READ_TOOLS.join(',') }), review);
+    assert.ok(!args.some((a) => /Agent|Skill/.test(a) && !a.startsWith('{')), review);
+    assert.equal(opts.cwd, REPO, review);
+    assert.equal(opts.timeout, 30 * 60 * 1000, review);
+    assert.ok(opts.input.startsWith('# How you work'), review);
+    if (!proving) assert.equal(opts.input, run(['prompt', review, ...base, ...(NEEDS[review] ?? [])], f.deps), review);
+    const report = join(RUN, `check-it.${review}.md`);
+    assert.equal(f.files[report], 'CLAUDE REPORT', review);
+    assert.equal(out, `report: ${report}\ncost: ${review} on Claude opus high (ran as claude-opus-5-5): 0 s, 100 input tokens (50 cached), 9 output tokens\n`, review);
+  }
+});
+
+const shellCall = (command, cwd) => JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd });
+const fileCall = (tool, path) => JSON.stringify({ tool_name: tool, tool_input: { file_path: path, content: 'x' } });
+
+test('the hook a Claude review runs under has check-it-reviewer\'s matcher, runs with no shell, blocks when it fails, and refuses every shell call check-it-reviewer\'s hook refuses (test double for claude)', (t) => {
+  const matcher = /matcher: "([^"]+)"/.exec(REVIEWER)[1];
+  const hooks = JSON.parse(claudeSettings()).hooks.PreToolUse;
+  assert.equal(hooks[0].matcher, matcher);
+  assert.equal(/onFailure: (\w+)/.exec(REVIEWER)[1], hooks[0].hooks[0].onFailure);
+  assert.match(REVIEWER, /disallowedTools: Agent, Skill/);
+  const { root, repo } = hookPlace(t);
+  const env = { CLAUDE_PROJECT_DIR: repo };
+  for (const [command, cwd, code] of [
+    ['claude -p hi', root, 2], ['codex exec hi', root, 2], ['pkill -f node', root, 2], ['gh issue comment 1 -b x', root, 2],
+    ['echo x > a.txt', repo, 2], [`rm ${join(repo, 'a.txt')}`, root, 2], ['git diff HEAD', repo, 0], ['ls', root, 0],
+  ]) {
+    const input = shellCall(command, cwd);
+    assert.equal(decide(input, { env }).code, code, command);
+    const v = claudeVerdict(input, { env });
+    assert.equal(v.code, code, command);
+    if (code) assert.match(v.message, /^check-it on Claude: /, command);
+  }
+});
+
+test('on Windows a Claude review also gets the PowerShell tool, which its hook reads (test double for claude)', () => {
+  const f = withInputs(claudeDeps({ outcome: () => ({ stdout: claudeResult() }) }));
+  f.deps.platform = 'win32';
+  fromCodexOnClaude(f.deps, 'bug');
+  const { args } = f.spawned[0];
+  assert.equal(args[args.indexOf('--tools') + 1], 'Read,Grep,Glob,Bash,PowerShell,WebFetch,WebSearch');
+});
+
+test('a proving copy whose path has a space, a pattern character or a quote in it goes to the hook as one argument, unchanged, and the run starts (test double for claude)', () => {
+  for (const name of ['run [1]', "it's *?"]) {
+    const f = withInputs(claudeDeps({ outcome: () => ({ stdout: claudeResult() }) }));
+    const odd = resolve('/work', name);
+    f.dirs.add(odd);
+    run(['run', 'proving', '--caller', 'codex', '--runner', 'claude', '--model', 'opus', '--unverified', '--issue', 'o/r#7', '--run-folder', odd, '--ledger', '/work/run.md', '--findings', FINDINGS], f.deps);
+    const { args } = f.spawned[0];
+    const hook = JSON.parse(args[args.indexOf('--settings') + 1]).hooks.PreToolUse[0].hooks[0];
+    assert.deepEqual(hook.args, [CLAUDE_HOOK, join(odd, 'proving')], name);
+    assert.deepEqual(args.slice(-2), ['--add-dir', join(odd, 'proving')], name);
+  }
+});
+
+test('the proving agent on Claude writes with Write or Edit only under its copy, by its real path whatever name reaches it, never through a link out of it, nor by a relative or climbing path, and no other review writes a file (test double for claude\'s hook input)', (t) => {
+  const { root, repo, copy } = hookPlace(t);
+  symlinkSync(join(root, 'run'), join(root, 'runlink'), 'junction');
+  const named = join(root, 'runlink', 'proving');
+  for (const [writable, via] of [[copy, 'its real path'], [named, 'a link, as /var reaches /private/var on macOS']]) {
+    const verdict = (tool, target) => claudeVerdict(fileCall(tool, target), { writable });
+    for (const tool of ['Write', 'Edit']) {
+      for (const target of [join(copy, 'tree', 'x.txt'), join(named, 'tree', 'x.txt'), join(copy, 'new', 'deep', 'x.txt')]) {
+        const v = verdict(tool, target);
+        assert.equal(v.code, 0, `${tool} ${target} given ${via}`);
+        assert.deepEqual(JSON.parse(v.allow), { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } }, `${tool} ${target}`);
+      }
+      for (const target of [join(copy, 'tree', 'escape', 'a.txt'), `${copy}${sep}..${sep}elsewhere.txt`, `${join(copy, 'tree')}${sep}..${sep}tree${sep}x.txt`, 'x.txt', join(repo, 'a.txt'), join(root, 'run', 'other.txt'), copy, undefined]) {
+        const v = verdict(tool, target);
+        assert.equal(v.code, 2, `${tool} ${target} given ${via}`);
+        assert.equal(v.allow, undefined, `${tool} ${target}`);
+        assert.match(v.message, new RegExp(`^check-it on Claude: a review writes no file outside its copy .*, so this ${tool} on `), `${tool} ${target}`);
+      }
+    }
+  }
+  const none = claudeVerdict(fileCall('Write', join(copy, 'tree', 'x.txt')), {});
+  assert.equal(none.code, 2);
+  assert.match(none.message, /^check-it on Claude: a review writes no file, so this Write on /);
+});
+
+test('both hooks refuse a write to a link, a dangling one included, and a network path before looking anything up, so no Windows host is reached (test double for claude\'s and agy\'s hook input)', (t) => {
+  const { repo, folder, copy } = hookPlace(t);
+  symlinkSync(join(repo, 'new.txt'), join(copy, 'tree', 'dangling'));
+  writeFileSync(join(copy, 'tree', 'kept.txt'), 'k');
+  symlinkSync(join(copy, 'tree', 'kept.txt'), join(copy, 'tree', 'inside'));
+  const claude = (target, look) => claudeVerdict(fileCall('Write', target), { writable: copy, ...look }).code;
+  const agy = (target, look) => JSON.parse(agyVerdict(hookCall('write_to_file', { TargetFile: target }), { platform: process.platform, repo, folder, writable: copy, ...look })).decision;
+  for (const target of [join(copy, 'tree', 'dangling'), join(copy, 'tree', 'inside')]) {
+    assert.equal(claude(target), 2, target);
+    assert.equal(agy(target), 'deny', target);
+  }
+  assert.equal(claude(join(copy, 'tree', 'kept.txt')), 0);
+  for (const target of ['//evilhost/share/x', '\\\\evilhost\\share\\x', '\\\\?\\C:\\x', '//./pipe/x']) {
+    const looked = [];
+    const look = {
+      realPath: (p) => (looked.push(p), p),
+      isLink: (p) => (looked.push(p), false),
+    };
+    assert.equal(claude(target, look), 2, target);
+    assert.equal(agy(target, look), 'deny', target);
+    assert.deepEqual(looked, [], target);
+  }
+});
+
+test('the hook script claude runs reads its call on stdin, approves a write in the copy on stdout, and refuses anything else with exit 2 and its reason on stderr (test double for claude\'s hook input)', (t) => {
+  const { root, repo, copy } = hookPlace(t);
+  const hook = (input, ...writable) => spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'claude-hook.mjs'), ...writable], { input, encoding: 'utf8', windowsHide: true, env: { ...process.env, CLAUDE_PROJECT_DIR: repo } });
+  const inCopy = hook(fileCall('Write', join(copy, 'tree', 'x.txt')), copy);
+  assert.equal(inCopy.status, 0, inCopy.stderr);
+  assert.equal(JSON.parse(inCopy.stdout).hookSpecificOutput.permissionDecision, 'allow');
+  for (const [input, writable] of [[fileCall('Edit', join(repo, 'a.txt')), [copy]], [fileCall('Write', join(copy, 'tree', 'x.txt')), []], [shellCall('claude -p hi', root), []], ['garbage', [copy]]]) {
+    const r = hook(input, ...writable);
+    assert.equal(r.status, 2, input);
+    assert.equal(r.stdout, '', input);
+    assert.match(r.stderr, /^check-it on Claude: /, input);
+  }
+  const read = hook(shellCall('ls', root));
+  assert.equal(read.status, 0, read.stderr);
+  assert.equal(read.stdout + read.stderr, '');
+});
+
+test('a Claude model is one of the aliases Agent takes and an effort one claude --effort takes, checked before claude starts, and none is put in its place (test double for claude)', () => {
+  for (const [model, effort, pattern] of [
+    ['claude-opus-5-5', 'high', /Claude takes no model named claude-opus-5-5, so bug was not started, and no other is put in its place; it takes opus, sonnet, haiku, fable/],
+    ['opus', 'extreme', /Claude's opus takes no effort extreme, so bug was not started, and no other is put in its place; it takes low, medium, high, xhigh, max/],
+  ]) {
+    const f = claudeDeps({ outcome: () => ({ stdout: claudeResult() }) });
+    throwsCheck(() => run(['run', 'bug', '--caller', 'antigravity', '--runner', 'claude', '--model', model, '--effort', effort, '--unverified', ...base], f.deps), pattern);
+    assert.equal(f.spawned.length, 0);
+  }
+  const bare = claudeDeps({ outcome: () => ({ stdout: claudeResult() }) });
+  run(['run', 'bug', '--caller', 'antigravity', '--runner', 'claude', '--model', 'sonnet', '--unverified', ...base], bare.deps);
+  assert.ok(!bare.spawned[0].args.includes('--effort'));
+});
+
+test('a failed Claude run is out of usage, exit 3, where claude says a limit is hit, and exit 4 otherwise, falling back to the calling product either way (test double for claude)', () => {
+  const fallBack = "Run bug again with --runner codex on its Codex model in check-it's table, and say in the result that it fell back";
+  const spent = (text) => claudeResult({ is_error: true, result: text });
+  const cases = [
+    ["You've hit your session limit · resets 3pm", { stdout: spent("You've hit your session limit · resets 3pm"), status: 1 }, OutOfUsage, 3],
+    ['You\u2019ve hit your weekly limit', { stdout: spent('You\u2019ve hit your weekly limit · resets Mon 9am'), status: 1 }, OutOfUsage, 3],
+    ["You've hit your Opus limit", { stdout: spent("You've hit your Opus limit"), status: 1 }, OutOfUsage, 3],
+    ["You've hit your monthly spend limit", { stdout: spent("You've hit your monthly spend limit"), status: 1 }, OutOfUsage, 3],
+    ['Credit balance is too low', { stdout: spent('Credit balance is too low'), status: 1 }, OutOfUsage, 3],
+    ['an API error', { stdout: spent('API Error: 529 Overloaded'), status: 1 }, RunnerFailed, 4],
+    ['an error subtype', { stdout: claudeResult({ subtype: 'error_during_execution', is_error: true, result: undefined, errors: ['tool loop broke'] }), status: 1 }, RunnerFailed, 4],
+    ['an error said with exit 0', { stdout: spent('API Error: 500'), status: 0 }, RunnerFailed, 4],
+    ['an empty result', { stdout: claudeResult({ result: ' \n' }) }, RunnerFailed, 4],
+    ['no result at all', { stdout: '', stderr: 'Error: Invalid API key', status: 1 }, RunnerFailed, 4],
+    ['no usage, so no cost', { stdout: claudeResult({ modelUsage: {} }) }, RunnerFailed, 4],
+  ];
+  for (const [name, outcome, kind, exitCode] of cases) {
+    const f = claudeDeps({ outcome: () => outcome });
+    assert.throws(() => fromCodexOnClaude(f.deps, 'bug'), (err) => err instanceof kind && err.exitCode === exitCode && err.message.endsWith(fallBack), name);
+    assert.ok(!(join(RUN, 'check-it.bug.md') in f.files), name);
+    assert.ok(!(join(RUN, 'check-it.bug.md.part') in f.files), name);
+  }
+});
+
+test('readClaudeResult takes the last result line, or the whole output where it is one result printed over several lines: its text only on success, its errors otherwise, its tokens and the models it ran on summed from modelUsage', () => {
+  const two = { ...modelUsage, 'claude-haiku-5-5': { inputTokens: 5, outputTokens: 1, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 } };
+  assert.deepEqual(readClaudeResult(`noise\n${claudeResult({ result: 'FIRST' })}${claudeResult({ modelUsage: two })}`), {
+    usage: { input: 105, cached: 50, output: 10 }, errors: [], report: 'CLAUDE REPORT', models: ['claude-opus-5-5', 'claude-haiku-5-5'],
+  });
+  assert.deepEqual(readClaudeResult(claudeResult({ is_error: true, result: 'API Error: 500' })).errors, ['API Error: 500']);
+  assert.deepEqual(readClaudeResult(claudeResult({ subtype: 'error_max_turns', is_error: true, result: undefined, errors: ['a', 'b'] })), {
+    usage: { input: 100, cached: 50, output: 9 }, errors: ['error_max_turns: a; b'], report: undefined, models: ['claude-opus-5-5'],
+  });
+  const pretty = JSON.stringify(JSON.parse(claudeResult()), null, 2);
+  assert.deepEqual(readClaudeResult(pretty), { usage: { input: 100, cached: 50, output: 9 }, errors: [], report: 'CLAUDE REPORT', models: ['claude-opus-5-5'] });
+  assert.deepEqual(readClaudeResult(JSON.stringify({ type: 'system' }, null, 2)), { usage: undefined, errors: [], report: undefined, models: [] });
+  assert.deepEqual(readClaudeResult(''), { usage: undefined, errors: [], report: undefined, models: [] });
+  assert.equal(readClaudeResult(claudeResult({ modelUsage: { x: { inputTokens: 'many' } } })).usage, undefined);
+});
+
+test('claude is located on PATH, and on Windows also where its installer puts it', () => {
+  const has = (...files) => (p) => files.includes(p.replaceAll('\\', '/'));
+  assert.deepEqual(locateClaude({ platform: 'darwin', pathDirs: ['/a', '/b'], isFile: has('/b/claude'), env: {} }), { command: join('/b', 'claude'), args: [] });
+  assert.equal(locateClaude({ platform: 'linux', pathDirs: ['/a'], isFile: has(), env: {} }), undefined);
+  assert.deepEqual(locateClaude({ platform: 'win32', pathDirs: ['C:/a'], isFile: has('C:/a/claude.exe'), env: { USERPROFILE: 'C:/U' } }), { command: join('C:/a', 'claude.exe'), args: [] });
+  assert.deepEqual(locateClaude({ platform: 'win32', pathDirs: ['C:/a'], isFile: has('C:/U/.local/bin/claude.exe'), env: { USERPROFILE: 'C:/U' } }), { command: join('C:/U', '.local', 'bin', 'claude.exe'), args: [] });
+  assert.equal(locateClaude({ platform: 'win32', pathDirs: ['C:/a'], isFile: has('C:/a/claude.cmd'), env: {} }), undefined);
+});
+
+const OUTCOMES = {
+  codex: { model: ['--model', 'gpt-6.1-sol', '--effort', 'high'], ok: writes('PAIR REPORT', completed(10, 0, 2)), ran: 'Codex gpt-6.1-sol high' },
+  agy: { model: ['--model', 'gemini-4-neon-high'], ok: answers(result('SUCCESS', 'PAIR REPORT')), ran: 'Antigravity gemini-4-neon-high' },
+  claude: { model: ['--model', 'opus', '--effort', 'high'], ok: () => ({ stdout: claudeResult({ result: 'PAIR REPORT' }) }), ran: 'Claude opus high (ran as claude-opus-5-5)' },
+};
+const LOCATED = { codex: { command: '/bin/codex', args: [] }, agy: AGY, claude: CLAUDE };
+const LISTINGS = { '/bin/codex': CATALOG, '/bin/agy': AGY_LISTING };
+const PAIRINGS = [['claude', 'codex'], ['claude', 'agy'], ['codex', 'claude'], ['codex', 'agy'], ['antigravity', 'claude'], ['antigravity', 'codex']];
+const ON_OWN = {
+  claude: 'with Agent as check-it-reviewer on its Claude model',
+  codex: 'with --runner codex on its Codex model',
+  antigravity: 'with --runner agy on its Antigravity model',
+};
+
+function pairDeps(runner, state) {
+  const f = fakeDeps({ locatedBy: state === 'absent' ? {} : LOCATED, outcome: state === 'failing' ? () => ({ status: 1, stderr: 'it broke' }) : OUTCOMES[runner].ok });
+  const listingSpawn = f.deps.spawn;
+  f.deps.spawn = (command, args, opts) => (isListing(args) ? (f.listed.push({ command, args }), { status: 0, stdout: LISTINGS[command], stderr: '' }) : listingSpawn(command, args, opts));
+  return f;
+}
+
+test('each of the six caller and other-product pairings runs on the runner chosen where it is there, and falls back to the calling product where it is missing or fails (test double for codex, agy and claude)', () => {
+  for (const [caller, runner] of PAIRINGS) {
+    const name = `${caller} -> ${runner}`;
+    const args = ['run', 'bug', '--caller', caller, '--runner', runner, ...OUTCOMES[runner].model, ...base];
+    const verified = VERIFIED[caller]?.includes(runner) ? [] : ['--unverified'];
+    const fallBack = `Run bug again ${ON_OWN[caller]} in check-it's table, and say in the result that it fell back`;
+
+    const present = pairDeps(runner, 'present');
+    const out = run([...args, ...verified], present.deps);
+    assert.deepEqual(present.spawned.map((s) => s.command), [LOCATED[runner].command], name);
+    assert.equal(present.files[REPORT], 'PAIR REPORT', name);
+    assert.match(out, new RegExp(`^report: .*\\ncost: bug on ${OUTCOMES[runner].ran.replace(/[()]/g, '\\$&')}: `), name);
+
+    const absent = pairDeps(runner, 'absent');
+    assert.throws(() => run([...args, ...verified], absent.deps), (err) => err instanceof RunnerFailed && err.exitCode === 4
+      && err.message.startsWith(`${runner} is not on PATH, so bug did not run on ${RUNNERS[runner].name}. `) && err.message.endsWith(fallBack), name);
+    assert.equal(absent.spawned.length, 0, name);
+
+    const failing = pairDeps(runner, 'failing');
+    assert.throws(() => run([...args, ...verified], failing.deps), (err) => err instanceof RunnerFailed && err.exitCode === 4
+      && err.message.includes('it broke') && err.message.endsWith(fallBack), name);
+    assert.ok(!(REPORT in failing.files) && !(`${REPORT}.part` in failing.files), name);
+  }
+});
+
+test('only Claude Code calling Codex is verified, so it alone runs without --unverified, and the flag is only that (test double for codex)', () => {
+  assert.deepEqual(PAIRINGS.filter(([c, r]) => VERIFIED[c]?.includes(r)), [['claude', 'codex']]);
+  const f = pairDeps('codex', 'present');
+  run(['run', 'bug', '--caller', 'claude', '--runner', 'codex', ...OUTCOMES.codex.model, '--unverified', ...base], f.deps);
+  assert.equal(f.spawned.length, 1);
+  throwsCheck(() => run(['run', 'bug', '--caller', 'codex', '--runner', 'claude', '--unverified', 'yes', '--model', 'opus', ...base], f.deps), /unexpected argument|yes/);
+  throwsCheck(() => run(['prompt', 'bug', '--unverified', ...base], f.deps), /--unverified/);
 });
