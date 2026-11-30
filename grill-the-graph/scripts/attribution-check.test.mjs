@@ -10,7 +10,7 @@ const FOOTER = '🤖 Generated with [Claude Code](https://claude.com/claude-code
 // A repo with nothing unpushed on branch `fix-x`, one remote-tracking ref, and no
 // message files. Every rev resolves except those in `missing`; `logged` collects
 // the arguments of each `git log`.
-function deps({ files = {}, unpushed = '', branch = 'fix-x', previous = null, remotes = 'origin/main\n', missing = [], logged = [] } = {}) {
+function deps({ files = {}, unpushed = '', branch = 'fix-x', previous = null, remotes = 'origin/main\n', lsRemote = `${'d'.repeat(40)}\trefs/heads/main\n`, listed = [], missing = [], logged = [] } = {}) {
   return {
     readFile: (path) => {
       const hit = Object.keys(files).find((f) => path.replaceAll('\\', '/').endsWith(f));
@@ -30,6 +30,11 @@ function deps({ files = {}, unpushed = '', branch = 'fix-x', previous = null, re
       }
       if (args[0] === 'rev-parse') return `${branch}\n`;
       if (args[0] === 'for-each-ref') return remotes;
+      if (args[0] === 'ls-remote') {
+        listed.push(args.slice(1));
+        if (lsRemote instanceof Error) throw lsRemote;
+        return lsRemote;
+      }
       throw new Error(`unexpected git ${args.join(' ')}`);
     },
   };
@@ -678,6 +683,31 @@ test('a clone with no remote-tracking refs blocks a push rather than scanning al
   assert.equal(run('git push origin fix-x', deps({ remotes: '' })), 'block');
 });
 
+test('a first push to an empty remote reads the whole history', () => {
+  const listed = [];
+  assert.equal(run('git push -u origin main', deps({ remotes: '', lsRemote: '', listed })), 'pass');
+  assert.deepEqual(listed, [['origin']]);
+  assert.equal(run('git push -u origin main', deps({ remotes: '', lsRemote: '', unpushed: `fix\n\n${TRAILER}\n\0` })), 'block');
+});
+
+test('the empty-remote check asks the remote the push names', () => {
+  for (const [cmd, want] of [['git push --repo=up main', [['up']]], ['git push --repo up main', [['up']]], ['git push', [[]]]]) {
+    const listed = [];
+    assert.equal(run(cmd, deps({ remotes: '', lsRemote: '', listed })), 'pass', cmd);
+    assert.deepEqual(listed, want, cmd);
+  }
+});
+
+test('a remote that cannot be listed blocks', () => {
+  assert.equal(run('git push origin main', deps({ remotes: '', lsRemote: new Error('Command failed: git ls-remote') })), 'block');
+});
+
+test('remote-tracking refs spare the empty-remote check', () => {
+  const listed = [];
+  assert.equal(run('git push origin fix-x', deps({ listed })), 'pass');
+  assert.deepEqual(listed, []);
+});
+
 // Tools other than a shell.
 const tool = (tool_name, tool_input) => inspectTool({ tool_name, tool_input, cwd: '/repo' }, deps()).action;
 
@@ -722,4 +752,13 @@ test('pre-push reads both an existing and a new branch against the remotes', () 
   d.git = (cwd, args) => { if (args[0] === 'log') seen.push(args.slice(2).join(' ')); return git(cwd, args); };
   prePush(`refs/heads/a ${A} refs/heads/a ${B}\nrefs/heads/n ${A} refs/heads/n ${Z}\n`, d);
   assert.deepEqual(seen, [`--not --remotes --not --end-of-options ${B}..${A}`, `--not --remotes --not --end-of-options ${A}`]);
+});
+
+test('pre-push to an empty remote with no remote-tracking refs reads the whole history', () => {
+  const listed = [];
+  const line = `refs/heads/main ${A} refs/heads/main ${Z}\n`;
+  assert.equal(inspectPrePush(line, '/repo', deps({ remotes: '', lsRemote: '', listed }), 'origin').action, 'pass');
+  assert.deepEqual(listed, [['origin']]);
+  assert.equal(inspectPrePush(line, '/repo', deps({ remotes: '', lsRemote: '', unpushed: `fix\n\n${TRAILER}\n\0` }), 'origin').action, 'block');
+  assert.equal(inspectPrePush(line, '/repo', deps({ remotes: '' }), 'origin').action, 'block');
 });

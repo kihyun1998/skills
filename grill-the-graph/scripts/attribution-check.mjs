@@ -253,19 +253,20 @@ function parseGit(words, cwd) {
   if (sub === 'commit' || sub === 'tag') {
     messageFlags(rest, found);
   } else if (sub === 'push') {
-    const push = { refspecs: [], all: false, del: false };
+    const push = { refspecs: [], all: false, del: false, remote: undefined };
     let remoteNamed = false;
     const positional = [];
     for (let k = 0; k < rest.length; k++) {
       const w = rest[k];
       if (['-o', '--push-option', '--receive-pack', '--exec'].includes(w)) k++;
-      else if (w === '--repo') { remoteNamed = true; k++; }
-      else if (w.startsWith('--repo=')) remoteNamed = true;
+      else if (w === '--repo') { remoteNamed = true; push.remote = rest[++k]; }
+      else if (w.startsWith('--repo=')) { remoteNamed = true; push.remote = w.slice('--repo='.length); }
       else if (['--all', '--mirror', '--branches'].includes(w)) push.all = true;
       else if (w === '-d' || w === '--delete') push.del = true;
       else if (!w.startsWith('-')) positional.push(w);
     }
     push.refspecs = remoteNamed ? positional : positional.slice(1);
+    if (!remoteNamed) push.remote = positional[0];
     found.pushes.push(push);
   } else if (sub === 'switch' || sub === 'checkout' || sub === 'branch') {
     found.switches = switchTargets(sub, rest);
@@ -392,11 +393,15 @@ const resolves = (rev, git, dir) => {
 
 // The `git log` arguments for commits not yet on any remote. With no
 // remote-tracking ref at all that is the whole history, upstream's included, so
-// the check refuses rather than reading every commit as new. A rev that does not
+// the check refuses rather than reading every commit as new, unless the remote
+// pushed to has no branch, where every commit is new. A rev that does not
 // resolve yet — a branch the same command creates — stands for every local branch.
-function unpushedRange(revs, git, dir) {
+function unpushedRange(revs, git, dir, remote) {
   if (!git(dir, ['for-each-ref', '--count=1', '--format=%(refname)', 'refs/remotes']).trim()) {
-    throw new Error('no remote-tracking refs, so nothing tells what is new; run git fetch first');
+    if (remote?.startsWith('-')) throw new Error(`remote "${remote}" reads as an option`);
+    if (git(dir, ['ls-remote', ...(remote ? [remote] : [])]).trim()) {
+      throw new Error('no remote-tracking refs, and the remote has branches, so nothing tells what is new; run git fetch first');
+    }
   }
   const named = revs.filter((r) => r !== '--branches');
   const found = named.filter((r) => resolves(r, git, dir));
@@ -517,7 +522,7 @@ function collect(command, cwd, { readFile, git }, acc, shell) {
       const { revs, dests } = pushed(push, git, dir, acc.switched?.get(resolve(dir)) ?? []);
       acc.branches.push(...dests);
       if (revs.length === 0) continue;
-      acc.format.push(git(dir, ['log', '--format=%B%x00', ...unpushedRange(revs, git, dir)]));
+      acc.format.push(git(dir, ['log', '--format=%B%x00', ...unpushedRange(revs, git, dir, push.remote)]));
     }
   }
   if (relevant) {
@@ -595,14 +600,14 @@ const ZERO = /^0+$/;
  * Decides a git pre-push: `lines` is the hook's stdin, one
  * `<local ref> <local sha> <remote ref> <remote sha>` per ref pushed.
  */
-export function inspectPrePush(lines, cwd, { git }) {
+export function inspectPrePush(lines, cwd, { git }, remote) {
   try {
     const acc = { format: [], prose: [], branches: [] };
     for (const line of lines.split('\n')) {
-      const [, local, remoteRef, remote] = line.trim().split(/\s+/);
+      const [, local, remoteRef, remoteSha] = line.trim().split(/\s+/);
       if (!local || ZERO.test(local)) continue;
       acc.branches.push(remoteRef.replace(/^refs\/heads\//, ''));
-      const range = ZERO.test(remote) ? unpushedRange([local], git, cwd) : ['--not', '--remotes', '--not', '--end-of-options', `${remote}..${local}`];
+      const range = ZERO.test(remoteSha) ? unpushedRange([local], git, cwd, remote) : ['--not', '--remotes', '--not', '--end-of-options', `${remoteSha}..${local}`];
       acc.format.push(git(cwd, ['log', '--format=%B%x00', ...range]));
     }
     return judge(acc);

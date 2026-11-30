@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -12,8 +12,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const linked = join(mkdtempSync(join(tmpdir(), 'no-attribution-')), 'scripts');
 symlinkSync(here, linked, 'junction');
 
-const call = (entry, input, args = []) =>
-  spawnSync(process.execPath, [join(entry, 'no-attribution.mjs'), ...args], { input, encoding: 'utf8' });
+const call = (entry, input, args = [], cwd = undefined) =>
+  spawnSync(process.execPath, [join(entry, 'no-attribution.mjs'), ...args], { input, encoding: 'utf8', cwd });
 
 const trailerCommit = JSON.stringify({
   tool_name: 'Bash',
@@ -37,5 +37,33 @@ for (const [name, entry] of [['directly', here], ['through a link', linked]]) {
     const z = '0'.repeat(40);
     const r = call(entry, `refs/heads/x ${'a'.repeat(40)} refs/heads/claude/x ${z}\n`, ['--pre-push']);
     assert.equal(r.status, 1, r.stderr);
+  });
+}
+
+// A clone whose remote has no branch yet: no fetch can make a remote-tracking ref.
+function emptyRemoteClone(message) {
+  const root = mkdtempSync(join(tmpdir(), 'no-attribution-empty-'));
+  const remote = join(root, 'remote.git');
+  const work = join(root, 'work');
+  const git = (cwd, ...args) => execFileSync('git', args, { cwd, encoding: 'utf8' });
+  git(root, 'init', '-q', '--bare', remote);
+  git(root, 'init', '-q', '-b', 'main', work);
+  git(work, 'remote', 'add', 'origin', remote);
+  git(work, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '-q', '--allow-empty', '-m', message);
+  return { work, remote, head: git(work, 'rev-parse', 'HEAD').trim() };
+}
+
+for (const [name, message, status] of [['passes a clean history', 'fix', 0], ['blocks a trailer', 'fix\n\nCo-Authored-By: Claude <noreply@anthropic.com>', 1]]) {
+  test(`the pre-push hook on a first push to an empty remote ${name}`, () => {
+    const { work, remote, head } = emptyRemoteClone(message);
+    const r = call(here, `refs/heads/main ${head} refs/heads/main ${'0'.repeat(40)}\n`, ['--pre-push', 'origin', remote], work);
+    assert.equal(r.status, status, r.stderr);
+  });
+
+  test(`the hook on a first push to an empty remote ${name}`, () => {
+    const { work } = emptyRemoteClone(message);
+    const input = JSON.stringify({ tool_name: 'Bash', cwd: work, tool_input: { command: 'git push -u origin main' } });
+    const r = call(here, input, [], work);
+    assert.equal(r.status, status === 0 ? 0 : 2, r.stderr);
   });
 }

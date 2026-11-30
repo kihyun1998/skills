@@ -28,7 +28,7 @@ function main() {
     process.exit(2);
   }
   if (prePush) {
-    const verdict = inspectPrePush(stdin, process.cwd(), realDeps);
+    const verdict = inspectPrePush(stdin, process.cwd(), realDeps, process.argv[process.argv.indexOf('--pre-push') + 1]);
     if (verdict.action === 'block') {
       process.stderr.write(`${verdict.reason}\n`);
       process.exit(1);
