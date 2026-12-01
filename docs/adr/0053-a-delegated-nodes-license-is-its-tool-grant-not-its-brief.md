@@ -14,7 +14,8 @@
 > working directory is inside the reviewed repository, a write into that
 > repository from anywhere, any `gh` or `glab` command but a tracker read,
 > and a kill by image name, and a Codex review runs it as a Codex hook; every `thegraph-herdr`
-> worker runs the last of these too (`check-it/scripts/no-image-kill.mjs`).
+> worker runs the last of these too (`check-it/scripts/no-image-kill.mjs` on
+> Claude Code, `thegraph-herdr/scripts/codex-hook.mjs` on Codex since #166).
 > It still reads the command's text, with the limits below.
 
 > **Amended for #131 on 2026-11-23.** The grant withholds `Skill` too, and a
