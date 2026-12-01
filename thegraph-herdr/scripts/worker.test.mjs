@@ -171,6 +171,10 @@ function world({ codex = true, claude = true } = {}) {
   };
   const inbox = () => (existsSync(join(state, 'to-t99.log')) ? readFileSync(join(state, 'to-t99.log'), 'utf8').trim().split('\n') : []);
   const base = git(tree, 'rev-parse', 'HEAD');
+  const runFolder = join(root, 'run.made');
+  mkdirSync(runFolder);
+  const recorded = spawnSync(process.execPath, [join(here, '..', '..', 'check-it', 'scripts', 'check-it.mjs'), 'record', '--run-folder', runFolder], { cwd: tree, encoding: 'utf8' });
+  assert.equal(recorded.status, 0, recorded.stderr);
   let texts = 0;
   const textFile = (text) => {
     texts += 1;
@@ -180,7 +184,7 @@ function world({ codex = true, claude = true } = {}) {
   };
   const note = (text) => call(['note', '--text-file', textFile(text), '--worker', NAME, '--report', report]);
   const send = (product, text) => call(['send', '--product', product, '--name', NAME, '--text-file', textFile(text)]);
-  return { root, bin, state, tree, report, brief, call, hcState, setStatus, inbox, base, note, send };
+  return { root, bin, state, tree, report, brief, call, hcState, setStatus, inbox, base, runFolder, note, send };
 }
 
 const NAME = 'tg-0123abcd-7';
@@ -197,7 +201,7 @@ test('a Codex worker starts on codex with --no-daemon, its trusted hooks and the
   assert.deepEqual(argv, [
     '--no-daemon', '-m', 'gpt-x', '-c', 'model_reasoning_effort="high"', '-a', 'on-request', '-s', 'workspace-write',
     '--dangerously-bypass-hook-trust',
-    '-c', `hooks.Stop=[{hooks=[{type="command",command="hc send t99 'turn ended' >/dev/null",timeout=30}]}]`,
+    '-c', `hooks.Stop=[{hooks=[{type="command",command="hc send t99 'turn ended' >/dev/null"}]}]`,
     '-c', `hooks.PreToolUse=[{matcher="^(Bash|apply_patch)$",hooks=[{type="command",command="${hook}",timeout=30}]}]`,
     `Read ${w.brief} and do what it says.`,
   ]);
@@ -228,15 +232,18 @@ test('a done report from a Codex worker is checked against its commit and the tr
   assert.equal(json(n).kind, 'done');
 
   const head = git(w.tree, 'rev-parse', 'HEAD');
-  const v = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base]);
+  const v = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base, '--run-folder', w.runFolder]);
   assert.equal(v.status, 0, v.stderr);
   assert.deepEqual(json(v), { ok: true, commit: head, files: ['feature.txt'], problems: [] });
+  const noFolder = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base]);
+  assert.equal(noFolder.status, 1);
+  assert.match(noFolder.stderr, /--run-folder is required/);
 
   writeFileSync(join(w.tree, 'stray.txt'), 'left behind\n');
-  const dirty = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base]);
+  const dirty = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base, '--run-folder', w.runFolder]);
   assert.equal(dirty.status, 1);
   assert.deepEqual(json(dirty).problems, ['the tree is not clean: stray.txt']);
-  const runFolder = join(w.root, 'run.made');
+  const runFolder = join(w.root, 'after-stray.made');
   mkdirSync(runFolder);
   const recorded = spawnSync(process.execPath, [join(here, '..', '..', 'check-it', 'scripts', 'check-it.mjs'), 'record', '--run-folder', runFolder], { cwd: w.tree, encoding: 'utf8' });
   assert.equal(recorded.status, 0, recorded.stderr);
@@ -273,9 +280,9 @@ test('no Codex worker starts where codex is missing, from this PATH or from the 
   assert.deepEqual(w.hcState().terminals, {});
 
   for (const [args, said] of [
-    [['--model', 'gpt-nope'], /codex debug models lists no model gpt-nope, and no other is put in its place; it lists gpt-x/],
-    [['--effort', 'ultra'], /gpt-x takes the efforts medium, high, not ultra/],
-    [['--mode', 'auto'], /Codex has no permission mode named auto, and nothing is mapped onto it from another product. Codex's choices: yolo \(--yolo: .*\); approve-for-me \(--approve-for-me: .*\); on-request \(-a on-request -s workspace-write: .*\)/],
+    [['--model', 'gpt-nope'], /Codex lists no model named gpt-nope, so the worker was not started, and no other is put in its place; it lists gpt-x/],
+    [['--effort', 'ultra'], /Codex's gpt-x takes no effort ultra, so the worker was not started, and no other is put in its place; it takes medium, high/],
+    [['--mode', 'auto'], /Codex has no permission mode named auto, and nothing is mapped onto it from another product. Codex's choices: yolo \(--yolo\); approve-for-me \(--approve-for-me\); on-request \(-a on-request -s workspace-write\); what each does is thegraph-herdr\/SKILL\.md's permission table/],
   ]) {
     const refused = w.call([...codexLaunch(w), ...args]);
     assert.equal(refused.status, 1, args.join(' '));
@@ -315,7 +322,7 @@ test('a worker that exits mid-run, and a report that is missing, empty, names no
   assert.equal(chatter.status, 2);
   assert.equal(json(chatter).kind, 'unknown');
 
-  const verify = () => w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base]);
+  const verify = () => w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base, '--run-folder', w.runFolder]);
   const none = verify();
   assert.equal(none.status, 1);
   assert.match(none.stderr, /there is no report at/);
@@ -359,7 +366,7 @@ test('the Claude route runs through the same script: the hooks file is the one S
 
   const [arrived] = w.inbox();
   assert.equal(json(w.note(arrived)).kind, 'done');
-  assert.equal(w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base]).status, 0);
+  assert.equal(w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base, '--run-folder', w.runFolder]).status, 0);
 
   w.setStatus(NAME, { app: 'claude', state: 'done' });
   const s = w.hcState();
@@ -431,12 +438,12 @@ test('verify refuses a commit made before the worker started that came in throug
   const base = git(w.tree, 'rev-parse', 'HEAD');
   git(w.tree, 'merge', '-q', '--no-edit', 'older');
   writeFileSync(w.report, `## Result\nCommitted ${older}.\n`);
-  const v = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', base]);
+  const v = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', base, '--run-folder', w.runFolder]);
   assert.equal(v.status, 1);
   assert.deepEqual(json(v).problems, [`${older.slice(0, 7)} does not come after ${base.slice(0, 7)}, where this worker started, so it is not this worker's`]);
   const merge = git(w.tree, 'rev-parse', 'HEAD');
   writeFileSync(w.report, `## Result\nCommitted ${merge}.\n`);
-  assert.equal(w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', base]).status, 0);
+  assert.equal(w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', base, '--run-folder', w.runFolder]).status, 0);
 });
 
 test("the Codex worker's hook reads apply_patch's file paths through the ledger rule", () => {

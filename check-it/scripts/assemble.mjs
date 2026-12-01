@@ -1,7 +1,7 @@
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { CALLERS, RUNNERS, route } from './runners.mjs';
+import { CALLERS, RUNNERS, modelRefusal, route } from './runners.mjs';
 
 export class CheckItError extends Error {}
 
@@ -634,11 +634,11 @@ function listModels(runner, located, review, repo, deps, failed) {
 function checkModel(runner, located, review, opts, repo, deps, failed) {
   const { fixed } = runner.models;
   const models = fixed ?? listModels(runner, located, review, repo, deps, failed);
-  const says = fixed ? 'takes' : 'lists';
-  const efforts = models.get(opts.model);
-  const notPut = `so ${review} was not started, and no other is put in its place`;
-  if (!efforts) fail(`${runner.name} ${says} no model named ${opts.model}, ${notPut}; it ${says} ${[...models.keys()].join(', ')}`);
-  if (opts.effort !== undefined && !efforts.includes(opts.effort)) fail(`${runner.name}'s ${opts.model} takes no effort ${opts.effort}, ${notPut}; it takes ${efforts.join(', ') || 'none'}`);
+  const refusal = modelRefusal(models, {
+    name: runner.name, says: fixed ? 'takes' : 'lists', model: opts.model, effort: opts.effort,
+    notPut: `so ${review} was not started, and no other is put in its place`,
+  });
+  if (refusal) fail(refusal);
 }
 
 const sizeText = (bytes) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 ** 2 ? `${(bytes / 1024).toFixed(1)}K` : `${(bytes / 1024 ** 2).toFixed(1)}M`);

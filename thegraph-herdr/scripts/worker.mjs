@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { hookCommand, readModels } from '../../check-it/scripts/runners.mjs';
+import { hookCommand, modelRefusal, readModels } from '../../check-it/scripts/runners.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const checkIt = join(here, '..', '..', 'check-it', 'scripts', 'check-it.mjs');
@@ -22,7 +22,7 @@ const claudeHooks = (conductor) => JSON.stringify({
 
 const codexHookArgs = (conductor, guard) => [
   '--dangerously-bypass-hook-trust',
-  '-c', `hooks.Stop=[{hooks=[{type="command",command=${JSON.stringify(`hc send ${conductor} 'turn ended' >/dev/null`)},timeout=30}]}]`,
+  '-c', `hooks.Stop=[{hooks=[{type="command",command=${JSON.stringify(`hc send ${conductor} 'turn ended' >/dev/null`)}}]}]`,
   '-c', `hooks.PreToolUse=[{matcher="^(Bash|apply_patch)$",hooks=[{type="command",command=${JSON.stringify(guard)},timeout=30}]}]`,
 ];
 
@@ -31,18 +31,18 @@ const PRODUCTS = {
     name: 'Claude Code',
     cli: 'claude',
     modes: {
-      skip: { flags: ['--dangerously-skip-permissions'], does: 'approves everything: no permission prompt reaches the person' },
-      auto: { flags: ['--permission-mode', 'auto'], does: "auto mode: Claude Code's classifier approves or refuses each call" },
-      manual: { flags: ['--permission-mode', 'manual'], does: 'asks each time: every call that needs permission waits on the person' },
+      skip: { flags: ['--dangerously-skip-permissions'] },
+      auto: { flags: ['--permission-mode', 'auto'] },
+      manual: { flags: ['--permission-mode', 'manual'] },
     },
   },
   codex: {
     name: 'Codex',
     cli: 'codex',
     modes: {
-      yolo: { flags: ['--yolo'], does: 'no approvals and no sandbox (--dangerously-bypass-approvals-and-sandbox): every command runs as the person, and the worker\'s hc send reaches the conductor directly' },
-      'approve-for-me': { flags: ['--approve-for-me'], does: "workspace-write sandbox; a command that has to leave it, the worker's own hc send among them, goes to Codex's automatic reviewer instead of the person" },
-      'on-request': { flags: ['-a', 'on-request', '-s', 'workspace-write'], does: "workspace-write sandbox; a command that has to leave it, the worker's own hc send among them, waits on the person's approval, which hc reports as blocked" },
+      yolo: { flags: ['--yolo'] },
+      'approve-for-me': { flags: ['--approve-for-me'] },
+      'on-request': { flags: ['-a', 'on-request', '-s', 'workspace-write'] },
     },
   },
 };
@@ -113,8 +113,8 @@ function modeOf(product, mode) {
   const p = PRODUCTS[product];
   const m = p.modes[mode];
   if (m) return m;
-  const choices = Object.entries(p.modes).map(([k, v]) => `${k} (${v.flags.join(' ')}: ${v.does})`).join('; ');
-  fail(`${p.name} has no permission mode named ${mode}, and nothing is mapped onto it from another product. ${p.name}'s choices: ${choices}`);
+  const choices = Object.entries(p.modes).map(([k, v]) => `${k} (${v.flags.join(' ')})`).join('; ');
+  fail(`${p.name} has no permission mode named ${mode}, and nothing is mapped onto it from another product. ${p.name}'s choices: ${choices}; what each does is thegraph-herdr/SKILL.md's permission table`);
 }
 
 function checkCodexModel(model, effort) {
@@ -123,9 +123,8 @@ function checkCodexModel(model, effort) {
   if (r.error || r.status !== 0) fail(`codex debug models failed (${r.error?.message ?? `exit ${r.status}`}): ${(r.stderr ?? '').trim()}; nothing was started`);
   const models = readModels(r.stdout);
   if (!models) fail('codex debug models printed no model catalog this script can read; nothing was started');
-  const levels = models.get(model);
-  if (!levels) fail(`codex debug models lists no model ${model}, and no other is put in its place; it lists ${[...models.keys()].join(', ')}. Nothing was started`);
-  if (!levels.includes(effort)) fail(`${model} takes the efforts ${levels.join(', ')}, not ${effort}, and no other is put in its place. Nothing was started`);
+  const refusal = modelRefusal(models, { name: 'Codex', says: 'lists', model, effort, notPut: 'so the worker was not started, and no other is put in its place' });
+  if (refusal) fail(refusal);
 }
 
 function launchArgs({ product, model, effort, mode, task, hooks, conductor }) {
@@ -252,11 +251,6 @@ function section(text, heading) {
 const git = (tree, ...args) => run('git', args, { cwd: tree });
 
 function dirtyFiles(tree, runFolder) {
-  if (runFolder === undefined) {
-    const r = git(tree, 'status', '--porcelain');
-    if (r.status !== 0) return { error: `git status failed: ${r.stderr.trim()}` };
-    return { files: r.stdout.split('\n').filter(Boolean).map((l) => l.slice(3)) };
-  }
   const r = run(process.execPath, [checkIt, 'range', '--paths', '--run-folder', runFolder], { cwd: tree });
   if (r.status === 1 && /the diff is empty/.test(r.stderr)) return { files: [] };
   if (r.status !== 0) return { error: `check-it range failed: ${(r.stderr || r.stdout).trim()}` };
@@ -265,7 +259,7 @@ function dirtyFiles(tree, runFolder) {
 
 function verify(argv) {
   const o = options(argv, ['report', 'tree', 'base', 'run-folder']);
-  need(o, 'report', 'tree', 'base');
+  need(o, 'report', 'tree', 'base', 'run-folder');
   const problems = [];
   if (!existsSync(o.report)) fail(`there is no report at ${o.report}; send the worker that its report is missing`);
   const result = section(readFileSync(o.report, 'utf8'), 'Result');

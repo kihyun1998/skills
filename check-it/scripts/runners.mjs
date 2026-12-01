@@ -122,6 +122,13 @@ export function route(review, callerName, runnerName, { unverified = false } = {
   return { runner, fallBack: `Run ${review} again ${table}, and say in the result that it fell back` };
 }
 
+export function modelRefusal(models, { name, says, model, effort, notPut }) {
+  const efforts = models.get(model);
+  if (!efforts) return `${name} ${says} no model named ${model}, ${notPut}; it ${says} ${[...models.keys()].join(', ')}`;
+  if (effort !== undefined && !efforts.includes(effort)) return `${name}'s ${model} takes no effort ${effort}, ${notPut}; it takes ${efforts.join(', ') || 'none'}`;
+  return undefined;
+}
+
 export function readModels(stdout) {
   let catalog;
   try {
