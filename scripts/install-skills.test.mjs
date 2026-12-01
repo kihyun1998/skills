@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readdirSync, mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, lstatSync, readlinkSync, symlinkSync, rmSync, realpathSync, chmodSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -303,7 +303,10 @@ test('a backup whose name and stamp are taken goes beside it, never over or into
   mkdirSync(join(home, '.agents', 'skills', 'ki-tdd'), { recursive: true });
   writeFileSync(join(home, '.agents', 'skills', 'ki-tdd', 'SKILL.md'), 'mine');
   writeFileSync(join(home, '.codex', 'AGENTS.md'), 'my instructions');
-  const r = spawnSync('bash', [script, '--codex', '--replace-copies'], { encoding: 'utf8', env: { ...process.env, HOME: home, CODEX_HOME: join(home, '.codex'), PATH: `${bin}${delimiter}${process.env.PATH}` } });
+  const sh = (p) => p.replace(/\\/g, '/');
+  const r = spawnSync('bash', ['-c', 'PATH="$(cygpath -u "$BIN" 2>/dev/null || echo "$BIN"):$PATH" exec bash "$0" "$@"', sh(script), '--codex', '--replace-copies'], {
+    encoding: 'utf8', windowsHide: true, env: { ...process.env, HOME: home, CODEX_HOME: join(home, '.codex'), BIN: sh(bin) },
+  });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.equal(readFileSync(join(replaced, 'ki-tdd-20260101-000000', 'SKILL.md'), 'utf8'), 'old');
   assert.ok(!existsSync(join(replaced, 'ki-tdd-20260101-000000', 'ki-tdd')));

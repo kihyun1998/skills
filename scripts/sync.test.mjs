@@ -123,7 +123,7 @@ test('a default sync puts thegraph and every skill it calls in Claude Code, Code
     for (const name of ['thegraph', ...called]) linksTo(join(skills, name), skillSource(name));
   }
   const policy = readFileSync(join(home, '.agents', 'skills', 'thegraph', 'agents', 'openai.yaml'), 'utf8');
-  assert.match(policy, /^policy:\n {2}allow_implicit_invocation: false$/m);
+  assert.match(policy, /^policy:\r?\n {2}allow_implicit_invocation: false\r?$/m);
 });
 
 const TARGETS = [
