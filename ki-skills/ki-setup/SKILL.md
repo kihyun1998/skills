@@ -33,7 +33,7 @@ Look at the current repo to understand its starting state. Read whatever exists;
 
 Summarise what's present and what's missing. Then take the sections in order. One section, one answer, then the next.
 
-Lead each section with the recommended answer so the user can accept it in a word. Give a one-line explainer only when the choice genuinely branches; skip the section entirely when exploration already settled it (Section B when `ki-triage` isn't installed, Section C when there's no monorepo).
+Lead each section with the recommended answer so the user can accept it in a word. Give a one-line explainer only when the choice genuinely branches; skip the section entirely when exploration already settled it (Section B when `ki-triage` isn't installed, Section C when there's no monorepo, Section D when the guidance files don't match shape 2 of step 4).
 
 **Section A: Issue tracker.**
 
@@ -62,6 +62,12 @@ The defaults are the five canonical roles, each label string equal to its name: 
 
 Offer **multi-context** (a root `GLOSSARY-MAP.md` pointing to per-context `GLOSSARY.md` files) only when exploration found monorepo signals. Then confirm which layout they want.
 
+**Section D: Other agents.** Ask only when the guidance files match shape 2 of step 4 (one Claude file holds content and does not import `AGENTS.md`):
+
+> Does another coding agent that reads `AGENTS.md` (Codex, Antigravity and the like) work in this repo?
+
+Say why it is asked: moving the rules to `AGENTS.md` only serves those agents; Claude Code reads the same rules either way. There is no recommended answer, since only the user knows which tools they run. The answer decides shape 2 in step 4.
+
 ### 3. Confirm and edit
 
 Show the user a draft of:
@@ -87,7 +93,7 @@ In what follows, the **Claude file** is `CLAUDE.md` or `.claude/CLAUDE.md` at th
 Take the first shape that matches:
 
 1. **No root guidance file holds content.** Ask the user which to create, and don't pick for them: `AGENTS.md` alone, which Claude Code reads itself as above; or `AGENTS.md` plus a `CLAUDE.md` holding only `@AGENTS.md`, for Claude Code sessions that read `CLAUDE.md` only, and the one that works where a `CLAUDE.local.md` exists, since that file alone stops Claude Code reading `AGENTS.md` itself. The block goes in `AGENTS.md`.
-2. **Exactly one Claude file holds content, and no other root guidance file does** (of those exploration lists, `CLAUDE.local.md` excepted), and the Claude file does not import `AGENTS.md`. Move its common content to `AGENTS.md`, as below. No `GEMINI.md` is made: a repo with only a Claude file has no rule meant for Antigravity alone.
+2. **Exactly one Claude file holds content, and no other root guidance file does** (of those exploration lists, `CLAUDE.local.md` excepted), and the Claude file does not import `AGENTS.md`. On a **yes** to Section D, move its common content to `AGENTS.md`, as below. On a **no**, nothing moves and no `AGENTS.md` is made: the block goes under `## Agent skills` in the Claude file. No `GEMINI.md` is made: a repo with only a Claude file has no rule meant for Antigravity alone.
 3. **Every other case.** No existing line moves or changes in any guidance file. The block goes in `AGENTS.md`, created holding only the block if it doesn't exist, except where `AGENTS.md` exists beside a Claude file that does not import it: Claude Code would not read the block there, so it goes in that Claude file, where `read-it`'s `guidance.md` writes a rule in the same case. Then check for a conflict, which is any of: a product in *Who reads what* that would not read the block where it went (in `AGENTS.md`: Claude Code, where a Claude file or `CLAUDE.local.md` exists and no Claude file imports `AGENTS.md`; Codex, where an `AGENTS.override.md` holds content; in a Claude file: Codex and Antigravity); both Claude files holding content; a rule found in more than one file one product reads; two rules that contradict. Report each conflict found: which product reads which file, and each repeated or contradicting rule quoted with its `file:line`. Don't merge, reword or delete to resolve one: that is the user's, and re-running setup after they resolve it takes shape 3 again with nothing to report. A block from an earlier run that sits in a Claude file which imports `AGENTS.md` is moved to `AGENTS.md`; anywhere else it stays, and is named in the report.
 
 **Every file step 4 writes** (`AGENTS.md`, the Claude file) must be absent or a regular file inside the repo. A symlink, dangling or not, is never written through: report where it points and stop the guidance-file part there.
@@ -112,9 +118,9 @@ Take the first shape that matches:
 
 **Below the root and beside it.** Nested `CLAUDE.md`, `AGENTS.md`, `AGENTS.override.md` and `GEMINI.md` files, `.claude/rules/` and `.agents/rules/` folders, and `CLAUDE.local.md` are reported by path, with which products read each (*Who reads what*), and never moved or edited.
 
-**The block.** It lives once, under `## Agent skills` in `AGENTS.md`. When the section already exists there, replace its contents in place rather than appending a duplicate, and don't touch the sections around it. Its text is below.
+**The block.** It lives once, under `## Agent skills` in `AGENTS.md` (in the Claude file after a **no** to Section D). When the section already exists there, replace its contents in place rather than appending a duplicate, and don't touch the sections around it. Its text is below.
 
-**Done when** each original rule is in exactly one file, nothing outside the block and the move changed, and running setup again with the same answers changes no file: after a move the Claude file imports `AGENTS.md`, so a second run takes shape 3 and rewrites the block with the same text.
+**Done when** each original rule is in exactly one file, nothing outside the block and the move changed, and running setup again with the same answers changes no file: after a move the Claude file imports `AGENTS.md`, so a second run takes shape 3 and rewrites the block with the same text; after a **no**, a second run takes shape 2 again and, on the same answer, rewrites the block in the Claude file with the same text.
 
 The block's text:
 

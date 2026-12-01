@@ -90,6 +90,13 @@ Where `AGENTS.md` sits beside a Claude file that does not import it, step 4 puts
 the block in that Claude file, as `read-it`'s `guidance.md` writes a rule there
 (kihyun1998/skills#160's finding 11, kept at its run's ask-it).
 
+Where a lone Claude file would move, step 2 first asks (Section D) whether
+another agent that reads `AGENTS.md` works in the repository; on a no nothing
+moves and the block goes in that Claude file. Why: the move serves only those
+agents, and running it unasked moved a Claude-only repository's rules; Claude
+Code's own docs give the `@AGENTS.md` import as the way to share one file with
+other coding tools.
+
 Left as upstream, on purpose:
 
 - `research`, `prototype` and `grilling` in `ki-setup/issue-tracker-*.md` and
