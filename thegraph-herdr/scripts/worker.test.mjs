@@ -16,8 +16,7 @@ const exe = (name) => (windows ? `${name}.exe` : name);
 const gitDir = (process.env.PATH ?? '').split(delimiter).find((d) => d !== '' && existsSync(join(d, exe('git'))));
 const cliOnGitDir = gitDir && ['hc', 'codex', 'claude'].find((cli) => existsSync(join(gitDir, exe(cli))));
 const csc = windows ? join(process.env.WINDIR ?? 'C:\\Windows', 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe') : undefined;
-const skip = !gitDir ? 'no git on PATH' : cliOnGitDir ? `${gitDir}, which holds git, also holds a real ${cliOnGitDir}`
-  : windows && !existsSync(csc) ? `there is no ${csc} to build the .exe test doubles with` : false;
+const skip = !gitDir ? 'no git on PATH' : cliOnGitDir ? `${gitDir}, which holds git, also holds a real ${cliOnGitDir}` : false;
 const codexSkip = skip || (windows && 'worker.mjs refuses a Codex worker on Windows before it starts anything');
 
 const SHIM = `using System;
@@ -43,6 +42,7 @@ static class Shim {
 
 const shim = join(scratch, 'shim.exe');
 if (windows && !skip) {
+  assert.ok(existsSync(csc), `there is no ${csc} to build the .exe test doubles with, and without them nothing tests the Claude route on Windows`);
   writeFileSync(join(scratch, 'shim.cs'), SHIM);
   const built = spawnSync(csc, ['/nologo', '/target:exe', `/out:${shim}`, join(scratch, 'shim.cs')], { encoding: 'utf8', windowsHide: true });
   assert.equal(built.status, 0, `${built.stdout}${built.stderr}`);
@@ -75,7 +75,7 @@ if (cmd === 'run') {
   const t = { address, name, argv: args, cwd, state: 'live', status: null, turn: 0, exit_code: null, screen: '', inbox: [] };
   s.terminals[address] = t;
   save(s);
-  const r = spawnSync(args[0], args.slice(1), { cwd, encoding: 'utf8', env: { ...process.env, HC_TERMINAL_ID: address } });
+  const r = spawnSync(args[0], args.slice(1), { cwd, encoding: 'utf8', windowsHide: true, env: { ...process.env, HC_TERMINAL_ID: address } });
   const after = load();
   const u = after.terminals[address];
   u.screen = (r.stdout ?? '') + (r.stderr ?? '');
@@ -145,17 +145,17 @@ const line = (key) => text.match(new RegExp('^' + key + ': (.+)$', 'm'))[1];
 const conductor = line('Conductor terminal');
 const report = line('Report file');
 const scenario = process.env.FAKE_SCENARIO;
-const git = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8' });
+const git = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8', windowsHide: true });
 if (scenario === 'question') {
   fs.writeFileSync(report, '## Carried\\n\\n## Question\\nWhich name?\\n\\n## Result\\n');
-  spawnSync('hc', ['send', conductor, 'question ' + report]);
+  spawnSync('hc', ['send', conductor, 'question ' + report], { windowsHide: true });
 } else if (scenario === 'done') {
   fs.writeFileSync('feature.txt', 'made by the worker\\n');
   git('add', 'feature.txt');
   git('commit', '-q', '-m', 'the change');
   const hash = git('rev-parse', 'HEAD').stdout.trim();
   fs.writeFileSync(report, '## Carried\\n\\n## Question\\n\\n## Result\\nCommitted ' + hash.slice(0, 9) + '; check-it passed.\\n');
-  spawnSync('hc', ['send', conductor, 'done ' + report]);
+  spawnSync('hc', ['send', conductor, 'done ' + report], { windowsHide: true });
 } else if (scenario === 'dialog') {
   console.log('Hooks need review');
   process.exit(2);
@@ -167,7 +167,7 @@ if (scenario === 'question') {
 
 const GIT = ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false'];
 const git = (cwd, ...args) => {
-  const r = spawnSync('git', [...GIT, ...args], { cwd, encoding: 'utf8' });
+  const r = spawnSync('git', [...GIT, ...args], { cwd, encoding: 'utf8', windowsHide: true });
   assert.equal(r.status, 0, r.stderr);
   return r.stdout.trim();
 };
@@ -200,7 +200,7 @@ function world({ codex = true, claude = true } = {}) {
   const brief = join(root, 'run.7.brief.md');
   writeFileSync(brief, `You are the worker for one issue of a /thegraph-herdr run.\n\nConductor terminal: t99\nReport file: ${report}\n`);
   const env = { ...process.env, PATH: `${bin}${delimiter}${gitDir}`, HC_FAKE: state };
-  const call = (args, extra = {}) => spawnSync(process.execPath, [script, ...args], { cwd: tree, encoding: 'utf8', env: { ...env, ...extra } });
+  const call = (args, extra = {}) => spawnSync(process.execPath, [script, ...args], { cwd: tree, encoding: 'utf8', windowsHide: true, env: { ...env, ...extra } });
   const hcState = () => (existsSync(join(state, 'state.json')) ? JSON.parse(readFileSync(join(state, 'state.json'), 'utf8')) : { terminals: {} });
   const setStatus = (name, status) => {
     const s = hcState();
@@ -211,7 +211,7 @@ function world({ codex = true, claude = true } = {}) {
   const base = git(tree, 'rev-parse', 'HEAD');
   const runFolder = join(root, 'run.made');
   mkdirSync(runFolder);
-  const recorded = spawnSync(process.execPath, [join(here, '..', '..', 'check-it', 'scripts', 'check-it.mjs'), 'record', '--run-folder', runFolder], { cwd: tree, encoding: 'utf8' });
+  const recorded = spawnSync(process.execPath, [join(here, '..', '..', 'check-it', 'scripts', 'check-it.mjs'), 'record', '--run-folder', runFolder], { cwd: tree, encoding: 'utf8', windowsHide: true });
   assert.equal(recorded.status, 0, recorded.stderr);
   let texts = 0;
   const textFile = (text) => {
@@ -227,20 +227,19 @@ function world({ codex = true, claude = true } = {}) {
 
 const NAME = 'tg-0123abcd-7';
 const PRODUCTS = {
-  claude: { model: 'opus', effort: 'medium', mode: 'skip', answersMidTurn: true, skip },
-  codex: { model: 'gpt-x', effort: 'high', mode: 'on-request', answersMidTurn: false, skip: codexSkip },
+  claude: { name: 'Claude', model: 'opus', effort: 'medium', mode: 'skip', answersMidTurn: true, skip },
+  codex: { name: 'Codex', model: 'gpt-x', effort: 'high', mode: 'on-request', answersMidTurn: false, skip: codexSkip },
 };
 const launchArgs = (w, product, extra = []) => {
   const { model, effort, mode } = PRODUCTS[product];
   const hooks = product === 'claude' ? ['--hooks', join(w.root, 'run.stop-hook.json')] : [];
   return ['launch', '--product', product, '--name', NAME, '--tree', w.tree, '--model', model, '--effort', effort, '--mode', mode, '--brief', w.brief, '--conductor', 't99', ...hooks, '--settle', '0', ...extra];
 };
-const codexLaunch = (w, extra = []) => launchArgs(w, 'codex', extra);
 const json = (r) => JSON.parse(r.stdout.trim().split('\n')[0]);
 
 test('a Codex worker starts on codex with --no-daemon, its trusted hooks and the brief as its first turn (test double for hc and codex)', { skip: codexSkip }, () => {
   const w = world();
-  const r = w.call(codexLaunch(w), { FAKE_SCENARIO: 'question' });
+  const r = w.call(launchArgs(w, 'codex'), { FAKE_SCENARIO: 'question' });
   assert.equal(r.status, 0, r.stderr);
   assert.equal(json(r).state, 'working');
   const argv = JSON.parse(readFileSync(join(w.state, 'argv-codex.json'), 'utf8'));
@@ -255,10 +254,9 @@ test('a Codex worker starts on codex with --no-daemon, its trusted hooks and the
   assert.equal(readFileSync(join(w.state, 'brief-seen.md'), 'utf8'), readFileSync(w.brief, 'utf8'));
 });
 
-const NAMES = { claude: 'Claude', codex: 'Codex' };
 
 for (const product of Object.keys(PRODUCTS)) {
-  test(`a question a ${NAMES[product]} worker relays reaches the conductor, and the answer is sent ${PRODUCTS[product].answersMidTurn ? 'even mid-turn' : 'only between turns'} (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
+  test(`a question a ${PRODUCTS[product].name} worker relays reaches the conductor, and the answer is sent ${PRODUCTS[product].answersMidTurn ? 'even mid-turn' : 'only between turns'} (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
     const w = world();
     assert.equal(w.call(launchArgs(w, product), { FAKE_SCENARIO: 'question' }).status, 0);
     const [arrived] = w.inbox();
@@ -279,7 +277,7 @@ for (const product of Object.keys(PRODUCTS)) {
     assert.deepEqual(w.hcState().terminals.t1.inbox, ['Name it widget.']);
   });
 
-  test(`a done report from a ${NAMES[product]} worker is checked against its commit and the tree before the worker is ended, and ending it twice is not reported as done (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
+  test(`a done report from a ${PRODUCTS[product].name} worker is checked against its commit and the tree before the worker is ended, and ending it twice is not reported as done (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
     const w = world();
     assert.equal(w.call(launchArgs(w, product), { FAKE_SCENARIO: 'done' }).status, 0);
     const [arrived] = w.inbox();
@@ -301,7 +299,7 @@ for (const product of Object.keys(PRODUCTS)) {
     assert.deepEqual(json(dirty).problems, ['the tree is not clean: stray.txt']);
     const runFolder = join(w.root, 'after-stray.made');
     mkdirSync(runFolder);
-    const recorded = spawnSync(process.execPath, [join(here, '..', '..', 'check-it', 'scripts', 'check-it.mjs'), 'record', '--run-folder', runFolder], { cwd: w.tree, encoding: 'utf8' });
+    const recorded = spawnSync(process.execPath, [join(here, '..', '..', 'check-it', 'scripts', 'check-it.mjs'), 'record', '--run-folder', runFolder], { cwd: w.tree, encoding: 'utf8', windowsHide: true });
     assert.equal(recorded.status, 0, recorded.stderr);
     const leftOut = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base, '--run-folder', runFolder]);
     assert.equal(leftOut.status, 0, leftOut.stderr);
@@ -320,7 +318,7 @@ for (const product of Object.keys(PRODUCTS)) {
     assert.match(again.stderr, /hc kill tg-0123abcd-7 failed/);
   });
 
-  test(`a ${NAMES[product]} worker that exits at startup, or waits at a startup dialog, is reported so and never as working (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
+  test(`a ${PRODUCTS[product].name} worker that exits at startup, or waits at a startup dialog, is reported so and never as working (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
     const w = world();
     const crashed = w.call(launchArgs(w, product), { FAKE_SCENARIO: 'crash' });
     assert.equal(crashed.status, 1);
@@ -336,7 +334,7 @@ for (const product of Object.keys(PRODUCTS)) {
     assert.match(waiting.stderr, /has not begun its brief/);
   });
 
-  test(`worker text with quotes in it reaches a ${NAMES[product]} worker as written and runs nothing (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
+  test(`worker text with quotes in it reaches a ${PRODUCTS[product].name} worker as written and runs nothing (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
     const w = world();
     assert.equal(w.call(launchArgs(w, product), { FAKE_SCENARIO: 'question' }).status, 0);
     w.setStatus(NAME, { app: product, state: 'done' });
@@ -347,7 +345,7 @@ for (const product of Object.keys(PRODUCTS)) {
     assert.ok(!existsSync(join(w.root, 'ran')));
   });
 
-  test(`a --settle that is not a number of seconds starts no ${NAMES[product]} worker (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
+  test(`a --settle that is not a number of seconds starts no ${PRODUCTS[product].name} worker (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
     const w = world();
     for (const settle of ['nope', '-1']) {
       const r = w.call([...launchArgs(w, product).slice(0, -2), '--settle', settle], { FAKE_SCENARIO: 'question' });
@@ -361,7 +359,7 @@ for (const product of Object.keys(PRODUCTS)) {
 
 test('no Codex worker starts where codex is missing, from this PATH or from the one hc starts programs with, or where its model, effort or permission mode is not Codex\'s own (test double for hc and codex)', { skip: codexSkip }, () => {
   const missing = world({ codex: false });
-  const r = missing.call(codexLaunch(missing));
+  const r = missing.call(launchArgs(missing, 'codex'));
   assert.equal(r.status, 1);
   assert.match(r.stderr, /codex is not on PATH, so no Codex worker can start; nothing was started/);
   assert.deepEqual(missing.hcState().terminals, {});
@@ -369,7 +367,7 @@ test('no Codex worker starts where codex is missing, from this PATH or from the 
   const w = world();
   const elsewhere = join(w.root, 'daemon-bin');
   mkdirSync(elsewhere);
-  const hidden = w.call(codexLaunch(w), { FAKE_HC_PATH: elsewhere, FAKE_SCENARIO: 'question' });
+  const hidden = w.call(launchArgs(w, 'codex'), { FAKE_HC_PATH: elsewhere, FAKE_SCENARIO: 'question' });
   assert.equal(hidden.status, 1);
   assert.match(hidden.stderr, /spawn_failed: .* codex is not on the PATH hc starts programs with/);
   assert.deepEqual(w.hcState().terminals, {});
@@ -379,7 +377,7 @@ test('no Codex worker starts where codex is missing, from this PATH or from the 
     [['--effort', 'ultra'], /Codex's gpt-x takes no effort ultra, so the worker was not started, and no other is put in its place; it takes medium, high/],
     [['--mode', 'auto'], /Codex has no permission mode named auto, and nothing is mapped onto it from another product. Codex's choices: yolo \(--yolo\); approve-for-me \(--approve-for-me\); on-request \(-a on-request -s workspace-write\); what each does is thegraph-herdr\/SKILL\.md's permission table/],
   ]) {
-    const refused = w.call([...codexLaunch(w), ...args]);
+    const refused = w.call([...launchArgs(w, 'codex'), ...args]);
     assert.equal(refused.status, 1, args.join(' '));
     assert.match(refused.stderr, said);
     assert.deepEqual(w.hcState().terminals, {});
@@ -467,7 +465,7 @@ test('the Claude route runs through the same script: the hooks file is the one S
 });
 
 test("the Codex worker's PreToolUse hook refuses a kill by image name with Codex's deny answer and lets an ordinary command through", () => {
-  const hook = (command) => spawnSync(process.execPath, [join(here, 'codex-hook.mjs')], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd: scratch }), encoding: 'utf8' });
+  const hook = (command) => spawnSync(process.execPath, [join(here, 'codex-hook.mjs')], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd: scratch }), encoding: 'utf8', windowsHide: true });
   const killed = hook('pkill codex');
   assert.equal(killed.status, 0, killed.stderr);
   const answer = JSON.parse(killed.stdout).hookSpecificOutput;
@@ -516,7 +514,7 @@ test('verify refuses a commit made before the worker started that came in throug
 
 test("the Codex worker's hook reads apply_patch's file paths through the ledger rule", () => {
   const ledger = join(scratch, 'kihyun-skills-20261201-1858-b54f0144.md.made.md');
-  const patch = (body) => spawnSync(process.execPath, [join(here, 'codex-hook.mjs')], { input: JSON.stringify({ tool_name: 'apply_patch', tool_input: { command: body }, cwd: scratch }), encoding: 'utf8' });
+  const patch = (body) => spawnSync(process.execPath, [join(here, 'codex-hook.mjs')], { input: JSON.stringify({ tool_name: 'apply_patch', tool_input: { command: body }, cwd: scratch }), encoding: 'utf8', windowsHide: true });
   const onLedger = patch(`*** Begin Patch\n*** Update File: src/a.js\n@@\n-a\n+b\n*** Update File: ${ledger}\n@@\n-x\n+y\n*** End Patch\n`);
   assert.equal(onLedger.status, 0, onLedger.stderr);
   const answer = JSON.parse(onLedger.stdout).hookSpecificOutput;
@@ -525,6 +523,6 @@ test("the Codex worker's hook reads apply_patch's file paths through the ledger 
   const plain = patch('*** Begin Patch\n*** Add File: src/b.js\n+b\n*** End Patch\n');
   assert.equal(plain.status, 0, plain.stderr);
   assert.equal(plain.stdout, '');
-  const empty = spawnSync(process.execPath, [join(here, 'codex-hook.mjs')], { input: JSON.stringify({ tool_name: 'apply_patch', tool_input: {}, cwd: scratch }), encoding: 'utf8' });
+  const empty = spawnSync(process.execPath, [join(here, 'codex-hook.mjs')], { input: JSON.stringify({ tool_name: 'apply_patch', tool_input: {}, cwd: scratch }), encoding: 'utf8', windowsHide: true });
   assert.equal(JSON.parse(empty.stdout).hookSpecificOutput.permissionDecision, 'deny');
 });
