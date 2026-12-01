@@ -71,3 +71,21 @@ watcher showed no console window in any case here, and why was not found.
 
 `open` on macOS and `xdg-open` elsewhere are the commands the script runs off
 Windows. Neither was run here.
+
+## Starting a program by name, and a test double for one
+
+A program Node starts by name without a shell (`spawnSync('hc', …)`) is
+found on `PATH` only as `name.com` or `name.exe`: libuv tries the bare name
+only where it already has an extension, then appends `.com`, then `.exe`, and
+never reads `PATHEXT` (libuv v1.x `de4c860`, `src/win/process.c`
+`search_path`). So a `.cmd` shim or a `#!node` script named `hc` is never
+started, and a test double for such a program has to be an `.exe`.
+
+`thegraph-herdr/scripts/worker.test.mjs` builds one: a small C# launcher,
+compiled at test time with .NET Framework 4's
+`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`, runs `node` on the
+`.cjs` file beside it with the command line it was given. Measured on the
+`windows-latest` runner (#187, skill-scripts runs 46645741984 and
+46650895205): `csc.exe` was there, and the launcher passed its arguments,
+standard input and output, and exit code through. Where `csc.exe` is missing
+the test file fails rather than skipping. Not measured on this machine.
