@@ -52,5 +52,11 @@ without any `env` prefix, ran its three Codex reviews on Codex.
 A program installed with `npm install -g` under nvm is reachable from a worker
 only once it has a link of its own in `~/.local/bin`.
 
-Not measured: Linux and Windows, and whether a Codex or Antigravity worker
-started through `hc run` takes the same environment.
+A Codex worker takes it too. Measured on 2026-12-01 (#166): `hc run` started
+`codex` from `~/.local/bin`, and the worker's own shell ran `hc send`, which
+`~/.local/bin` also holds ([thegraph-herdr/codex.md](../../thegraph-herdr/codex.md)).
+Its hook runs `node` by the absolute path of the conductor's, so whether a
+Codex worker finds `node` by name was not measured.
+
+Not measured: Linux and Windows, and whether an Antigravity worker started
+through `hc run` takes the same environment.

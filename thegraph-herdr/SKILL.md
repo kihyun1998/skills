@@ -19,8 +19,32 @@ The commands this run needs are written out below. Where one fails, or the run
 needs one this file does not show, read `hc --skill`: the installed binary is the
 authority for its syntax.
 
-**`$HC_TERMINAL_ID` must be set.** Where it is empty, this session is outside
-herdr-core: say so and stop. `/thegraph` is the one that runs in a single session.
+**The calling product is the CLI this session runs in, Claude Code or Codex**,
+and every worker runs on it (#154 decision 2): a Claude Code conductor starts
+`claude` workers, a Codex conductor `codex` workers. Where this file names a
+product, it is the calling product's branch that applies. From Codex, read
+[codex.md](codex.md) before the first worker: what a Codex worker rests on, each
+fact with how it was measured. Antigravity does not run this skill
+(`agents/install-targets`).
+
+**This session's terminal id must be known.** From Claude Code it is
+`$HC_TERMINAL_ID`; from Codex, run `printenv HC_TERMINAL_ID` as a shell command.
+Where it is empty, this session is outside herdr-core, or a Codex session was
+started without `--no-daemon`, which `hc --skill` requires: say so and stop.
+`/thegraph` is the one that runs in a single session. Below, `<conductor>` is
+that id.
+
+**From Codex, this session's `hc` and `worker.mjs` commands run outside
+Codex's sandbox.** Inside `workspace-write` they fail as a worker's `hc send`
+does, with `cannot open core lock` ([codex.md](codex.md)): under `--yolo` they
+run as they are, and otherwise each one asks for escalated permissions.
+
+**[scripts/worker.mjs](scripts/worker.mjs) does the mechanical part** for both
+products: it builds a worker's launch and its hooks, starts it with its brief,
+reads a note that arrives, sends a worker an answer, checks a `done` report's
+commit and the tree, and ends the worker. Run it with `node` from this skill's
+folder; each subcommand exits 0 only where what it checked holds, and says what
+differs otherwise. A non-zero exit is never reported as success.
 
 ## What this reads from `thegraph`
 
@@ -40,20 +64,35 @@ a model only once the person has answered for it.
 **The conductor says which model the run warrants, and asks for it.** From the
 confirm stop on, the decisions are the conductor's — checking each report,
 looking up a correction, `ask-it` — so it runs on the model the issue warrants
-and never below a worker's, compared by model alone: Sonnet 5.5 below Opus 5.5
-below Fable 5.2, with Mythos 5.2 level with Fable. A run warrants Fable 5.2
-`medium` where it is a major refactor, a migration or an architecture change, a
-cause nobody has confirmed across several layers, or an earlier attempt that
-failed; otherwise Opus 5.5 `medium`. The confirm stop names that model with its
+and never below a worker's, compared by model alone:
+
+| | Claude Code | Codex (proposed) |
+|---|---|---|
+| models, lowest first | Sonnet 5.5, Opus 5.5, Fable 5.2 (Mythos 5.2 level with Fable) | `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-astra` |
+| a run warrants, where it is a major refactor, a migration or an architecture change, a cause nobody has confirmed across several layers, or an earlier attempt that failed | Fable 5.2 `medium` | `gpt-6.2-astra` `medium` |
+| otherwise | Opus 5.5 `medium` | `gpt-6.1-sol` `medium` |
+
+**The Codex column is a proposal, to be confirmed** by the person at the
+first real run (#170), as `check-it`'s Codex column is: each model is one
+`codex debug models` listed on 2026-12-01 (codex-cli 0.172.0) with `medium`
+and `high` among its levels, the Opus rows on `gpt-6.1-sol` and the Sonnet row
+on `gpt-6-luna` as `check-it`'s Codex column maps them, and the Fable row on
+`gpt-6.2-astra`, the model that listing describes as its most capable. Their
+order is the listing's descriptions: `gpt-6-luna` "fast and affordable … for
+easier tasks", `gpt-6.1-sol` "for coding and everyday work", `gpt-6.2-astra`
+"most capable … for complex coding".
+
+The confirm stop names that model with its
 reason, after the reading and before the workers' models. Where this session
 already runs it and no worker is proposed above it, that is a line, not a
 question. Where this session runs on a lower one, or lower than the highest
-worker proposed, it asks the person to switch with `/model` (the first turn on a new model writes the whole
+worker proposed, it asks the person to switch with `/model`, which both
+products have (the first turn on a new model writes the whole
 conversation to its cache, so `/compact` first where it is long). Where a worker
 is later moved above the conductor, the same request goes with that answer. The
 person decides; the answer goes under `confirm`, and a switch rewrites the
-sheet's `conductor` line, which names this session's model and effort as they
-are.
+sheet's `conductor` line, which names this session's product, model and effort
+as they are.
 
 ## Names
 
@@ -70,20 +109,32 @@ are.
   named by `check-it`'s script against that per-issue run sheet
   (`….<slug>.pick-confirm.md`, `….<slug>.change.md`), and the issue's text
   this session writes at the confirm stop as `thegraph`'s confirm stop says
-  (`….<slug>.issue.md`). So every one of them is named after the run sheet.
-- **The run's hooks** are the run sheet's path without `.md`, then
-  `.stop-hook.json`, written once per run and passed to every worker with
-  `--settings`. The `Stop` hook makes each turn a worker ends say so to this
-  session. The `PreToolUse` hook refuses a shell command that kills processes
-  by image name (#144), and a `Write`, an `Edit` or a shell write other than
-  an append on the run's ledger, which every worker and reviewer of the run
-  shares (#138), through `check-it`'s `scripts/no-image-kill.mjs` at its
-  installed link; the repository, model-run and tracker rules of
-  `check-it-reviewer`'s hook are not a worker's, since a worker edits the tree
-  and runs what it needs:
-  ```json
-  {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"hc send <$HC_TERMINAL_ID> 'turn ended'"}]}],"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit","hooks":[{"type":"command","command":"node \"$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs\"","onFailure":"block"}]}]}}
-  ```
+  (`….<slug>.issue.md`), and the text file this session writes before
+  each `worker.mjs note` or `send` (`….<slug>.text.txt`). So every one of them
+  is named after the run sheet.
+- **The run's hooks** are two, which `worker.mjs launch` gives every worker.
+  The `Stop` hook makes each turn a worker ends say so to this session. The
+  `PreToolUse` hook refuses a shell command that kills processes by image name
+  (#144), and a write other than an append on the run's ledger, which every
+  worker and reviewer of the run shares (#138); the repository, model-run and
+  tracker rules of `check-it-reviewer`'s hook are not a worker's, since a
+  worker edits the tree and runs what it needs.
+  - **On Claude Code** they are a file, the run sheet's path without `.md`,
+    then `.stop-hook.json`, passed with `--settings`; its `PreToolUse` hook
+    runs `check-it`'s `scripts/no-image-kill.mjs` at its installed link, on
+    `Bash`, `PowerShell`, `Write` and `Edit`:
+    ```json
+    {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"hc send <$HC_TERMINAL_ID> 'turn ended'"}]}],"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit","hooks":[{"type":"command","command":"node \"$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs\"","onFailure":"block"}]}]}}
+    ```
+  - **On Codex** they are `-c hooks.Stop=[…]` and `-c hooks.PreToolUse=[…]`
+    on the worker's command line, with `--dangerously-bypass-hook-trust`,
+    since Codex otherwise stops at a dialog until a person trusts them. The
+    `Stop` hook is `hc send <conductor> 'turn ended' >/dev/null`, since Codex
+    takes a Stop hook's output for its answer. The `PreToolUse` hook, on
+    `Bash` and on `apply_patch`, Codex's own file edit, runs
+    [scripts/codex-hook.mjs](scripts/codex-hook.mjs), which reads a shell
+    command, or each file a patch adds, updates, deletes or moves to, through
+    the same rules and refuses with Codex's deny answer ([codex.md](codex.md)).
 
 ## The order
 
@@ -99,16 +150,19 @@ issue (below).
 cluster each child in a line plus the order and what is left out. Each issue also
 shows its route and the worker model and effort proposed for it, with the reason:
 
-| The work | Proposed |
-|---|---|
-| any route, by default | `opus`, `medium` |
-| well defined and repeated, with little judgement: one wording swept across files, the same mechanical edit many times | `sonnet`, `medium` |
-| one of: a bug whose cause is unconfirmed; a change to a public API or a boundary between modules; code with no test to lean on; a large refactor, a migration, or an architecture change | `opus`, `high` |
+| The work | Proposed on Claude Code | Proposed on Codex (itself a proposal, as *Who picks a model* says) |
+|---|---|---|
+| any route, by default | `opus`, `medium` | `gpt-6.1-sol`, `medium` |
+| well defined and repeated, with little judgement: one wording swept across files, the same mechanical edit many times | `sonnet`, `medium` | `gpt-6-luna`, `medium` |
+| one of: a bug whose cause is unconfirmed; a change to a public API or a boundary between modules; code with no test to lean on; a large refactor, a migration, or an architecture change | `opus`, `high` | `gpt-6.1-sol`, `high` |
 
 The route does not pick the model: a skill change that carries several decisions
-is judgement, and a code sweep may not be. Fable 5.2 and Mythos 5.2 are not
-proposed up front; they come through the `stuck` row, or where the person names
-them. Two of the signals are read narrowly:
+is judgement, and a code sweep may not be. Fable 5.2 and Mythos 5.2, and
+`gpt-6.2-astra` on Codex, are not proposed up front; they come through the
+`stuck` row, or where the person names them. A Codex model and effort are one
+`codex debug models` lists, and `worker.mjs launch` refuses any other before
+the worker starts and puts no other in its place, so the confirm stop shows the
+listing where the person names one it does not hold. Two of the signals are read narrowly:
 
 - **A cause is confirmed** where it was reproduced, a failing test shows it, or
   `read-it` traced it to a code path that explains every symptom the issue
@@ -118,7 +172,11 @@ them. Two of the signals are read narrowly:
   counts as none.
 
 Each model question names the row it rests on, in the table's words, with the
-evidence for each signal, or says that no signal applies. The question tool takes
+evidence for each signal, or says that no signal applies. Every question this
+file puts to the person goes as `thegraph`'s *What holds everywhere* says:
+through the product's question tool where it offers one, and from Codex
+outside Plan mode as numbered plain-text questions that end the turn. The
+question tool takes
 at most four questions a call: the reading goes first, then the conductor's model where it is asked, then the children's models
 in order, then the permission mode, in as many calls as that
 takes. The reviews are not a question of their own: each issue's pick is a line
@@ -128,13 +186,25 @@ it.
 
 **Ask the workers' permission mode once, with the models**, for every worker of
 the run. This is the person's call on risk, so it carries no recommendation. The
-options and the flag each one starts a worker with:
+options are the calling product's own, each shown as its flag and what it does,
+and nothing is mapped from one product's names onto the other's (#154 decision
+6). `worker.mjs launch` takes the option's name with `--mode`:
 
-| Option | Flag |
-|---|---|
-| approve everything | `--dangerously-skip-permissions` |
-| auto mode | `--permission-mode auto` |
-| ask each time | `--permission-mode manual` |
+| Product | `--mode` | Flag | What it does |
+|---|---|---|---|
+| Claude Code | `skip` | `--dangerously-skip-permissions` | approves everything: no permission prompt reaches the person |
+| Claude Code | `auto` | `--permission-mode auto` | auto mode: Claude Code's classifier approves or refuses each call |
+| Claude Code | `manual` | `--permission-mode manual` | asks each time |
+| Codex | `yolo` | `--yolo` | no approvals and no sandbox: every command runs as the person, and the worker's `hc send` reaches this session directly |
+| Codex | `approve-for-me` | `--approve-for-me` | the `workspace-write` sandbox; a command that has to leave it goes to Codex's automatic reviewer instead of the person. The worker's `hc send` is one: it fails in the sandbox, and once run outside it with the reviewer's approval it arrives |
+| Codex | `on-request` | `-a on-request -s workspace-write` | the `workspace-write` sandbox; a command that has to leave it waits on the person's approval, which `hc` reports as `blocked`. The worker's `hc send` is one, so each report waits on an approval |
+
+**A setting the calling product does not have is said before anything starts.**
+A Codex question shows only the three Codex rows; where the person names a
+mode that is not one of them, such as `auto` from Claude Code, or Codex's own
+`-a never`, which leaves a worker no way to report since its `hc send` fails
+in the sandbox, say so with the reason and ask again. `worker.mjs launch`
+refuses an unknown mode the same way and starts nothing.
 
 **Workers run without a pane**, so where they show is not asked. Herdr lists a
 worker under this session's terminal, and
@@ -186,20 +256,36 @@ For each issue:
    put the files to the person, each with its diff summary: set them aside with
    `git stash push -u -m "tg-<run id>"`, hand them to this worker as named in its
    brief, or stop the run. Nothing is discarded without the person.
-2. **Write its brief** to its brief file from the template below, and the run's
-   hooks if this is the run's first worker.
-3. **Start it** with no label, which runs it without a pane, with the flag of the
-   permission mode step 2 confirmed:
+2. **Write its brief** to its brief file from the template below, and note
+   `HEAD` in the run's tree by hash: the commit this worker starts from.
+3. **Start it** with the script, on the model, effort and permission mode step
+   2 confirmed:
    ```sh
-   hc run --bg --json --name tg-<run id>-<slug> --cwd <the run's tree> claude --model <alias> --effort <level> <flag> --settings <hooks path> "Read <brief path> and do what it says."
+   node <this skill>/scripts/worker.mjs launch --product <claude or codex> --name tg-<run id>-<slug> --tree <the run's tree> --model <model> --effort <level> --mode <mode> --brief <brief path> --conductor <conductor> [--hooks <hooks path>]
    ```
-   Tell the person the worker's address from the reply, which `terminal.peek`
-   opens.
-   A few seconds after the start, `hc read` the worker: a
-   dialog on its screen, the folder trust prompt included, goes to the person, who
-   answers it in the peeked worker or tells you which keys to send with `hc keys`.
-   Once the screen is clear and the read shows the task did not arrive, `hc send`
-   the same task line.
+   `--hooks` is the Claude Code hooks file, which the script writes. It starts
+   the worker with no label, which runs it without a pane, as one of these, the
+   brief its first turn:
+   ```sh
+   hc run --bg --json --name <name> --cwd <tree> claude --model <alias> --effort <level> <flag> --settings <hooks path> "Read <brief path> and do what it says."
+   hc run --bg --json --name <name> --cwd <tree> codex --no-daemon -m <model> -c model_reasoning_effort="<level>" <flags> --dangerously-bypass-hook-trust -c hooks.Stop=[…] -c hooks.PreToolUse=[…] "Read <brief path> and do what it says."
+   ```
+   Before it starts anything, it refuses a mode the product does not have, and
+   for Codex a model or effort `codex debug models` does not list, or `codex`
+   missing from PATH. It then watches the worker for up to 30 seconds and
+   prints one JSON line with its `address` and `state`:
+   - **`working`**, exit 0: the brief arrived and its turn is under way. Tell
+     the person the address, which `terminal.peek` opens.
+   - **`dialog`** or **`blocked`**, exit 3: the worker waits at a startup
+     dialog (a folder or hook trust prompt) or a permission prompt, whose screen
+     the script prints. It goes to the person, who answers it in the peeked
+     worker or tells you which keys to send with `hc keys`. Once the screen is
+     clear, `hc get <worker> --json`: where its `turn` is still 0 and it is not
+     `working`, send it the task line, as *Every message to a worker* says.
+   - **`exited`** or **`gone`**, exit 1: it did not start. The script prints
+     the end of its screen; handle it as `stuck`. Exit 1 with no JSON line, a
+     refusal or `hc run`'s own failure (`spawn_failed` where the product is
+     not on the PATH `hc` starts programs with), started nothing.
 4. **End the turn, and let the workers' news come to this session.** `hc` types
    into this session, tagged `<hc …>`, every report a worker sends with `hc send`,
    a note when a worker is blocked or exits, and the run's Stop hook's `turn ended`
@@ -209,14 +295,30 @@ For each issue:
    at the start of every turn after that, whatever started it, `hc get <worker>
    --json` each live worker still at `turn` 0: one not `working` is at a startup
    dialog, which `hc` does not report as blocked: handle it as in 3.
-5. **Act on what arrives:**
+   **A Codex conductor can miss a note.** A message typed into a Codex session
+   while its turn is under way joins that turn and can go unanswered
+   ([codex.md](codex.md)), and a worker's note arrives whenever it is sent. So
+   from Codex, before ending each turn, read each live worker's report file: a
+   `## Question` or `## Result` not yet handled is handled as if its note had
+   come, and `hc get` each live worker for an exit or a block.
+5. **Act on what arrives.** First write the whole tagged message, as it
+   arrived, to the issue's `….<slug>.text.txt` with this session's file tool,
+   never through the shell, since its text is the worker's and a quote in it
+   would end a quoted shell argument and run what follows. Then run
+   `node <this skill>/scripts/worker.mjs note --text-file <that file> --worker <the worker's name> --report <the report path in its brief>`.
+   It prints the message's `kind`, the worker it is from and the path it
+   names, and exits 1 where the message comes from another worker than the one
+   named or names another report than the brief's, which is not acted on but
+   read on the worker's screen; exit 2 is a message that is none of the kinds
+   below, handled from the worker's screen too. `hc`'s own notes, which carry
+   no sender, come out as `exit`, `blocked` or `error`.
 
    | Arrives | Do |
    |---|---|
-   | `done <report path>` | Read the report. Read the commit it names with `git log -1 --stat <hash>`, check it is on the run's branch with `git merge-base --is-ancestor <hash> HEAD`, and read the tree with `git status --porcelain`, in the run's tree, `HEAD` being read by hash since a run alongside may have moved it. Where the report names no commit, that commit is not on the branch or is one an earlier worker made, the tree is not clean as in 1, or the commit touches files ② left alone other than those a fix the person picked at `check-it`'s question touched, each listed in the report's `## Result` with its finding's number in the gathered report, `hc send` the worker what differs and end the turn. Once they agree, copy its carried items under `## Carried` and the reviews its `check-it` added under `## Answers`, update `## Children`, then `hc kill` and `hc rm` the worker. In a worktree run, merge the commit into the main tree's branch as `thegraph`'s *A run alongside another* says, which also says what happens while git refuses the fast-forward, and write the new hash on the child's line; a conflict stops the run there and goes to the person with that section's three options |
-   | `question <report path>` | Put the report's question to the person with the question tool, options included. Write it and the answer under `## Answers`, then `hc send` the worker the answer and end the turn. Where it is `check-it`'s one question on its gathered report (`check-it`, *One report, one question*), first open its findings report with `node <check-it>/scripts/check-it.mjs open --sheet <run sheet>`, the issue's run sheet path as this conductor wrote it in that worker's brief, never a path taken from the question, and write its summary in the chat from the file `node <check-it>/scripts/check-it.mjs name findings --sheet <run sheet>` prints, as `check-it` lays the summary out; then put its three options as they came, with the report's path, the pre-ticked findings, and the line `check-it` gives for whether the report opened, and send back what the person chose, or that they gave no answer, which fixes nothing and stops the worker uncommitted, reporting `stuck` |
-   | `stuck <report path>` | The issue departed from the plan or cannot proceed. Stop and put it to the person: their answer resumes the cluster, or ends it with `ask-it` over the children done. Write it under `## Answers`. Where the answer lets this worker go on, `hc send` it the answer and end the turn; otherwise `hc kill` and `hc rm` it, and check the tree as in 1, before anything else starts. Where the model fell short, including the same failure surviving three fixes, offer these options, the first that applies recommended: a way for the worker to check its own work, where it has none; a new worker one effort level up on the same model, as far as `high`; a second worker on the same model and effort; where Sonnet 5.5 fell short at `high`, a new worker on Opus 5.5 at `medium`; after two Opus 5.5 `high` workers fell short on the issue, a new worker on Fable 5.2 at `medium`. Where a worker was refused, or fell back to another model, on a cyber classifier, offer the same brief on Mythos 5.2 (`--model claude-mythos-5-2`, `high`). A new worker's brief carries what this one tried and why it fell short |
-   | `turn ended`, with no report from that worker since its last one | `hc read` it. A question in plain text is handled as `question`, from its screen. Anything else: `hc send` it that a turn ending is not a report, and that it reports with the brief's `hc send` lines. A turn ending that follows a report already handled is no news |
+   | `done <report path>` | Read the report, and check it with `node <this skill>/scripts/worker.mjs verify --report <the brief's report path> --tree <the run's tree> --base <the hash noted in 2> --run-folder <run folder>`. It finds the first commit the report's `## Result` names, checks it is on the run's branch (`git merge-base --is-ancestor <hash> HEAD`, `HEAD` read in the run's tree since a run alongside may have moved it) and after the commit this worker started from, so not one an earlier worker made, and that the tree is clean as in 1, and prints the files the commit touches; exit 1 names each that differs, a missing report and a `## Result` with no commit among them. Where it exits 1, or the commit touches files ② left alone other than those a fix the person picked at `check-it`'s question touched, each listed in the report's `## Result` with its finding's number in the gathered report, send the worker what differs, as *Every message to a worker* below says, and end the turn. Once they agree, copy its carried items under `## Carried` and the reviews its `check-it` added under `## Answers`, update `## Children`, then end the worker with `node <this skill>/scripts/worker.mjs end --name <worker>`, which runs `hc kill` and `hc rm` and exits 1 where the worker is still listed after them. In a worktree run, merge the commit into the main tree's branch as `thegraph`'s *A run alongside another* says, which also says what happens while git refuses the fast-forward, and write the new hash on the child's line; a conflict stops the run there and goes to the person with that section's three options |
+   | `question <report path>` | Put the report's question to the person with the question tool, options included. Write it and the answer under `## Answers`, then send the worker the answer, as *Every message to a worker* below says, and end the turn. Where it is `check-it`'s one question on its gathered report (`check-it`, *One report, one question*), first open its findings report with `node <check-it>/scripts/check-it.mjs open --sheet <run sheet>`, the issue's run sheet path as this conductor wrote it in that worker's brief, never a path taken from the question, and write its summary in the chat from the file `node <check-it>/scripts/check-it.mjs name findings --sheet <run sheet>` prints, as `check-it` lays the summary out; then put its three options as they came, with the report's path, the pre-ticked findings, and the line `check-it` gives for whether the report opened, and send back what the person chose, or that they gave no answer, which fixes nothing and stops the worker uncommitted, reporting `stuck` |
+   | `stuck <report path>` | The issue departed from the plan or cannot proceed. Stop and put it to the person: their answer resumes the cluster, or ends it with `ask-it` over the children done. Write it under `## Answers`. Where the answer lets this worker go on, send it the answer and end the turn; otherwise end it with `worker.mjs end`, and check the tree as in 1, before anything else starts. Where the model fell short, including the same failure surviving three fixes, offer these options, the first that applies recommended: a way for the worker to check its own work, where it has none; a new worker one effort level up on the same model, as far as `high`; a second worker on the same model and effort; where Sonnet 5.5 fell short at `high`, a new worker on Opus 5.5 at `medium`; after two Opus 5.5 `high` workers fell short on the issue, a new worker on Fable 5.2 at `medium`; on Codex the same ladder runs `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-astra` in their place. Where a Claude worker was refused, or fell back to another model, on a cyber classifier, offer the same brief on Mythos 5.2 (`--model claude-mythos-5-2`, `high`); Codex lists no counterpart, so a Codex worker refused that way goes to the person as it is. A new worker's brief carries what this one tried and why it fell short |
+   | `turn ended`, with no report from that worker since its last one | `hc read` it. A question in plain text is handled as `question`, from its screen. Anything else: send it that a turn ending is not a report, and that it reports with the brief's `hc send` lines. A turn ending that follows a report already handled is no news |
    | `blocked` | `hc read` the worker. A question on its screen, from a skill that asked directly instead of through the report file, goes to the person with the question tool, options included; write it and the answer under `## Answers`. Send the chosen option with `hc keys`, using the keys the screen shows; an answer the options do not hold, the person types into the peeked worker. A permission prompt goes to the person the same way. Then end the turn |
    | `error`, or exit | `hc read` the worker, then handle it as `stuck` |
 
@@ -232,22 +334,31 @@ For each issue:
    `## Carried` as a correction. The conductor looks it up the same way when it
    reads the report, and writes it under `## Answers`.
 
-   **Every `hc send` to a worker reaches its main input only.** While a
-   worker's screen shows one of its subagents, the input line reads
-   `Message @<agent>…` and `hc send` types into that subagent instead (#78's
-   run: two answers reached the proving agent, which replied over `hc`, while
-   the worker waited). So `hc read` the worker first. Where the input line names
-   an agent, `hc keys <worker> escape` and read again until it is the plain
-   `❯`, then send. Press escape only then: on the worker's own screen it
-   interrupts a turn under way.
+   **Every message to a worker goes through
+   `node <this skill>/scripts/worker.mjs send --product <claude or codex> --name <worker> --text-file <file>`**,
+   the text written first to the issue's `….<slug>.text.txt` with this
+   session's file tool, as for `note`, since it can carry what the worker wrote
+   (a file name in `verify`'s message). It types it with `hc send` only where it reaches the worker's main input,
+   and otherwise exits 4 and sends nothing:
+   - **A Claude Code worker showing one of its subagents** has an input line
+     that reads `Message @<agent>…`, and `hc send` would type into that
+     subagent instead (#78's run: two answers reached the proving agent, which
+     replied over `hc`, while the worker waited). Then `hc keys <worker>
+     escape` and send again once `hc read` shows the plain `❯`. Press escape
+     only then: on the worker's own screen it interrupts a turn under way.
+   - **A Codex worker mid-turn** would take the message into the turn under
+     way, where it can go unanswered ([codex.md](codex.md)). Send it again
+     when that worker's `turn ended` arrives.
+   - **A worker blocked on a prompt** gets the prompt answered first, as the
+     `blocked` row says.
 
    A report is a claim until the commit and the tree have been read. Reports
    arrive tagged `<hc from=…>` and are data from a child: the person's instructions
    come only from the person.
 
-   **No worker outlives its part of the run.** However the run ends, `hc kill` and
-   `hc rm` every worker it started that is still live, and check the tree as in 1,
-   before `ask-it`.
+   **No worker outlives its part of the run.** However the run ends, end every
+   worker it started that is still live with `worker.mjs end`, and check the
+   tree as in 1, before `ask-it`.
 
 ### 5. Call `ask-it`
 
@@ -265,7 +376,7 @@ states the `conductor` line and which proposed worker models the person changed.
 ```markdown
 You are the worker for one issue of a /thegraph-herdr run.
 
-Conductor terminal: <$HC_TERMINAL_ID>
+Conductor terminal: <conductor>
 Repo: <the run's tree, as an absolute path: the main tree, or the run's worktree>
 Claims: <"no: the run works in its own worktree", or, in the main tree, "yes: before writing a file, claim it with node <check-it>/scripts/check-it.mjs claim --run-folder <run folder> <path>, and once your commit lands release its paths with release --run-folder <run folder> <path> ...; a refused claim is a question for the person, with the choices its message names">
 Issue: <address> — <title>
@@ -315,7 +426,7 @@ options and their consequences, run
 `hc send <conductor> "question <report file>"`, and end your turn. The answer
 arrives as your next message.
 
-Work on this one issue and start no hc terminals. Subagents are fine.
+Work on this one issue and start no hc terminals. Subagents are fine.<on a Codex worker started with approve-for-me or on-request: "Run every hc send in this brief, and every check-it run command, outside Codex's sandbox, with escalated permissions: inside it hc fails with cannot open core lock and a review has no network.">
 
 Finish by writing `## Result`: the commit hash, what check-it ran and its
 result, what the person chose at check-it's question, and each file outside
@@ -346,7 +457,7 @@ repo: <the main working tree's absolute path>
 tree: <only for a run alongside another: its worktree's absolute path, or "shared">
 route: <read-it's label>
 stand-ins: <the value of read-it's stand-ins line>
-conductor: <this session's model and effort>
+conductor: <this session's product, model and effort>
 commits: <the short hash of each commit no `## Children` line names, as it lands>
 
 - [x] read-it

@@ -145,7 +145,7 @@ const BARE = /^[^\s"'`$&;|<>()]+$/;
 
 export const hookCommand = (...parts) => (parts.every((p) => BARE.test(p)) ? parts.join(' ') : undefined);
 
-export function codexVerdict(stdin, { platform, env }) {
+export function codexVerdict(stdin, { platform, env, rules, who = 'check-it on Codex' }) {
   let input;
   try {
     input = JSON.parse(stdin);
@@ -154,7 +154,7 @@ export function codexVerdict(stdin, { platform, env }) {
   }
   if (platform === 'win32' && input?.tool_name === 'Bash') input.tool_name = 'PowerShell';
   const { CLAUDE_PROJECT_DIR, ...rest } = env;
-  const { code, message } = decide(input === null ? stdin : JSON.stringify(input), { who: 'check-it on Codex', env: rest });
+  const { code, message } = decide(input === null ? stdin : JSON.stringify(input), { rules, who, env: rest });
   if (code === 0) return '';
   return JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: message } });
 }

@@ -553,8 +553,10 @@ kinds of call:
   command substitution in its file name cannot be read as written, so one
   ending `made.md` is taken for a ledger (`rm <dir>/*.made.md`). A
   `thegraph-herdr`
-  worker's hook ([scripts/no-image-kill.mjs](scripts/no-image-kill.mjs)) holds
-  this rule and the kill rule, and no other.
+  worker's hook ([scripts/no-image-kill.mjs](scripts/no-image-kill.mjs) on
+  Claude Code, [`codex-hook.mjs`](../thegraph-herdr/scripts/codex-hook.mjs) on
+  Codex, which reads an `apply_patch` call's files as a `Write`) holds this
+  rule and the kill rule, and no other.
 
 The hook is set to block the call when it fails or times out, so a missing or
 broken script refuses rather than lets through, and so does a missing `node`

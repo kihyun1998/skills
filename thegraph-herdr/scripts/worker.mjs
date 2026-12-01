@@ -1,0 +1,318 @@
+#!/usr/bin/env node
+import { spawnSync } from 'node:child_process';
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { dirname, isAbsolute, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { hookCommand, readModels } from '../../check-it/scripts/runners.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const checkIt = join(here, '..', '..', 'check-it', 'scripts', 'check-it.mjs');
+
+const NAME = /^[a-z0-9_-]{1,32}$/;
+const TERMINAL = /^[A-Za-z0-9_-]{1,32}$/;
+
+const HC = { notFound: 3, blocked: 9, finished: 11 };
+
+const claudeHooks = (conductor) => JSON.stringify({
+  hooks: {
+    Stop: [{ hooks: [{ type: 'command', command: `hc send ${conductor} 'turn ended'` }] }],
+    PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit', hooks: [{ type: 'command', command: 'node "$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs"', onFailure: 'block' }] }],
+  },
+});
+
+const codexHookArgs = (conductor, guard) => [
+  '--dangerously-bypass-hook-trust',
+  '-c', `hooks.Stop=[{hooks=[{type="command",command=${JSON.stringify(`hc send ${conductor} 'turn ended' >/dev/null`)},timeout=30}]}]`,
+  '-c', `hooks.PreToolUse=[{matcher="^(Bash|apply_patch)$",hooks=[{type="command",command=${JSON.stringify(guard)},timeout=30}]}]`,
+];
+
+const PRODUCTS = {
+  claude: {
+    name: 'Claude Code',
+    cli: 'claude',
+    modes: {
+      skip: { flags: ['--dangerously-skip-permissions'], does: 'approves everything: no permission prompt reaches the person' },
+      auto: { flags: ['--permission-mode', 'auto'], does: "auto mode: Claude Code's classifier approves or refuses each call" },
+      manual: { flags: ['--permission-mode', 'manual'], does: 'asks each time: every call that needs permission waits on the person' },
+    },
+  },
+  codex: {
+    name: 'Codex',
+    cli: 'codex',
+    modes: {
+      yolo: { flags: ['--yolo'], does: 'no approvals and no sandbox (--dangerously-bypass-approvals-and-sandbox): every command runs as the person, and the worker\'s hc send reaches the conductor directly' },
+      'approve-for-me': { flags: ['--approve-for-me'], does: "workspace-write sandbox; a command that has to leave it, the worker's own hc send among them, goes to Codex's automatic reviewer instead of the person" },
+      'on-request': { flags: ['-a', 'on-request', '-s', 'workspace-write'], does: "workspace-write sandbox; a command that has to leave it, the worker's own hc send among them, waits on the person's approval, which hc reports as blocked" },
+    },
+  },
+};
+
+class Stop extends Error {
+  constructor(message, code) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const fail = (message, code = 1) => {
+  throw new Stop(message, code);
+};
+
+const print = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
+
+function options(argv, known) {
+  const out = {};
+  for (let i = 0; i < argv.length; i += 1) {
+    const key = argv[i].startsWith('--') ? argv[i].slice(2) : undefined;
+    if (key === undefined || !known.includes(key)) fail(`unknown argument ${argv[i]}; this command takes ${known.map((k) => `--${k}`).join(', ')}`);
+    if (i + 1 >= argv.length) fail(`--${key} needs a value`);
+    out[key] = argv[i + 1];
+    i += 1;
+  }
+  return out;
+}
+
+const need = (opts, ...keys) => {
+  for (const k of keys) if (opts[k] === undefined || opts[k] === '') fail(`--${k} is required`);
+};
+
+function readText(path) {
+  if (!existsSync(path)) fail(`there is no file ${path} to read the text from`);
+  return readFileSync(path, 'utf8');
+}
+
+const run = (command, args, opts = {}) => spawnSync(command, args, { encoding: 'utf8', windowsHide: true, ...opts });
+
+function hc(...args) {
+  const r = run('hc', args);
+  if (r.error) fail(`hc could not be run: ${r.error.message}. This run needs herdr-core's hc on PATH`);
+  return r;
+}
+
+const hcError = (r) => {
+  for (const text of [r.stderr, r.stdout]) {
+    try {
+      const parsed = JSON.parse(text);
+      if (parsed?.error) return parsed.error;
+    } catch {}
+  }
+  return { kind: 'unknown', message: `${r.stderr}${r.stdout}`.trim() || `exit ${r.status}` };
+};
+
+const getTerminal = (name) => {
+  const r = hc('get', name, '--json');
+  if (r.status !== 0) return { missing: true, error: hcError(r) };
+  return JSON.parse(r.stdout);
+};
+
+const screen = (name, lines) => hc('read', '--lines', String(lines), name).stdout;
+
+const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+function modeOf(product, mode) {
+  const p = PRODUCTS[product];
+  const m = p.modes[mode];
+  if (m) return m;
+  const choices = Object.entries(p.modes).map(([k, v]) => `${k} (${v.flags.join(' ')}: ${v.does})`).join('; ');
+  fail(`${p.name} has no permission mode named ${mode}, and nothing is mapped onto it from another product. ${p.name}'s choices: ${choices}`);
+}
+
+function checkCodexModel(model, effort) {
+  const r = run('codex', ['debug', 'models'], { timeout: 60 * 1000, maxBuffer: 64 * 1024 * 1024 });
+  if (r.error?.code === 'ENOENT') fail('codex is not on PATH, so no Codex worker can start; nothing was started');
+  if (r.error || r.status !== 0) fail(`codex debug models failed (${r.error?.message ?? `exit ${r.status}`}): ${(r.stderr ?? '').trim()}; nothing was started`);
+  const models = readModels(r.stdout);
+  if (!models) fail('codex debug models printed no model catalog this script can read; nothing was started');
+  const levels = models.get(model);
+  if (!levels) fail(`codex debug models lists no model ${model}, and no other is put in its place; it lists ${[...models.keys()].join(', ')}. Nothing was started`);
+  if (!levels.includes(effort)) fail(`${model} takes the efforts ${levels.join(', ')}, not ${effort}, and no other is put in its place. Nothing was started`);
+}
+
+function launchArgs({ product, model, effort, mode, task, hooks, conductor }) {
+  const { flags } = modeOf(product, mode);
+  if (product === 'claude') {
+    return ['claude', '--model', model, '--effort', effort, ...flags, '--settings', hooks, task];
+  }
+  const guard = hookCommand(process.execPath, join(here, 'codex-hook.mjs'));
+  if (guard === undefined) fail(`the path of node (${process.execPath}) or of ${join(here, 'codex-hook.mjs')} holds a space, a quote or a shell character, which Codex's hook command does not take; nothing was started`);
+  return ['codex', '--no-daemon', '-m', model, '-c', `model_reasoning_effort=${JSON.stringify(effort)}`, ...flags, ...codexHookArgs(conductor, guard), task];
+}
+
+function settle(name, seconds) {
+  const until = Date.now() + seconds * 1000;
+  for (;;) {
+    const t = getTerminal(name);
+    if (t.missing) return { state: 'gone', detail: t.error.message };
+    if (t.state === 'finished') return { state: 'exited', address: t.address, exit_code: t.exit_code, signal: t.signal };
+    if (t.status?.state === 'blocked') return { state: 'blocked', address: t.address };
+    if (t.status?.state === 'working' || t.turn > 0) return { state: 'working', address: t.address, turn: t.turn };
+    if (Date.now() >= until) return { state: 'dialog', address: t.address };
+    pause(500);
+  }
+}
+
+function launch(argv) {
+  const o = options(argv, ['product', 'name', 'tree', 'model', 'effort', 'mode', 'brief', 'conductor', 'hooks', 'settle']);
+  need(o, 'product', 'name', 'tree', 'model', 'effort', 'mode', 'brief', 'conductor');
+  const product = PRODUCTS[o.product];
+  if (!product) fail(`no product named ${o.product}; a worker runs on the conductor's product, one of ${Object.keys(PRODUCTS).join(', ')}`);
+  if (!NAME.test(o.name)) fail(`${o.name} is not a terminal name hc takes: 1 to 32 of a-z 0-9 - _`);
+  if (!TERMINAL.test(o.conductor)) fail(`${o.conductor} is not a terminal id this script puts into a hook command: 1 to 32 of A-Z a-z 0-9 - _`);
+  if (!isAbsolute(o.brief) || !existsSync(o.brief)) fail(`the brief ${o.brief} is not an absolute path to a file`);
+  if (!existsSync(o.tree) || !statSync(o.tree).isDirectory()) fail(`the tree ${o.tree} is not a folder`);
+  modeOf(o.product, o.mode);
+  if (o.product === 'codex') {
+    if (process.platform === 'win32') fail("a Codex worker's hooks are measured on macOS only (thegraph-herdr/codex.md), so a Codex worker on Windows is unsupported and was not started");
+    checkCodexModel(o.model, o.effort);
+  } else {
+    need(o, 'hooks');
+    writeFileSync(o.hooks, `${claudeHooks(o.conductor)}\n`);
+  }
+  const seconds = o.settle === undefined ? 30 : Number(o.settle);
+  if (!Number.isFinite(seconds) || seconds < 0) fail('--settle takes a number of seconds; nothing was started');
+  const task = `Read ${o.brief} and do what it says.`;
+  const args = launchArgs({ product: o.product, model: o.model, effort: o.effort, mode: o.mode, task, hooks: o.hooks, conductor: o.conductor });
+  const started = hc('run', '--bg', '--json', '--name', o.name, '--cwd', o.tree, ...args);
+  if (started.status !== 0) {
+    const e = hcError(started);
+    const missing = e.kind === 'spawn_failed' ? ` ${product.cli} is not on the PATH hc starts programs with (docs/environment/herdr-path.md).` : '';
+    fail(`hc run did not start ${o.name}: ${e.kind}: ${e.message}.${missing} Nothing is running`);
+  }
+  const result = { name: o.name, product: o.product, argv: args, ...settle(o.name, seconds) };
+  if (result.state === 'working') {
+    print(result);
+    return;
+  }
+  result.screen = result.state === 'gone' ? '' : screen(o.name, result.state === 'exited' ? 40 : 0);
+  print(result);
+  if (result.state === 'exited' || result.state === 'gone') fail(`${o.name} did not start: it ${result.state === 'gone' ? 'is gone' : `exited (exit ${result.exit_code})`} before its brief became a turn. End it with end, and read its screen above`);
+  fail(`${o.name} has not begun its brief: its screen ${result.state === 'blocked' ? 'waits on a permission prompt' : 'shows a startup dialog'}, which goes to the person (the screen is above)`, 3);
+}
+
+function send(argv) {
+  const o = options(argv, ['product', 'name', 'text-file']);
+  need(o, 'product', 'name', 'text-file');
+  const text = readText(o['text-file']);
+  if (!PRODUCTS[o.product]) fail(`no product named ${o.product}`);
+  const t = getTerminal(o.name);
+  if (t.missing) fail(`no terminal ${o.name}: ${t.error.message}`);
+  if (t.state === 'finished') fail(`${o.name} has exited (exit ${t.exit_code}); nothing was sent`);
+  if (t.status?.state === 'blocked') fail(`${o.name} is blocked on a prompt; answer that first, as the blocked row says. Nothing was sent`, 4);
+  if (o.product === 'codex' && t.status?.state === 'working') {
+    fail(`${o.name} is mid-turn, and a message typed into a Codex turn under way joins that turn, where it can go unanswered (thegraph-herdr/codex.md). Nothing was sent: send it once its turn ends`, 4);
+  }
+  if (o.product === 'claude') {
+    const agent = screen(o.name, 0).match(/Message @\S+/);
+    if (agent) fail(`${o.name}'s input line reads ${agent[0]}, so a send would reach that subagent, not the worker. Nothing was sent: hc keys ${o.name} escape, then read it again`, 4);
+  }
+  const r = hc('send', o.name, text);
+  if (r.status !== 0) {
+    const e = hcError(r);
+    fail(`hc send to ${o.name} failed: ${e.kind}: ${e.message}`, r.status === HC.blocked ? 4 : 1);
+  }
+  print({ sent: o.name });
+}
+
+const HC_TAG = /^\s*<hc(?:\s+from="([^"]*)")?[^>]*>([\s\S]*?)<\/hc>\s*$/;
+
+function note(argv) {
+  const o = options(argv, ['text-file', 'worker', 'report']);
+  need(o, 'text-file', 'worker', 'report');
+  const m = readText(o['text-file']).match(HC_TAG);
+  if (!m) fail('the text is not one <hc …>…</hc> message');
+  const [, from, raw] = m;
+  const body = raw.trim();
+  const problems = [];
+  let out;
+  if (from === undefined) {
+    const own = body.match(/^(\S+)\s+(\S+)\s+(?:is\s+)?(exited|blocked|error)\b/);
+    out = own ? { kind: own[3] === 'exited' ? 'exit' : own[3], from: 'hc', address: own[1], name: own[2] } : { kind: 'unknown', from: 'hc' };
+    if (own && own[2] !== o.worker) problems.push(`it is about ${own[2]}, not ${o.worker}`);
+  } else {
+    const [address, name] = from.split(/\s+/);
+    const report = body.match(/^(done|question|stuck)\s+(\S.*)$/);
+    out = report ? { kind: report[1], from: 'worker', address, name, path: report[2] }
+      : body === 'turn ended' ? { kind: 'turn ended', from: 'worker', address, name } : { kind: 'unknown', from: 'worker', address, name };
+    if (name !== o.worker) problems.push(`it comes from ${name ?? address}, not ${o.worker}`);
+    if (report && report[2] !== o.report) problems.push(`it names ${report[2]}, not the brief's report ${o.report}: read the brief's report, never a path from the message`);
+  }
+  print({ ...out, problems });
+  if (problems.length) fail(`this message does not match ${o.worker}'s brief: ${problems.join('; ')}`);
+  if (out.kind === 'unknown') fail(`this is no report the brief names; hc read ${o.worker} and handle what its screen shows`, 2);
+}
+
+function section(text, heading) {
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((l) => l.trim() === `## ${heading}`);
+  if (start === -1) return undefined;
+  const end = lines.findIndex((l, i) => i > start && /^## /.test(l));
+  return lines.slice(start + 1, end === -1 ? undefined : end).join('\n').trim();
+}
+
+const git = (tree, ...args) => run('git', args, { cwd: tree });
+
+function dirtyFiles(tree, runFolder) {
+  if (runFolder === undefined) {
+    const r = git(tree, 'status', '--porcelain');
+    if (r.status !== 0) return { error: `git status failed: ${r.stderr.trim()}` };
+    return { files: r.stdout.split('\n').filter(Boolean).map((l) => l.slice(3)) };
+  }
+  const r = run(process.execPath, [checkIt, 'range', '--paths', '--run-folder', runFolder], { cwd: tree });
+  if (r.status === 1 && /the diff is empty/.test(r.stderr)) return { files: [] };
+  if (r.status !== 0) return { error: `check-it range failed: ${(r.stderr || r.stdout).trim()}` };
+  return { files: r.stdout.split('\n').filter(Boolean) };
+}
+
+function verify(argv) {
+  const o = options(argv, ['report', 'tree', 'base', 'run-folder']);
+  need(o, 'report', 'tree', 'base');
+  const problems = [];
+  if (!existsSync(o.report)) fail(`there is no report at ${o.report}; send the worker that its report is missing`);
+  const result = section(readFileSync(o.report, 'utf8'), 'Result');
+  if (!result) {
+    print({ ok: false, problems: ['the report has no ## Result, or it is empty'] });
+    fail('the report has no ## Result to check; send the worker what is missing');
+  }
+  const base = git(o.tree, 'rev-parse', '--verify', '--quiet', `${o.base}^{commit}`).stdout.trim();
+  if (!base) fail(`${o.base} is no commit in ${o.tree}`);
+  const commit = (result.match(/\b[0-9a-f]{7,40}\b/g) ?? [])
+    .map((c) => git(o.tree, 'rev-parse', '--verify', '--quiet', `${c}^{commit}`).stdout.trim())
+    .find(Boolean);
+  let files = [];
+  if (!commit) {
+    problems.push('its ## Result names no commit this repository has');
+  } else {
+    if (git(o.tree, 'merge-base', '--is-ancestor', commit, 'HEAD').status !== 0) problems.push(`${commit.slice(0, 7)} is not on the run's branch`);
+    if (commit === base || git(o.tree, 'merge-base', '--is-ancestor', base, commit).status !== 0) problems.push(`${commit.slice(0, 7)} does not come after ${base.slice(0, 7)}, where this worker started, so it is not this worker's`);
+    files = git(o.tree, 'show', '--name-only', '--format=', commit).stdout.split('\n').filter(Boolean);
+  }
+  const dirty = dirtyFiles(o.tree, o['run-folder']);
+  if (dirty.error) problems.push(dirty.error);
+  else if (dirty.files.length) problems.push(`the tree is not clean: ${dirty.files.join(', ')}`);
+  print({ ok: problems.length === 0, commit: commit ?? null, files, problems });
+  if (problems.length) fail(`the report and the tree disagree: ${problems.join('; ')}`);
+}
+
+function end(argv) {
+  const o = options(argv, ['name']);
+  need(o, 'name');
+  const killed = hc('kill', o.name);
+  if (killed.status !== 0 && killed.status !== HC.finished) fail(`hc kill ${o.name} failed: ${hcError(killed).message}`);
+  const removed = hc('rm', o.name);
+  if (removed.status !== 0) fail(`hc rm ${o.name} failed: ${hcError(removed).message}`);
+  const left = hc('get', o.name, '--json');
+  if (left.status !== HC.notFound) fail(`${o.name} is still listed after hc rm`);
+  print({ ended: o.name });
+}
+
+const COMMANDS = { launch, send, note, verify, end };
+
+const [command, ...rest] = process.argv.slice(2);
+try {
+  if (!COMMANDS[command]) fail(`usage: worker.mjs <${Object.keys(COMMANDS).join('|')}> [options]`);
+  COMMANDS[command](rest);
+} catch (e) {
+  if (!(e instanceof Stop)) throw e;
+  process.stderr.write(`thegraph-herdr: ${e.message}\n`);
+  process.exitCode = e.code;
+}

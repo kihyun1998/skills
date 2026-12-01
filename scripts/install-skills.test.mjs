@@ -131,8 +131,8 @@ test('a Codex sync prunes its own links from $CODEX_HOME/skills and reports what
   symlinkSync(join(repo, 'ki-skills', 'ki-tdd'), owned, 'junction');
   const ownedGone = join(old, 'ki-gone');
   symlinkSync(join(repo, 'ki-skills', 'ki-gone'), ownedGone, 'junction');
-  const excluded = join(old, 'thegraph-herdr');
-  symlinkSync(join(repo, 'thegraph-herdr'), excluded, 'junction');
+  const moved = join(old, 'thegraph-herdr');
+  symlinkSync(join(repo, 'thegraph-herdr'), moved, 'junction');
   mkdirSync(join(home, 'elsewhere'));
   const foreign = join(old, 'theirs');
   symlinkSync(join(home, 'elsewhere'), foreign, 'junction');
@@ -140,11 +140,11 @@ test('a Codex sync prunes its own links from $CODEX_HOME/skills and reports what
   mkdirSync(real);
   writeFileSync(join(real, 'SKILL.md'), 'mine');
   const out = installCodex(home);
-  assert.ok(!lstatSafe(owned) && !lstatSafe(ownedGone) && !lstatSafe(excluded));
+  assert.ok(!lstatSafe(owned) && !lstatSafe(ownedGone) && !lstatSafe(moved));
   assert.match(out, /prune ki-tdd - moved to .*\.agents\/skills/);
   assert.match(out, /prune ki-gone - no longer a skill in this repo/);
-  assert.match(out, /prune thegraph-herdr - excluded from codex/);
-  assert.doesNotMatch(out, /prune (ki-gone|thegraph-herdr) - moved to/);
+  assert.match(out, /prune thegraph-herdr - moved to .*\.agents\/skills/);
+  assert.doesNotMatch(out, /prune ki-gone - moved to/);
   assert.match(out, /^3 pruned, 0 kept, 0 SHADOWED in /m);
   assert.ok(lstatSync(foreign).isSymbolicLink());
   assert.equal(readFileSync(join(real, 'SKILL.md'), 'utf8'), 'mine');
@@ -212,14 +212,14 @@ test('a Codex sync keeps install targets in ~/.agents/skills', (t) => {
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const skills = join(home, '.agents', 'skills');
   mkdirSync(skills, { recursive: true });
-  const claudeOnly = join(skills, 'thegraph-herdr');
-  symlinkSync(join(repo, 'thegraph-herdr'), claudeOnly, 'junction');
+  const herdr = join(skills, 'thegraph-herdr');
+  symlinkSync(join(repo, 'thegraph-herdr'), herdr, 'junction');
   const stale = join(skills, 'gone');
   symlinkSync(join(repo, 'gone'), stale, 'junction');
   const out = installCodex(home);
-  assert.match(out, /prune thegraph-herdr - excluded from codex/);
+  assert.match(out, /ok {4}thegraph-herdr - already linked/);
   assert.match(out, /prune gone - no longer a skill in this repo/);
-  assert.ok(!lstatSafe(claudeOnly) && !lstatSafe(stale));
+  assert.ok(lstatSync(herdr).isSymbolicLink() && !lstatSafe(stale));
   assert.ok(lstatSync(join(skills, 'thegraph-codex')).isSymbolicLink());
 });
 

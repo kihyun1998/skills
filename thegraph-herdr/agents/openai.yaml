@@ -1,0 +1,7 @@
+interface:
+  display_name: "Thegraph Herdr"
+  short_description: "Take an issue or a cluster to done inside Herdr."
+  default_prompt: "Use $thegraph-herdr to take this issue to done inside Herdr, one worker terminal per issue."
+
+policy:
+  allow_implicit_invocation: false

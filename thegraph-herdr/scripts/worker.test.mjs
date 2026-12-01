@@ -1,0 +1,455 @@
+import { after, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const script = join(here, 'worker.mjs');
+const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'thegraph-herdr-')));
+after(() => rmSync(scratch, { recursive: true, force: true }));
+
+const gitDir = (process.env.PATH ?? '').split(delimiter).find((d) => d !== '' && existsSync(join(d, 'git')));
+const cliOnGitDir = gitDir && ['hc', 'codex', 'claude'].find((cli) => existsSync(join(gitDir, cli)));
+const skip = process.platform === 'win32' ? 'the test doubles for hc, codex and claude are POSIX scripts; each is an .exe on Windows'
+  : !gitDir ? 'no git on PATH' : cliOnGitDir ? `${gitDir}, which holds git, also holds a real ${cliOnGitDir}` : false;
+
+const FAKE_HC = `#!${process.execPath}
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const dir = process.env.HC_FAKE;
+const file = path.join(dir, 'state.json');
+const load = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { next: 1, terminals: {} });
+const save = (s) => fs.writeFileSync(file, JSON.stringify(s, null, 2));
+const err = (kind, message, code) => { process.stderr.write(JSON.stringify({ error: { kind, message, hint: '' } })); process.exit(code); };
+const s = load();
+const find = (t) => Object.values(s.terminals).find((x) => x.name === t || x.address === t);
+const args = process.argv.slice(2);
+const cmd = args.shift();
+const flag = (name) => { const i = args.indexOf(name); if (i === -1) return undefined; const v = args[i + 1]; args.splice(i, 2); return v; };
+const bare = (name) => { const i = args.indexOf(name); if (i !== -1) args.splice(i, 1); };
+if (cmd === 'run') {
+  bare('--bg'); bare('--json');
+  const name = flag('--name');
+  const cwd = flag('--cwd');
+  if (find(name)) err('name_taken', 'name taken', 1);
+  const dirs = (process.env.FAKE_HC_PATH ?? process.env.PATH).split(path.delimiter);
+  if (!dirs.some((d) => fs.existsSync(path.join(d, args[0])))) err('spawn_failed', 'cannot start "' + args[0] + '": No such file or directory (os error 2)', 1);
+  const address = 't' + s.next++;
+  const t = { address, name, argv: args, cwd, state: 'live', status: null, turn: 0, exit_code: null, screen: '', inbox: [] };
+  s.terminals[address] = t;
+  save(s);
+  const r = spawnSync(args[0], args.slice(1), { cwd, encoding: 'utf8', env: { ...process.env, HC_TERMINAL_ID: address } });
+  const after = load();
+  const u = after.terminals[address];
+  u.screen = (r.stdout ?? '') + (r.stderr ?? '');
+  if (r.status === 0) { u.status = { app: args[0], state: 'working' }; u.turn = 1; }
+  else if (r.status === 2) { u.status = null; u.turn = 0; }
+  else if (r.status === 5) { u.status = { app: args[0], state: 'blocked' }; }
+  else { u.state = 'finished'; u.exit_code = r.status; }
+  save(after);
+  console.log(JSON.stringify({ address, name, state: 'live', turn: 0 }));
+} else if (cmd === 'get') {
+  bare('--json');
+  const t = find(args[0]);
+  if (!t) err('not_found', 'no terminal "' + args[0] + '"', 3);
+  console.log(JSON.stringify(t));
+} else if (cmd === 'read') {
+  flag('--lines');
+  const t = find(args[0]);
+  if (!t) err('not_found', 'no terminal', 3);
+  process.stdout.write(t.screen);
+} else if (cmd === 'send') {
+  const [to, text] = args;
+  const t = find(to);
+  if (t) {
+    if (t.state === 'finished') err('finished', 'finished', 11);
+    if (t.status?.state === 'blocked') err('blocked', 'blocked', 9);
+    t.inbox.push(text);
+    save(s);
+  } else {
+    const me = Object.values(s.terminals).find((x) => x.address === process.env.HC_TERMINAL_ID);
+    fs.appendFileSync(path.join(dir, 'to-' + to + '.log'), '<hc from="' + process.env.HC_TERMINAL_ID + ' ' + (me?.name ?? '') + '">' + text + '</hc>\\n');
+  }
+  console.log(JSON.stringify({ started: true }));
+} else if (cmd === 'kill') {
+  const t = find(args[0]);
+  if (!t) err('not_found', 'no terminal', 3);
+  if (t.state === 'finished') err('finished', 'already finished', 11);
+  t.state = 'finished'; t.reason = 'killed';
+  save(s);
+  console.log(JSON.stringify(t));
+} else if (cmd === 'rm') {
+  const t = find(args[0]);
+  if (!t) err('not_found', 'no terminal', 3);
+  if (t.state === 'live') err('live', 'still live', 1);
+  delete s.terminals[t.address];
+  save(s);
+  console.log(JSON.stringify({ removed: t.address }));
+} else {
+  err('unknown', 'the hc test double has no ' + cmd, 1);
+}
+`;
+
+const FAKE_AGENT = (cli) => `#!${process.execPath}
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+if (args[0] === 'debug' && args[1] === 'models') {
+  console.log(JSON.stringify({ models: [{ slug: 'gpt-x', supported_reasoning_levels: [{ effort: 'medium' }, { effort: 'high' }] }] }));
+  process.exit(0);
+}
+const dir = process.env.HC_FAKE;
+fs.writeFileSync(path.join(dir, 'argv-${cli}.json'), JSON.stringify(args));
+const brief = args[args.length - 1].match(/^Read (.+) and do what it says\\.$/)[1];
+const text = fs.readFileSync(brief, 'utf8');
+fs.writeFileSync(path.join(dir, 'brief-seen.md'), text);
+const line = (key) => text.match(new RegExp('^' + key + ': (.+)$', 'm'))[1];
+const conductor = line('Conductor terminal');
+const report = line('Report file');
+const scenario = process.env.FAKE_SCENARIO;
+const git = (...a) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false', ...a], { encoding: 'utf8' });
+if (scenario === 'question') {
+  fs.writeFileSync(report, '## Carried\\n\\n## Question\\nWhich name?\\n\\n## Result\\n');
+  spawnSync('hc', ['send', conductor, 'question ' + report]);
+} else if (scenario === 'done') {
+  fs.writeFileSync('feature.txt', 'made by the worker\\n');
+  git('add', 'feature.txt');
+  git('commit', '-q', '-m', 'the change');
+  const hash = git('rev-parse', 'HEAD').stdout.trim();
+  fs.writeFileSync(report, '## Carried\\n\\n## Question\\n\\n## Result\\nCommitted ' + hash.slice(0, 9) + '; check-it passed.\\n');
+  spawnSync('hc', ['send', conductor, 'done ' + report]);
+} else if (scenario === 'dialog') {
+  console.log('Hooks need review');
+  process.exit(2);
+} else if (scenario === 'crash') {
+  console.error('boom: could not load its config');
+  process.exit(1);
+}
+`;
+
+const GIT = ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false'];
+const git = (cwd, ...args) => {
+  const r = spawnSync('git', [...GIT, ...args], { cwd, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  return r.stdout.trim();
+};
+
+let made = 0;
+function world({ codex = true, claude = true } = {}) {
+  made += 1;
+  const root = join(scratch, `w${made}`);
+  const bin = join(root, 'bin');
+  const state = join(root, 'hc');
+  const tree = join(root, 'tree');
+  for (const d of [bin, state, tree]) mkdirSync(d, { recursive: true });
+  const put = (name, body) => {
+    writeFileSync(join(bin, name), body);
+    chmodSync(join(bin, name), 0o755);
+  };
+  put('hc', FAKE_HC);
+  if (codex) put('codex', FAKE_AGENT('codex'));
+  if (claude) put('claude', FAKE_AGENT('claude'));
+  writeFileSync(join(tree, 'base.txt'), 'base\n');
+  git(tree, 'init', '-q');
+  git(tree, 'add', '.');
+  git(tree, 'commit', '-q', '-m', 'base');
+  const report = join(root, 'run.7.report.md');
+  const brief = join(root, 'run.7.brief.md');
+  writeFileSync(brief, `You are the worker for one issue of a /thegraph-herdr run.\n\nConductor terminal: t99\nReport file: ${report}\n`);
+  const env = { ...process.env, PATH: `${bin}${delimiter}${gitDir}`, HC_FAKE: state };
+  const call = (args, extra = {}) => spawnSync(process.execPath, [script, ...args], { cwd: tree, encoding: 'utf8', env: { ...env, ...extra } });
+  const hcState = () => (existsSync(join(state, 'state.json')) ? JSON.parse(readFileSync(join(state, 'state.json'), 'utf8')) : { terminals: {} });
+  const setStatus = (name, status) => {
+    const s = hcState();
+    Object.values(s.terminals).find((t) => t.name === name).status = status;
+    writeFileSync(join(state, 'state.json'), JSON.stringify(s));
+  };
+  const inbox = () => (existsSync(join(state, 'to-t99.log')) ? readFileSync(join(state, 'to-t99.log'), 'utf8').trim().split('\n') : []);
+  const base = git(tree, 'rev-parse', 'HEAD');
+  let texts = 0;
+  const textFile = (text) => {
+    texts += 1;
+    const file = join(root, `text-${texts}.txt`);
+    writeFileSync(file, text);
+    return file;
+  };
+  const note = (text) => call(['note', '--text-file', textFile(text), '--worker', NAME, '--report', report]);
+  const send = (product, text) => call(['send', '--product', product, '--name', NAME, '--text-file', textFile(text)]);
+  return { root, bin, state, tree, report, brief, call, hcState, setStatus, inbox, base, note, send };
+}
+
+const NAME = 'tg-0123abcd-7';
+const codexLaunch = (w, extra = []) => ['launch', '--product', 'codex', '--name', NAME, '--tree', w.tree, '--model', 'gpt-x', '--effort', 'high', '--mode', 'on-request', '--brief', w.brief, '--conductor', 't99', '--settle', '0', ...extra];
+const json = (r) => JSON.parse(r.stdout.trim().split('\n')[0]);
+
+test('a Codex worker starts on codex with --no-daemon, its trusted hooks and the brief as its first turn, and a question it relays reaches the conductor and is answered only between turns (test double for hc and codex)', { skip }, () => {
+  const w = world();
+  const r = w.call(codexLaunch(w), { FAKE_SCENARIO: 'question' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(json(r).state, 'working');
+  const argv = JSON.parse(readFileSync(join(w.state, 'argv-codex.json'), 'utf8'));
+  const hook = `${process.execPath} ${join(here, 'codex-hook.mjs')}`;
+  assert.deepEqual(argv, [
+    '--no-daemon', '-m', 'gpt-x', '-c', 'model_reasoning_effort="high"', '-a', 'on-request', '-s', 'workspace-write',
+    '--dangerously-bypass-hook-trust',
+    '-c', `hooks.Stop=[{hooks=[{type="command",command="hc send t99 'turn ended' >/dev/null",timeout=30}]}]`,
+    '-c', `hooks.PreToolUse=[{matcher="^(Bash|apply_patch)$",hooks=[{type="command",command="${hook}",timeout=30}]}]`,
+    `Read ${w.brief} and do what it says.`,
+  ]);
+  assert.equal(readFileSync(join(w.state, 'brief-seen.md'), 'utf8'), readFileSync(w.brief, 'utf8'));
+
+  const [arrived] = w.inbox();
+  assert.equal(arrived, `<hc from="t1 ${NAME}">question ${w.report}</hc>`);
+  const n = w.note(arrived);
+  assert.equal(n.status, 0, n.stderr);
+  assert.deepEqual(json(n), { kind: 'question', from: 'worker', address: 't1', name: NAME, path: w.report, problems: [] });
+
+  const early = w.send('codex', 'Name it widget.');
+  assert.equal(early.status, 4);
+  assert.match(early.stderr, /mid-turn/);
+  assert.deepEqual(w.hcState().terminals.t1.inbox, []);
+  w.setStatus(NAME, { app: 'codex', state: 'done' });
+  const answered = w.send('codex', 'Name it widget.');
+  assert.equal(answered.status, 0, answered.stderr);
+  assert.deepEqual(w.hcState().terminals.t1.inbox, ['Name it widget.']);
+});
+
+test('a done report from a Codex worker is checked against its commit and the tree before the worker is ended, and ending it twice is not reported as done (test double for hc and codex)', { skip }, () => {
+  const w = world();
+  assert.equal(w.call(codexLaunch(w), { FAKE_SCENARIO: 'done' }).status, 0);
+  const [arrived] = w.inbox();
+  const n = w.note(arrived);
+  assert.equal(n.status, 0, n.stderr);
+  assert.equal(json(n).kind, 'done');
+
+  const head = git(w.tree, 'rev-parse', 'HEAD');
+  const v = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base]);
+  assert.equal(v.status, 0, v.stderr);
+  assert.deepEqual(json(v), { ok: true, commit: head, files: ['feature.txt'], problems: [] });
+
+  writeFileSync(join(w.tree, 'stray.txt'), 'left behind\n');
+  const dirty = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base]);
+  assert.equal(dirty.status, 1);
+  assert.deepEqual(json(dirty).problems, ['the tree is not clean: stray.txt']);
+  const runFolder = join(w.root, 'run.made');
+  mkdirSync(runFolder);
+  const recorded = spawnSync(process.execPath, [join(here, '..', '..', 'check-it', 'scripts', 'check-it.mjs'), 'record', '--run-folder', runFolder], { cwd: w.tree, encoding: 'utf8' });
+  assert.equal(recorded.status, 0, recorded.stderr);
+  const leftOut = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base, '--run-folder', runFolder]);
+  assert.equal(leftOut.status, 0, leftOut.stderr);
+  writeFileSync(join(w.tree, 'another.txt'), 'after the record\n');
+  const unrecorded = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base, '--run-folder', runFolder]);
+  assert.equal(unrecorded.status, 1);
+  assert.deepEqual(json(unrecorded).problems, ['the tree is not clean: another.txt']);
+  rmSync(join(w.tree, 'stray.txt'));
+  rmSync(join(w.tree, 'another.txt'));
+
+  const e = w.call(['end', '--name', NAME]);
+  assert.equal(e.status, 0, e.stderr);
+  assert.deepEqual(w.hcState().terminals, {});
+  const again = w.call(['end', '--name', NAME]);
+  assert.equal(again.status, 1);
+  assert.match(again.stderr, /hc kill tg-0123abcd-7 failed/);
+});
+
+test('no Codex worker starts where codex is missing, from this PATH or from the one hc starts programs with, or where its model, effort or permission mode is not Codex\'s own (test double for hc and codex)', { skip }, () => {
+  const missing = world({ codex: false });
+  const r = missing.call(codexLaunch(missing));
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /codex is not on PATH, so no Codex worker can start; nothing was started/);
+  assert.deepEqual(missing.hcState().terminals, {});
+
+  const w = world();
+  const elsewhere = join(w.root, 'daemon-bin');
+  mkdirSync(elsewhere);
+  const hidden = w.call(codexLaunch(w), { FAKE_HC_PATH: elsewhere, FAKE_SCENARIO: 'question' });
+  assert.equal(hidden.status, 1);
+  assert.match(hidden.stderr, /spawn_failed: .* codex is not on the PATH hc starts programs with/);
+  assert.deepEqual(w.hcState().terminals, {});
+
+  for (const [args, said] of [
+    [['--model', 'gpt-nope'], /codex debug models lists no model gpt-nope, and no other is put in its place; it lists gpt-x/],
+    [['--effort', 'ultra'], /gpt-x takes the efforts medium, high, not ultra/],
+    [['--mode', 'auto'], /Codex has no permission mode named auto, and nothing is mapped onto it from another product. Codex's choices: yolo \(--yolo: .*\); approve-for-me \(--approve-for-me: .*\); on-request \(-a on-request -s workspace-write: .*\)/],
+  ]) {
+    const refused = w.call([...codexLaunch(w), ...args]);
+    assert.equal(refused.status, 1, args.join(' '));
+    assert.match(refused.stderr, said);
+    assert.deepEqual(w.hcState().terminals, {});
+  }
+});
+
+test('a Codex worker that exits at startup, or waits at a startup dialog, is reported so and never as working (test double for hc and codex)', { skip }, () => {
+  const w = world();
+  const crashed = w.call(codexLaunch(w), { FAKE_SCENARIO: 'crash' });
+  assert.equal(crashed.status, 1);
+  assert.equal(json(crashed).state, 'exited');
+  assert.match(json(crashed).screen, /boom: could not load its config/);
+  assert.match(crashed.stderr, /did not start: it exited \(exit 1\)/);
+  assert.equal(w.call(['end', '--name', NAME]).status, 0);
+
+  const waiting = w.call(codexLaunch(w), { FAKE_SCENARIO: 'dialog' });
+  assert.equal(waiting.status, 3);
+  assert.equal(json(waiting).state, 'dialog');
+  assert.match(json(waiting).screen, /Hooks need review/);
+  assert.match(waiting.stderr, /has not begun its brief/);
+});
+
+test('a worker that exits mid-run, and a report that is missing, empty, names no commit of its own or names another path, are each reported as what they are and never as done (test double for hc)', { skip }, () => {
+  const w = world();
+  const exit = w.note(`<hc>t1 ${NAME} exited (exit 3). Last lines:\nbye\nRead: hc read t1</hc>`);
+  assert.equal(exit.status, 0, exit.stderr);
+  assert.deepEqual(json(exit), { kind: 'exit', from: 'hc', address: 't1', name: NAME, problems: [] });
+  const stray = w.note(`<hc from="t1 ${NAME}">done /tmp/elsewhere.md</hc>`);
+  assert.equal(stray.status, 1);
+  assert.match(json(stray).problems[0], /names \/tmp\/elsewhere\.md, not the brief's report/);
+  const other = w.note(`<hc from="t2 tg-0123abcd-8">done ${w.report}</hc>`);
+  assert.equal(other.status, 1);
+  assert.match(json(other).problems[0], /comes from tg-0123abcd-8, not tg-0123abcd-7/);
+  const chatter = w.note(`<hc from="t1 ${NAME}">all good, finished</hc>`);
+  assert.equal(chatter.status, 2);
+  assert.equal(json(chatter).kind, 'unknown');
+
+  const verify = () => w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base]);
+  const none = verify();
+  assert.equal(none.status, 1);
+  assert.match(none.stderr, /there is no report at/);
+  writeFileSync(w.report, '## Carried\n\n## Result\n\n');
+  assert.equal(verify().status, 1);
+  assert.match(verify().stderr, /no ## Result to check/);
+  writeFileSync(w.report, '## Result\nI committed it, honest.\n');
+  assert.deepEqual(json(verify()).problems, ['its ## Result names no commit this repository has']);
+  writeFileSync(w.report, `## Result\nCommitted ${w.base.slice(0, 7)}.\n`);
+  const earlier = verify();
+  assert.equal(earlier.status, 1);
+  assert.match(json(earlier).problems[0], /does not come after .*, where this worker started, so it is not this worker's/);
+  git(w.tree, 'checkout', '-q', '-b', 'side');
+  writeFileSync(join(w.tree, 'side.txt'), 'side\n');
+  git(w.tree, 'add', 'side.txt');
+  git(w.tree, 'commit', '-q', '-m', 'side');
+  const side = git(w.tree, 'rev-parse', 'HEAD');
+  git(w.tree, 'checkout', '-q', '-');
+  writeFileSync(w.report, `## Result\nCommitted ${side}.\n`);
+  assert.match(json(verify()).problems[0], /is not on the run's branch/);
+});
+
+test('the Claude route runs through the same script: the hooks file is the one SKILL.md shows and claude starts as before (test double for hc and claude)', { skip }, () => {
+  const w = world({ codex: false });
+  const hooks = join(w.root, 'run.stop-hook.json');
+  const r = w.call(['launch', '--product', 'claude', '--name', NAME, '--tree', w.tree, '--model', 'opus', '--effort', 'medium', '--mode', 'skip', '--brief', w.brief, '--conductor', 't99', '--hooks', hooks, '--settle', '0'], { FAKE_SCENARIO: 'done' });
+  assert.equal(r.status, 0, r.stderr);
+  const shown = readFileSync(join(here, '..', 'SKILL.md'), 'utf8').match(/```json\n\s*(\{"hooks".*\})\n\s*```/)[1].replaceAll('<$HC_TERMINAL_ID>', 't99');
+  assert.deepEqual(JSON.parse(readFileSync(hooks, 'utf8')), JSON.parse(shown));
+  assert.deepEqual(JSON.parse(readFileSync(join(w.state, 'argv-claude.json'), 'utf8')), [
+    '--model', 'opus', '--effort', 'medium', '--dangerously-skip-permissions', '--settings', hooks, `Read ${w.brief} and do what it says.`,
+  ]);
+  for (const [mode, flags] of [['auto', ['--permission-mode', 'auto']], ['manual', ['--permission-mode', 'manual']]]) {
+    const other = world({ codex: false });
+    assert.equal(other.call(['launch', '--product', 'claude', '--name', NAME, '--tree', other.tree, '--model', 'opus', '--effort', 'medium', '--mode', mode, '--brief', other.brief, '--conductor', 't99', '--hooks', hooks, '--settle', '0'], { FAKE_SCENARIO: 'question' }).status, 0);
+    assert.deepEqual(JSON.parse(readFileSync(join(other.state, 'argv-claude.json'), 'utf8')).slice(4, 4 + flags.length), flags);
+  }
+  const yolo = w.call(['launch', '--product', 'claude', '--name', 'tg-0123abcd-9', '--tree', w.tree, '--model', 'opus', '--effort', 'medium', '--mode', 'yolo', '--brief', w.brief, '--conductor', 't99', '--hooks', hooks]);
+  assert.equal(yolo.status, 1);
+  assert.match(yolo.stderr, /Claude Code has no permission mode named yolo/);
+
+  const [arrived] = w.inbox();
+  assert.equal(json(w.note(arrived)).kind, 'done');
+  assert.equal(w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base]).status, 0);
+
+  w.setStatus(NAME, { app: 'claude', state: 'done' });
+  const s = w.hcState();
+  s.terminals.t1.screen = '❯ Message @proving-agent…';
+  writeFileSync(join(w.state, 'state.json'), JSON.stringify(s));
+  const toAgent = w.send('claude', 'yes');
+  assert.equal(toAgent.status, 4);
+  assert.match(toAgent.stderr, /input line reads Message @proving-agent…, so a send would reach that subagent/);
+  assert.deepEqual(w.hcState().terminals.t1.inbox, []);
+  assert.equal(w.call(['end', '--name', NAME]).status, 0);
+});
+
+test("the Codex worker's PreToolUse hook refuses a kill by image name with Codex's deny answer and lets an ordinary command through", () => {
+  const hook = (command) => spawnSync(process.execPath, [join(here, 'codex-hook.mjs')], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd: scratch }), encoding: 'utf8' });
+  const killed = hook('pkill codex');
+  assert.equal(killed.status, 0, killed.stderr);
+  const answer = JSON.parse(killed.stdout).hookSpecificOutput;
+  assert.equal(answer.hookEventName, 'PreToolUse');
+  assert.equal(answer.permissionDecision, 'deny');
+  assert.match(answer.permissionDecisionReason, /^thegraph-herdr worker on Codex: this command kills processes by image name \(pkill\)/);
+  const plain = hook('git status');
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.equal(plain.stdout, '');
+});
+
+test('a report path with a space, hc\'s own blocked note, and worker text with quotes in it are each read as what they are (test double for hc)', { skip }, () => {
+  const w = world();
+  const spaced = '/tmp/my run/7.report.md';
+  const textFile = join(w.root, 'spaced.txt');
+  writeFileSync(textFile, `<hc from="t1 ${NAME}">done ${spaced}</hc>`);
+  const done = w.call(['note', '--text-file', textFile, '--worker', NAME, '--report', spaced]);
+  assert.equal(done.status, 0, done.stderr);
+  assert.deepEqual(json(done), { kind: 'done', from: 'worker', address: 't1', name: NAME, path: spaced, problems: [] });
+  const blocked = w.note(`<hc>t1 ${NAME} is blocked (question)</hc>`);
+  assert.equal(blocked.status, 0, blocked.stderr);
+  assert.deepEqual(json(blocked), { kind: 'blocked', from: 'hc', address: 't1', name: NAME, problems: [] });
+
+  assert.equal(w.call(codexLaunch(w), { FAKE_SCENARIO: 'question' }).status, 0);
+  w.setStatus(NAME, { app: 'codex', state: 'done' });
+  const quoted = `it said 'a' got '$(touch ${join(w.root, 'ran')})'`;
+  const sent = w.send('codex', quoted);
+  assert.equal(sent.status, 0, sent.stderr);
+  assert.deepEqual(w.hcState().terminals.t1.inbox, [quoted]);
+  assert.ok(!existsSync(join(w.root, 'ran')));
+});
+
+test('a --settle that is not a number of seconds starts no worker (test double for hc and codex)', { skip }, () => {
+  const w = world();
+  for (const settle of ['nope', '-1']) {
+    const r = w.call([...codexLaunch(w).slice(0, -2), '--settle', settle], { FAKE_SCENARIO: 'question' });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /--settle takes a number of seconds; nothing was started/);
+    assert.equal(r.stdout, '');
+    assert.deepEqual(w.hcState().terminals, {});
+  }
+});
+
+test('verify refuses a commit made before the worker started that came in through a merge (test double for hc)', { skip }, () => {
+  const w = world();
+  git(w.tree, 'checkout', '-q', '-b', 'older');
+  writeFileSync(join(w.tree, 'older.txt'), 'older\n');
+  git(w.tree, 'add', 'older.txt');
+  git(w.tree, 'commit', '-q', '-m', 'older');
+  const older = git(w.tree, 'rev-parse', 'HEAD');
+  git(w.tree, 'checkout', '-q', '-');
+  writeFileSync(join(w.tree, 'main.txt'), 'main\n');
+  git(w.tree, 'add', 'main.txt');
+  git(w.tree, 'commit', '-q', '-m', 'where the worker starts');
+  const base = git(w.tree, 'rev-parse', 'HEAD');
+  git(w.tree, 'merge', '-q', '--no-edit', 'older');
+  writeFileSync(w.report, `## Result\nCommitted ${older}.\n`);
+  const v = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', base]);
+  assert.equal(v.status, 1);
+  assert.deepEqual(json(v).problems, [`${older.slice(0, 7)} does not come after ${base.slice(0, 7)}, where this worker started, so it is not this worker's`]);
+  const merge = git(w.tree, 'rev-parse', 'HEAD');
+  writeFileSync(w.report, `## Result\nCommitted ${merge}.\n`);
+  assert.equal(w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', base]).status, 0);
+});
+
+test("the Codex worker's hook reads apply_patch's file paths through the ledger rule", () => {
+  const ledger = join(scratch, 'kihyun-skills-20261201-1858-b54f0144.md.made.md');
+  const patch = (body) => spawnSync(process.execPath, [join(here, 'codex-hook.mjs')], { input: JSON.stringify({ tool_name: 'apply_patch', tool_input: { command: body }, cwd: scratch }), encoding: 'utf8' });
+  const onLedger = patch(`*** Begin Patch\n*** Update File: src/a.js\n@@\n-a\n+b\n*** Update File: ${ledger}\n@@\n-x\n+y\n*** End Patch\n`);
+  assert.equal(onLedger.status, 0, onLedger.stderr);
+  const answer = JSON.parse(onLedger.stdout).hookSpecificOutput;
+  assert.equal(answer.permissionDecision, 'deny');
+  assert.match(answer.permissionDecisionReason, /^thegraph-herdr worker on Codex: .*ledger/);
+  const plain = patch('*** Begin Patch\n*** Add File: src/b.js\n+b\n*** End Patch\n');
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.equal(plain.stdout, '');
+  const empty = spawnSync(process.execPath, [join(here, 'codex-hook.mjs')], { input: JSON.stringify({ tool_name: 'apply_patch', tool_input: {}, cwd: scratch }), encoding: 'utf8' });
+  assert.equal(JSON.parse(empty.stdout).hookSpecificOutput.permissionDecision, 'deny');
+});
