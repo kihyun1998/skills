@@ -1,7 +1,7 @@
 // Opening saved sessions again: into the shell a kept terminal came back as, or into a new
-// terminal in the saved space and tab. io: { hc, run, spaces, sleep, read, write, now, home, appHome }.
+// terminal in the saved space and tab. io: { hc, run, spaces, sleep, read, write, processes, now, home, appHome }.
 import { isClaude, isShell, placement, planOpen, resumeArgv, shellLine } from "./logic.js";
-import { pidFile, runningSessions, sessionIn } from "./save.js";
+import { claudePidText, runningSessions, sessionIn } from "./save.js";
 
 // The last line the terminal printed that is not a shell prompt ("PS D:\repo>", "user@host:~$").
 async function lastLine(io, address) {
@@ -22,7 +22,9 @@ export async function confirm(io, address, sessionId, tries = 40) {
     if (t && t.state !== "live") return (await lastLine(io, address)) ?? "its terminal ended";
     if (t && isClaude(t.foreground)) {
       sawClaude = true;
-      held = sessionIn(await io.read(pidFile(io.home, t.foreground.pid))) === sessionId ? held + 1 : 0;
+      let text;
+      try { text = await claudePidText(io, t.foreground); } catch (err) { return "could not look for its Claude's pid file: " + String(err?.message ?? err); }
+      held = sessionIn(text) === sessionId ? held + 1 : 0;
       if (held >= 4) return null;
     } else if (t && sawClaude && isShell(t.foreground)) {
       return (await lastLine(io, address)) ?? "Claude ended at once";
@@ -99,7 +101,7 @@ async function openOne(io, e, parentAddress) {
       return e.address;
     }
     if (isClaude(t.foreground)) {
-      const held = sessionIn(await io.read(pidFile(io.home, t.foreground.pid)));
+      const held = sessionIn(await claudePidText(io, t.foreground));
       throw new Error(held ? "its terminal runs another Claude session" : "its terminal runs a Claude that has not shown its session yet");
     }
     throw new Error("its terminal is running " + (t.foreground?.name ?? "another program"));

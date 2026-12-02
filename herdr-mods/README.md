@@ -93,7 +93,10 @@ rewritten for each Herdr version and are the truth about the API.
   binding can send it; none is installed). Nothing saves by itself: not at start, not on
   a timer, not after an Open or a ×. A save lists the terminals with `hc ls`, and for
   each live one whose foreground is Claude reads `~/.claude/sessions/<pid>.json` for
-  the session id, and records the terminal's name, parent, folder, space and tab,
+  the session id. When the foreground has none, as when nvm for Windows' `claude.exe`
+  shim starts the real Claude under `cmd.exe`, the pid file of the nearest process
+  below it is read (the process table, listed once a save). The open and the panel's
+  look find a terminal's session the same way. It records the terminal's name, parent, folder, space and tab,
   title, status and Claude flags. The task prompt at the end of a `thegraph-herdr`
   worker's argv is dropped. A session with no conversation yet is left out: no
   `~/.claude/projects/*/<id>.jsonl` exists. The save looks first in the folder Claude

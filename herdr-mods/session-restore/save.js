@@ -9,6 +9,57 @@ export const savePath = (appHome) => trimEnd(appHome) + "/data/session-restore.j
 /** Claude Code's file for a running process: { sessionId, cwd, name, status, ... }. */
 export const pidFile = (home, pid) => trimEnd(home) + "/.claude/sessions/" + pid + ".json";
 
+/** A process table, one "pid ppid" a line, as each pid's children. */
+export function childrenOf(text) {
+  const kids = new Map();
+  for (const line of String(text ?? "").split(/\r?\n/)) {
+    const [pid, ppid] = line.trim().split(/\s+/).map(Number);
+    if (!Number.isInteger(pid) || !Number.isInteger(ppid)) continue;
+    if (!kids.has(ppid)) kids.set(ppid, []);
+    kids.get(ppid).push(pid);
+  }
+  return kids;
+}
+
+// The first process below pid, nearest first, that has a pid file: { pid, text }, or null.
+async function pidFileBelow(io, kids, pid) {
+  const queue = [...(kids.get(pid) ?? [])], seen = new Set([pid, ...queue]);
+  for (let i = 0; i < queue.length; i++) {
+    const text = await io.read(pidFile(io.home, queue[i]));
+    if (text !== null) return { pid: queue[i], text };
+    for (const kid of kids.get(queue[i]) ?? []) if (!seen.has(kid)) { seen.add(kid); queue.push(kid); }
+  }
+  return null;
+}
+
+const looks = new WeakMap();
+
+/**
+ * The text of the pid file of the Claude a terminal's foreground is, or null when there is none.
+ * Claude writes the file under its own pid, and the foreground is not always that process: nvm for
+ * Windows installs claude.exe as a shim that starts the real one under cmd.exe. So when the
+ * foreground has no pid file, the processes below it are looked through, nearest first, for one
+ * that has. The process table (io.processes()) is listed once for an io and again only when the
+ * one it has finds nothing; the pid found is reused for that foreground while its file is there.
+ */
+export async function claudePidText(io, fg) {
+  const own = await io.read(pidFile(io.home, fg.pid));
+  if (own !== null) return own;
+  if (!looks.has(io)) looks.set(io, { kids: null, found: new Map() });
+  const look = looks.get(io), was = look.found.get(fg.pid);
+  if (was != null) {
+    const text = await io.read(pidFile(io.home, was));
+    if (text !== null) return text;
+    look.found.delete(fg.pid);
+  }
+  for (const fresh of look.kids ? [false, true] : [true]) {
+    if (fresh) look.kids = childrenOf(await io.processes());
+    const hit = await pidFileBelow(io, look.kids, fg.pid);
+    if (hit) { look.found.set(fg.pid, hit.pid); return hit.text; }
+  }
+  return null;
+}
+
 /** Claude Code's folder name for a project folder: every character but a letter or digit as "-". */
 const projectDir = (cwd) => String(cwd).replace(/[^a-zA-Z0-9]/g, "-");
 
@@ -149,7 +200,7 @@ async function claudeTerminals(io, terminals) {
     let t;
     try { t = await hcJson(io, ["get", listed.address, "--json"]); } catch { continue; }
     if (!isClaude(t.foreground) || t.foreground?.pid == null) continue;
-    out.push({ t, text: await io.read(pidFile(io.home, t.foreground.pid)) });
+    out.push({ t, text: await claudePidText(io, t.foreground) });
   }
   return out;
 }

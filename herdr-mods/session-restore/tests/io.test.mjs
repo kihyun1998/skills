@@ -9,7 +9,9 @@ const HOME = "C:/Users/U", APP = "C:/Users/U/.config/herdr-app";
 const SPACES = [{ id: "sp1", name: "skills", named: false, folder: "", tabs: [{ id: "tb1", name: "1", named: false }] }];
 
 // A fake machine: terminals as hc get answers them, files by path, and every hc call recorded.
-function machine({ terminals = [], files = {}, now = 1_000_000, gone = new Set(), nullRead = new Set() } = {}) {
+// procs: the process table, one "pid ppid" a line; without one, listing processes fails. shim: a
+// resume runs Claude two processes below the foreground, as nvm for Windows' claude.exe does.
+function machine({ terminals = [], files = {}, now = 1_000_000, gone = new Set(), nullRead = new Set(), procs = null, shim = false } = {}) {
   let nextPid = 500;
   // A resume shows its session. One of a session in `gone` does too, as Claude does, and then
   // prints why it cannot and ends two looks later.
@@ -17,7 +19,8 @@ function machine({ terminals = [], files = {}, now = 1_000_000, gone = new Set()
     const id = argv[argv.indexOf("--resume") + 1];
     const pid = nextPid++;
     t.foreground = { name: "claude.exe", pid, argv };
-    files[HOME + "/.claude/sessions/" + pid + ".json"] = JSON.stringify({ sessionId: id });
+    if (shim) procs = (procs ?? "") + `${pid} 1\n${pid + 1000} ${pid}\n${pid + 2000} ${pid + 1000}\n`;
+    files[HOME + "/.claude/sessions/" + (shim ? pid + 2000 : pid) + ".json"] = JSON.stringify({ sessionId: id });
     if (gone.has(id)) { t.endsIn = 2; t.goneId = id; }
   };
   const look = (t) => {
@@ -28,7 +31,7 @@ function machine({ terminals = [], files = {}, now = 1_000_000, gone = new Set()
     }
     return t;
   };
-  const calls = [], ran = [], lists = [];
+  const calls = [], ran = [], lists = [], listed = [];
   const ok = (v) => ({ code: 0, stdout: JSON.stringify(v), stderr: "" });
   const io = {
     home: HOME, appHome: APP, now: () => now, spaces: () => SPACES, sleep: async () => {},
@@ -46,6 +49,7 @@ function machine({ terminals = [], files = {}, now = 1_000_000, gone = new Set()
       files[p] = text;
     },
     run: (command, args) => { ran.push([command, args]); },
+    processes: async () => { listed.push(procs); if (procs === null) throw new Error("no process table"); return procs; },
     hc: async (args) => {
       calls.push(args);
       if (args[0] === "ls") return ok({ terminals: terminals.map((t) => ({ address: t.address, state: t.state, agent: /claude/i.test(t.foreground?.name ?? "") ? "claude-code" : t.foreground?.name })) });
@@ -66,7 +70,7 @@ function machine({ terminals = [], files = {}, now = 1_000_000, gone = new Set()
       return { code: 2, stdout: "", stderr: "unexpected" };
     },
   };
-  return { io, calls, ran, files, lists };
+  return { io, calls, ran, files, lists, listed };
 }
 
 const claudeTerm = (address, pid, extra = {}) => ({
@@ -318,7 +322,7 @@ test("a worker under a conductor another open is still opening fails as its cond
 test("a resume still starting when confirm gives up reads as such, and an open after it does not start a second terminal", async () => {
   // t91's Claude never writes its pid file while it is watched: the seconds before it does.
   const e = saved({ sessionId: "s1", address: "t4" });
-  const m = machine({ terminals: [{ address: "t4", state: "finished" }] });
+  const m = machine({ terminals: [{ address: "t4", state: "finished" }], procs: "" });
   const read = m.io.read;
   m.io.read = async (p) => (p.includes("/.claude/sessions/") ? null : read(p));
   const first = await openSessions(m.io, [e], [e]);
@@ -404,6 +408,63 @@ test("runningSessions maps each session a live Claude terminal's pid file holds 
   const m = machine({ terminals: [claudeTerm("t7", 7), claudeTerm("t8", 8), shellTerm("t9"), { ...claudeTerm("t10", 10), state: "finished" }],
     files: { [pidPath(7)]: pidText("s1"), [pidPath(8)]: "{}", [pidPath(10)]: pidText("s3") } });
   assert.deepEqual([...(await runningSessions(m.io))], [["s1", "t7"]]);
+});
+
+// ---- a Claude a launcher starts below the foreground ----
+
+// t4's foreground is the shim (pid 100); cmd.exe (150) runs the real Claude (200), whose pid file it is.
+const shimmed = () => ({ terminals: [claudeTerm("t4", 100)], procs: "100 1\n150 100\n200 150\n300 1\n",
+  files: { [pidPath(200)]: pidText("s1"), [pidPath(300)]: pidText("elsewhere"), [transcript("D--repo", "s1")]: "{}\n" } });
+
+test("saveOnce records a Claude whose pid file belongs to a process below the foreground", async () => {
+  const m = machine(shimmed());
+  const { save, unreadable } = await saveOnce(m.io);
+  assert.deepEqual(save.sessions.map((e) => [e.sessionId, e.address]), [["s1", "t4"]]);
+  assert.equal(unreadable, 0);
+});
+
+test("runningSessions finds a session held by a process below the foreground, and lists the processes once", async () => {
+  const m = machine(shimmed());
+  assert.deepEqual([...(await runningSessions(m.io))], [["s1", "t4"]]);
+  assert.deepEqual([...(await runningSessions(m.io))], [["s1", "t4"]]);
+  assert.equal(m.listed.length, 1);
+});
+
+test("a save over two Claudes below their foregrounds lists the processes once", async () => {
+  const m = machine({ terminals: [claudeTerm("t4", 100), claudeTerm("t5", 101)], procs: "100 1\n200 100\n101 1\n201 101\n",
+    files: { [pidPath(200)]: pidText("s1"), [pidPath(201)]: pidText("s2"), [transcript("D--repo", "s1")]: "{}\n", [transcript("D--repo", "s2")]: "{}\n" } });
+  const { save } = await saveOnce(m.io);
+  assert.deepEqual(save.sessions.map((e) => [e.sessionId, e.address]), [["s1", "t4"], ["s2", "t5"]]);
+  assert.equal(m.listed.length, 1);
+});
+
+test("a foreground with its own pid file is read without listing the processes", async () => {
+  const m = machine({ ...oneClaude(), procs: null });
+  assert.deepEqual([...(await runningSessions(m.io))], [["s1", "t4"]]);
+  assert.equal(m.listed.length, 0);
+});
+
+test("a Claude below the foreground that has ended is looked for again, and none found reads as no pid file", async () => {
+  const m = machine(shimmed());
+  await runningSessions(m.io);
+  delete m.files[pidPath(200)];
+  assert.deepEqual([...(await runningSessions(m.io))], []);
+  assert.equal(m.listed.length, 2);
+});
+
+test("a save that cannot list the processes fails and leaves the file as it was", async () => {
+  const m = machine({ ...shimmed(), procs: null });
+  const { save, summary } = await saveAndSummarize(m.io);
+  assert.match(summary.error, /no process table/);
+  assert.equal(save, null);
+  assert.equal(m.files[savePath(APP)], undefined);
+});
+
+test("openSessions confirms a resume whose Claude runs below the shell's foreground", async () => {
+  const e = saved({ sessionId: "s1", address: "t4" });
+  const m = machine({ terminals: [shellTerm("t4")], procs: "", shim: true });
+  const results = await openSessions(m.io, [e], [e]);
+  assert.deepEqual(results.map((r) => [r.key, r.ok, r.address]), [["s1", true, "t4"]]);
 });
 
 
