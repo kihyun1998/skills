@@ -322,7 +322,10 @@ export default class Sessions {
     const bar = h_flex().px(14).pr(8).h(36).flex_none().items_center().border_b(1).border_color(t.border)
       .child(div().text_size(12.5).font_semibold().child("Sessions"))
       .child(div().flex_1())
-      .child(save);
+      .child(save)
+      .when(Boolean(this.onFold), (el) => el.child(div().id("fold").ml(2).px(6).py(2).rounded(5).cursor_pointer().text_color(t.muted)
+        .hover((s) => s.bg(t.hover).text_color(t.foreground)).tooltip("Fold the panel").accessibility_label("Fold the panel")
+        .on_click((_e, cx) => this.onFold(cx)).child("×")));
     return v_flex().id("sessions").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border)
       .text_color(t.foreground).text_size(13)
       .child(bar)

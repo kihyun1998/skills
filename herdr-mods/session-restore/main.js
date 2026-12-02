@@ -1,6 +1,6 @@
 // session-restore: the chip, a kept Herdr window that shows how long ago the save was made. Pressed,
 // it unfolds the Sessions panel (panel.js) above itself, or below it when the chip is in the top half
-// of the window; pressed again, it folds it.
+// of the window; pressed again, or the panel's × pressed, it folds it.
 import { View, div, svg } from "gpui-kit";
 import { h_flex, v_flex, Popup } from "gpui-base";
 import { theme, props, closeOverlay, nextCommand, checking } from "herdr";
@@ -25,6 +25,7 @@ export default class SessionRestore extends View {
     this.overlay = (p ?? props())?.overlay ?? null;
     this.panel = new Sessions();
     this.panel.init(p, cx);
+    this.panel.onFold = (cx) => { this.open = false; cx.notify(); };
     if (checking()) return;
     // "close" closes the chip for good (its kept entry goes with it); "save" saves now.
     cx.spawn(async (cx) => {
