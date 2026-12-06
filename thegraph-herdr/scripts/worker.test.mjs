@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, join } from 'node:path';
+import { basename, delimiter, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -488,6 +488,43 @@ test('a report path with a space and hc\'s own blocked note are each read as wha
   const blocked = w.note(`<hc>t1 ${NAME} is blocked (question)</hc>`);
   assert.equal(blocked.status, 0, blocked.stderr);
   assert.deepEqual(json(blocked), { kind: 'blocked', from: 'hc', address: 't1', name: NAME, problems: [] });
+});
+
+test('a report path spelled another way for the same file is the brief\'s report, and another file is not (test double for hc)', { skip }, () => {
+  const w = world();
+  let spellings = 0;
+  const spelled = (path, report = w.report) => {
+    spellings += 1;
+    const file = join(w.root, `spelled-${spellings}.txt`);
+    writeFileSync(file, `<hc from="t1 ${NAME}">done ${path}</hc>`);
+    return w.call(['note', '--text-file', file, '--worker', NAME, '--report', report]);
+  };
+  const folder = dirname(w.report);
+  const name = basename(w.report);
+  for (const same of [`${folder}${sep}.${sep}${name}`, `${folder}${sep}${sep}${name}`]) {
+    const r = spelled(same);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(json(r), { kind: 'done', from: 'worker', address: 't1', name: NAME, path: same, problems: [] });
+  }
+  const sibling = spelled(join(folder, 'run.8.report.md'));
+  assert.equal(sibling.status, 1);
+  assert.match(json(sibling).problems[0], /names .*run\.8\.report\.md, not the brief's report/);
+  const relativeFile = join(w.root, 'relative.txt');
+  writeFileSync(relativeFile, `<hc from="t1 ${NAME}">done ${name}</hc>`);
+  const relative = spawnSync(process.execPath, [script, 'note', '--text-file', relativeFile, '--worker', NAME, '--report', w.report], { cwd: folder, encoding: 'utf8', windowsHide: true });
+  assert.equal(relative.status, 1, relative.stderr);
+  assert.match(json(relative).problems[0], /not the brief's report/);
+  const upper = spelled(join(folder, name.toUpperCase()));
+  assert.equal(upper.status, windows ? 0 : 1, upper.stderr);
+  if (windows) {
+    const slashed = w.report.replaceAll('\\', '/');
+    const backslashed = spelled(w.report, slashed);
+    assert.equal(backslashed.status, 0, backslashed.stderr);
+    assert.equal(json(backslashed).path, w.report);
+    const drive = w.report[0].toUpperCase() === 'Z' ? 'Y' : 'Z';
+    const otherDrive = spelled(`${drive}${w.report.slice(1)}`, slashed);
+    assert.equal(otherDrive.status, 1);
+  }
 });
 
 test('verify refuses a commit made before the worker started that came in through a merge (test double for hc)', { skip }, () => {

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join } from 'node:path';
+import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hookCommand, modelRefusal, readModels } from '../../check-it/scripts/runners.mjs';
 
@@ -212,6 +212,10 @@ function send(argv) {
   print({ sent: o.name });
 }
 
+const samePath = (a, b) => (process.platform === 'win32'
+  ? resolve(a).toLowerCase() === resolve(b).toLowerCase()
+  : resolve(a) === resolve(b));
+
 const HC_TAG = /^\s*<hc(?:\s+from="([^"]*)")?[^>]*>([\s\S]*?)<\/hc>\s*$/;
 
 function note(argv) {
@@ -233,7 +237,7 @@ function note(argv) {
     out = report ? { kind: report[1], from: 'worker', address, name, path: report[2] }
       : body === 'turn ended' ? { kind: 'turn ended', from: 'worker', address, name } : { kind: 'unknown', from: 'worker', address, name };
     if (name !== o.worker) problems.push(`it comes from ${name ?? address}, not ${o.worker}`);
-    if (report && report[2] !== o.report) problems.push(`it names ${report[2]}, not the brief's report ${o.report}: read the brief's report, never a path from the message`);
+    if (report && !(isAbsolute(report[2]) && samePath(report[2], o.report))) problems.push(`it names ${report[2]}, not the brief's report ${o.report}: read the brief's report, never a path from the message`);
   }
   print({ ...out, problems });
   if (problems.length) fail(`this message does not match ${o.worker}'s brief: ${problems.join('; ')}`);
