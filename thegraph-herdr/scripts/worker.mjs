@@ -165,7 +165,7 @@ function launch(argv) {
     checkCodexModel(o.model, o.effort);
   } else {
     need(o, 'hooks');
-    const node = hookCommand(process.execPath);
+    const node = hookCommand(process.platform === 'win32' ? process.execPath.replaceAll('\\', '/') : process.execPath);
     if (node === undefined) fail(`the path of node (${process.execPath}) holds a space, a quote or a shell character, which the worker's hook command does not take; nothing was started`);
     writeFileSync(o.hooks, `${claudeHooks(o.conductor, node)}\n`);
   }

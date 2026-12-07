@@ -125,7 +125,10 @@ as they are.
     `Bash`, `PowerShell`, `Write` and `Edit`, with `<node>` the absolute path
     of the node running `worker.mjs`, since the PATH `hc` starts programs with
     need not hold it (a node installed by nvm on macOS is not on it, and the
-    hook then refuses every call, acra_client #915's run, 2026-12-07):
+    hook then refuses every call, acra_client #915's run, 2026-12-07), written
+    with forward slashes on Windows, where Claude Code runs a hook command in
+    Git Bash, which drops an unquoted backslash and again refuses every call
+    (#191's run, 2026-12-08):
     ```json
     {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"hc send <$HC_TERMINAL_ID> 'turn ended'"}]}],"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit","hooks":[{"type":"command","command":"<node> \"$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs\"","onFailure":"block"}]}]}}
     ```

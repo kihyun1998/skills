@@ -1,7 +1,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, delimiter, dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -478,8 +478,18 @@ test('the Claude route runs through the same script: the hooks file is the one S
   const hooks = join(w.root, 'run.stop-hook.json');
   const r = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'done' });
   assert.equal(r.status, 0, r.stderr);
-  const shown = readFileSync(join(here, '..', 'SKILL.md'), 'utf8').match(/```json\r?\n\s*(\{"hooks".*\})\r?\n\s*```/)[1].replaceAll('<$HC_TERMINAL_ID>', 't99').replaceAll('<node>', JSON.stringify(process.execPath).slice(1, -1));
+  const shown = readFileSync(join(here, '..', 'SKILL.md'), 'utf8').match(/```json\r?\n\s*(\{"hooks".*\})\r?\n\s*```/)[1].replaceAll('<$HC_TERMINAL_ID>', 't99').replaceAll('<node>', windows ? process.execPath.replaceAll('\\', '/') : process.execPath);
   assert.deepEqual(JSON.parse(readFileSync(hooks, 'utf8')), JSON.parse(shown));
+  const guard = JSON.parse(readFileSync(hooks, 'utf8')).hooks.PreToolUse[0].hooks[0].command;
+  const home = join(w.root, 'home');
+  mkdirSync(join(home, '.claude', 'skills'), { recursive: true });
+  symlinkSync(join(here, '..', '..', 'check-it'), join(home, '.claude', 'skills', 'check-it'), 'junction');
+  const shell = windows ? [join(gitDir, '..', '..', 'bin', 'bash.exe'), join(gitDir, '..', 'bin', 'bash.exe')].find((p) => existsSync(p)) : 'bash';
+  assert.ok(shell, `no Git Bash beside ${gitDir}, the shell Claude Code runs a hook command in on Windows`);
+  const guarded = (command) => spawnSync(shell, ['-c', guard], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), encoding: 'utf8', windowsHide: true, env: { ...process.env, HOME: home } });
+  const plain = guarded('git status');
+  assert.equal(plain.status, 0, plain.stderr);
+  assert.equal(guarded('taskkill //F //IM python.exe').status, 2);
   assert.deepEqual(JSON.parse(readFileSync(join(w.state, 'argv-claude.json'), 'utf8')), [
     '--model', 'opus', '--effort', 'medium', '--dangerously-skip-permissions', '--settings', hooks, `Read ${w.brief} and do what it says.`,
   ]);
