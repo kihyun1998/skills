@@ -13,10 +13,10 @@ const TERMINAL = /^[A-Za-z0-9_-]{1,32}$/;
 
 const HC = { notFound: 3, blocked: 9, finished: 11 };
 
-const claudeHooks = (conductor) => JSON.stringify({
+const claudeHooks = (conductor, node) => JSON.stringify({
   hooks: {
     Stop: [{ hooks: [{ type: 'command', command: `hc send ${conductor} 'turn ended'` }] }],
-    PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit', hooks: [{ type: 'command', command: 'node "$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs"', onFailure: 'block' }] }],
+    PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit', hooks: [{ type: 'command', command: `${node} "$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs"`, onFailure: 'block' }] }],
   },
 });
 
@@ -165,7 +165,9 @@ function launch(argv) {
     checkCodexModel(o.model, o.effort);
   } else {
     need(o, 'hooks');
-    writeFileSync(o.hooks, `${claudeHooks(o.conductor)}\n`);
+    const node = hookCommand(process.execPath);
+    if (node === undefined) fail(`the path of node (${process.execPath}) holds a space, a quote or a shell character, which the worker's hook command does not take; nothing was started`);
+    writeFileSync(o.hooks, `${claudeHooks(o.conductor, node)}\n`);
   }
   const seconds = o.settle === undefined ? 30 : Number(o.settle);
   if (!Number.isFinite(seconds) || seconds < 0) fail('--settle takes a number of seconds; nothing was started');
