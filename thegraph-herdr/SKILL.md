@@ -277,8 +277,9 @@ For each issue:
    for Codex a model or effort `codex debug models` does not list, or `codex`
    missing from PATH. It then watches the worker for up to 30 seconds and
    prints one JSON line with its `address` and `state`:
-   - **`working`**, exit 0: the brief arrived and its turn is under way. Tell
-     the person the address, which `terminal.peek` opens.
+   - **`working`**, exit 0: the brief arrived: its turn is under way, or has
+     already ended where `turn` is above 0. Tell the person the address, which
+     `terminal.peek` opens.
    - **`blocked`**, exit 3: the worker waits at a prompt `hc` reports as
      `blocked`, a permission prompt or Claude Code's folder-trust dialog
      (`msg`: `trust this folder`, [claude-code.md](claude-code.md)); the
