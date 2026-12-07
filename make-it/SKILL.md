@@ -105,7 +105,10 @@ A copy, a build, an install, tool state or a process that a test run, a
 mutation or a probe makes outside the working tree goes in the run folder, gets
 a line in the run's ledger when it is made, and is deleted with its size
 written, as [`clean-it`'s rules](../clean-it/RULES.md) say: at the end of the
-step. A build goes inside the tree it builds and is deleted with it.
+step. A build goes inside the tree it builds and is deleted with it. A recursive
+delete in a test or script removes only a folder this run made, checked by its
+name and its parent before the delete; a path worked out from what the code
+under test returns is never one (#135).
 
 ## What a comment carries
 
