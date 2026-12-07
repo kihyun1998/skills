@@ -32,9 +32,9 @@ const ALPHA = '---\nname: alpha\ndescription: "Alpha."\n---\n\n# Alpha\n\nCall t
 const BETA = '---\nname: beta\n---\n\n# Beta\n\nRun \x60/alpha\x60 before this.\n\nKeep going.\n';
 const NOTES = 'Plain notes.\n';
 
-const RECORD = (base, extra = '') => '# Upstream\n\n| Here | Upstream |\n|---|---|\n| \x60ki-alpha/\x60 | \x60skills/eng/alpha/\x60 |\n| \x60ki-beta/\x60 | \x60skills/eng/beta/\x60 |\n\n' +
+const RECORD = (base, extra = '', bullets = [], alphaRow = '| \x60ki-alpha/\x60 | \x60skills/eng/alpha/\x60 |') => '# Upstream\n\n| Here | Upstream |\n|---|---|\n' + alphaRow + '\n| \x60ki-beta/\x60 | \x60skills/eng/beta/\x60 |\n\n' +
   '\x60\x60\x60sh\ngit -C matt log --oneline ' + base + '..origin/main -- skills/eng/alpha skills/eng/beta\n\x60\x60\x60\n\n## Changes from upstream\n\n' +
-  'Every file not listed is byte-identical.\n\n- \x60ki-alpha/SKILL.md\x60\n- \x60ki-beta/SKILL.md\x60\n\n' + extra + 'Left as upstream, on purpose:\n\n- \x60research\x60 in \x60ki-alpha/SKILL.md\x60: a ticket label.\n';
+  'Every file not listed is byte-identical.\n\n- \x60ki-alpha/SKILL.md\x60\n- \x60ki-beta/SKILL.md\x60\n' + bullets.map((b) => b + '\n').join('') + '\n' + extra + 'Left as upstream, on purpose:\n\n- \x60research\x60 in \x60ki-alpha/SKILL.md\x60: a ticket label.\n';
 
 function fixture({ crlf = false } = {}) {
   const root = join(scratch, 'f' + ++serial);
@@ -85,10 +85,12 @@ test('the repository\'s own UPSTREAM.md reads as sixteen rows, a base commit and
   assert.equal(record.table.length, 16);
   assert.deepEqual(record.table.find((r) => r.here === 'ki-setup'), { here: 'ki-setup', up: 'skills/engineering/setup-matt-pocock-skills' });
   assert.match(record.base, /^[0-9a-f]{7,40}$/);
-  assert.ok(record.listed.includes('ki-tdd/SKILL.md'));
-  assert.ok(record.beyond.includes('ki-setup/SKILL.md'));
-  assert.ok(record.beyond.includes('ki-triage/SKILL.md'));
-  assert.ok(!record.beyond.some((p) => p.startsWith('ki-setup/issue-tracker')), 'a path in "Left as upstream" is not a change beyond names');
+  assert.deepEqual(record.marks.get('ki-tdd/SKILL.md'), { kind: 'names' });
+  assert.deepEqual(record.marks.get('ki-setup/SKILL.md'), { kind: 'beyond' });
+  assert.deepEqual(record.marks.get('ki-triage/SKILL.md'), { kind: 'beyond' });
+  assert.deepEqual(record.marks.get('ki-domain-modeling/ADR-FORMAT.md'), { kind: 'kept', at: 'abeeaf9' });
+  assert.ok(record.named.has('ki-domain-modeling/ADR-FORMAT.md'));
+  assert.ok(!record.named.has('ki-setup/issue-tracker-gitlab.md'), 'a path in "Left as upstream" is not a reason');
 });
 
 test('names are turned in the four fixed forms and nowhere else', () => {
@@ -155,10 +157,10 @@ test('check stops on names turned in a file the list leaves out, and on a file o
   assert.match(r.stdout, /ki-beta\/EXTRA\.md: unrecorded \(here only, not upstream\)/);
 });
 
-test('check accepts a file the record says is changed beyond names', () => {
+test('check accepts a file marked beyond names with a paragraph naming it', () => {
   const f = fixture();
   put(f.repo, {
-    'ki-skills/UPSTREAM.md': RECORD(f.base.slice(0, 7), '\x60ki-beta/NOTES.md\x60 says more here. Why: a reason.\n\n'),
+    'ki-skills/UPSTREAM.md': RECORD(f.base.slice(0, 7), '\x60ki-beta/NOTES.md\x60 says more here. Why: a reason.\n\n', ['- \x60ki-beta/NOTES.md\x60 — beyond names']),
     'ki-skills/ki-beta/NOTES.md': 'Plain notes, edited.\n',
   });
   const r = run('check', '--upstream', cloned(f), '--repo', f.repo);
@@ -190,7 +192,7 @@ test('apply takes an upstream change with names turned, keeps the line endings, 
 test('apply leaves a file alone where upstream changes a line changed here, and still takes the rest', () => {
   const f = fixture();
   put(f.repo, {
-    'ki-skills/UPSTREAM.md': RECORD(f.base.slice(0, 7), '\x60ki-beta/SKILL.md\x60 keeps going differently. Why: a reason.\n\n'),
+    'ki-skills/UPSTREAM.md': RECORD(f.base.slice(0, 7), '\x60ki-beta/SKILL.md\x60 keeps going differently. Why: a reason.\n\n').replace('- \x60ki-beta/SKILL.md\x60\n', '- \x60ki-beta/SKILL.md\x60 — beyond names\n'),
     'ki-skills/ki-beta/SKILL.md': read(f, 'ki-beta/SKILL.md').replace('Keep going.', 'Keep going, here.'),
   });
   put(f.up, { 'skills/eng/beta/SKILL.md': BETA.replace('Keep going.', 'Keep going, upstream.'), 'skills/eng/beta/NOTES.md': 'Plain notes, upstream.\n' });
@@ -265,12 +267,190 @@ test('an upstream deletion leaves the copy in place and says to ask', () => {
   const f = fixture();
   git(f.up, 'rm', '-q', '-r', 'skills/eng/alpha');
   const c1 = commit(f.up, 'drop alpha');
-  const r = run('apply', '--upstream', cloned(f), '--repo', f.repo);
+  const dir = cloned(f);
+  const r = run('apply', '--upstream', dir, '--repo', f.repo);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, new RegExp('deleted upstream: ki-alpha/ \\(skills/eng/alpha/, ' + c1.slice(0, 7) + '\\)'));
   assert.match(r.stdout, /ask whether to retire it/);
   assert.ok(existsSync(join(f.repo, 'ki-skills', 'ki-alpha', 'SKILL.md')));
-  assert.match(read(f, 'UPSTREAM.md'), /-- skills\/eng\/beta\n/);
+  const record = read(f, 'UPSTREAM.md');
+  assert.match(record, /-- skills\/eng\/beta\n/);
+  assert.ok(record.includes('| \x60ki-alpha/\x60 | \x60skills/eng/alpha/\x60 at \x60' + f.base.slice(0, 7) + '\x60 |'), record);
+  assert.equal(run('check', '--upstream', dir, '--repo', f.repo).status, 0, 'a kept row compares with its commit');
+});
+
+const withBase = (f, base, extra, bullets, alphaRow) => put(f.repo, { 'ki-skills/UPSTREAM.md': RECORD(base.slice(0, 7), extra, bullets, alphaRow) });
+
+test('probe A: a file upstream deleted and kept here passes as kept at the last commit it existed at', () => {
+  const f = fixture();
+  put(f.up, { 'skills/eng/beta/NOTES.md': null });
+  const c1 = commit(f.up, 'beta: drop notes');
+  withBase(f, c1, '\x60ki-beta/NOTES.md\x60 stays here. Why: a reason.\n\n', ['- \x60ki-beta/NOTES.md\x60 — kept at \x60' + f.base.slice(0, 7) + '\x60']);
+  const r = run('check', '--upstream', cloned(f), '--repo', f.repo);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, new RegExp('ki-beta/NOTES\\.md: kept \\(equal to ' + f.base.slice(0, 7) + ' apart from names\\)'));
+});
+
+test('a file kept at a commit stops check when it differs from that commit beyond names', () => {
+  const f = fixture();
+  put(f.up, { 'skills/eng/beta/NOTES.md': 'Plain notes, upstream.\n' });
+  commit(f.up, 'beta: notes');
+  const head = git(f.up, 'rev-parse', 'HEAD');
+  withBase(f, head, '\x60ki-beta/NOTES.md\x60 stays. Why: a reason.\n\n', ['- \x60ki-beta/NOTES.md\x60 — kept at \x60' + f.base.slice(0, 7) + '\x60']);
+  const dir = cloned(f);
+  assert.equal(run('check', '--upstream', dir, '--repo', f.repo).status, 0);
+  put(f.repo, { 'ki-skills/ki-beta/NOTES.md': 'Plain notes, edited.\n' });
+  const r = run('check', '--upstream', dir, '--repo', f.repo);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, new RegExp('ki-beta/NOTES\\.md: unrecorded \\(differs from ' + f.base.slice(0, 7) + ' beyond names from line 1\\)'));
+});
+
+test('probe B: a file upstream added and not taken passes missing here', () => {
+  const f = fixture();
+  put(f.up, { 'skills/eng/beta/NEW.md': 'New.\n' });
+  const c1 = commit(f.up, 'beta: add new');
+  withBase(f, c1, '');
+  const dir = cloned(f);
+  const before = run('check', '--upstream', dir, '--repo', f.repo);
+  assert.equal(before.status, 1);
+  assert.match(before.stdout, /ki-beta\/NEW\.md: unrecorded \(upstream only, missing here\)/);
+  withBase(f, c1, '\x60ki-beta/NEW.md\x60 is not taken. Why: a reason.\n\n', ['- \x60ki-beta/NEW.md\x60 — not taken']);
+  const r = run('check', '--upstream', dir, '--repo', f.repo);
+  assert.equal(r.status, 0, r.stdout);
+  assert.match(r.stdout, /ki-beta\/NEW\.md: not taken/);
+});
+
+test('probe F: a passing mention of a file in the prose does not exempt it from the byte check', () => {
+  const f = fixture();
+  withBase(f, f.base, 'See \x60ki-beta/NOTES.md\x60 in passing.\n\n');
+  put(f.repo, { 'ki-skills/ki-beta/NOTES.md': 'Plain notes, edited.\n' });
+  const r = run('check', '--upstream', cloned(f), '--repo', f.repo);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /ki-beta\/NOTES\.md: unrecorded \(differs beyond names from line 1\)/);
+});
+
+test('a skill upstream deleted is kept whole by a table row at a commit, compared with that commit and left out of sync', () => {
+  const f = fixture();
+  git(f.up, 'rm', '-q', '-r', 'skills/eng/alpha');
+  commit(f.up, 'drop alpha');
+  put(f.up, { 'skills/eng/alpha/SKILL.md': 'name: alpha\nback again\n' });
+  commit(f.up, 'alpha returns');
+  const head = git(f.up, 'rev-parse', 'HEAD');
+  withBase(f, head, '', [], '| \x60ki-alpha/\x60 | \x60skills/eng/alpha/\x60 at \x60' + f.base.slice(0, 7) + '\x60 |');
+  const dir = cloned(f);
+  const r = run('check', '--upstream', dir, '--repo', f.repo);
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /ki-alpha\/SKILL\.md: names \(2 turned\)/);
+  withBase(f, f.base, '', [], '| \x60ki-alpha/\x60 | \x60skills/eng/alpha/\x60 at \x60' + f.base.slice(0, 7) + '\x60 |');
+  const plan = run('plan', '--upstream', dir, '--repo', f.repo);
+  assert.equal(plan.status, 0, plan.stderr);
+  assert.match(plan.stdout, /No upstream commit after/);
+});
+
+test('a file marked with no paragraph naming it stops check', () => {
+  const f = fixture();
+  withBase(f, f.base, '', ['- \x60ki-beta/NOTES.md\x60 — beyond names']);
+  put(f.repo, { 'ki-skills/ki-beta/NOTES.md': 'Plain notes, edited.\n' });
+  const r = run('check', '--upstream', cloned(f), '--repo', f.repo);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /ki-beta\/NOTES\.md: unrecorded \(marked beyond names, but no paragraph after the list names it\)/);
+});
+
+test('a marked bullet whose file is neither upstream nor here stops check', () => {
+  const f = fixture();
+  withBase(f, f.base, '\x60ki-beta/GONE.md\x60 was skipped. Why: a reason.\n\n', ['- \x60ki-beta/GONE.md\x60 — not taken']);
+  const r = run('check', '--upstream', cloned(f), '--repo', f.repo);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /ki-beta\/GONE\.md: unrecorded \(listed, but neither upstream nor here\)/);
+});
+
+test('an unknown kind at the end of a bullet stops the read', () => {
+  assert.throws(() => readRecord(RECORD('abc1234', '', ['- \x60ki-beta/NOTES.md\x60 — kept'])), /ki-beta\/NOTES\.md.*kept/);
+});
+
+test('a later upstream change to a kept file is a conflict, and one to a file not taken is reported only', () => {
+  const f = fixture();
+  put(f.up, { 'skills/eng/beta/NEW.md': 'New.\n' });
+  const c1 = commit(f.up, 'beta: add new');
+  withBase(f, c1, '\x60ki-beta/NEW.md\x60 is not taken, and \x60ki-beta/NOTES.md\x60 is kept. Why: a reason.\n\n', ['- \x60ki-beta/NEW.md\x60 — not taken', '- \x60ki-beta/NOTES.md\x60 — kept at \x60' + f.base.slice(0, 7) + '\x60']);
+  put(f.up, { 'skills/eng/beta/NEW.md': 'New, again.\n', 'skills/eng/beta/NOTES.md': 'Plain notes, upstream.\n' });
+  commit(f.up, 'beta: both again');
+  const r = run('apply', '--upstream', cloned(f), '--repo', f.repo);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, new RegExp('ki-beta/NOTES\\.md \\(modified\\): CONFLICT, not written: UPSTREAM.md keeps it at ' + f.base.slice(0, 7)));
+  assert.match(r.stdout, /ki-beta\/NEW\.md \(modified\): reported only: UPSTREAM.md records it not taken/);
+  assert.equal(read(f, 'ki-beta/NOTES.md'), NOTES);
+  assert.equal(existsSync(join(f.repo, 'ki-skills', 'ki-beta', 'NEW.md')), false);
+  assert.match(r.stdout, /0 taken, 1 conflict, 0 skipped, 1 reported/);
+});
+
+test('--retire deletes a copy upstream deleted with its table row and bullets, and lists where the catalog names it', () => {
+  const f = fixture();
+  put(f.repo, { 'tool/SKILL.md': 'Calls \x60/ki-alpha\x60.\n', 'scripts/x.sh': 'echo ki-alpha\necho ki-alphabet\n', 'ki-skills/ki-beta/LINK.md': 'see ki-alpha\n' });
+  git(f.up, 'rm', '-q', '-r', 'skills/eng/alpha');
+  commit(f.up, 'drop alpha');
+  const dir = cloned(f);
+  const refused = run('apply', '--upstream', dir, '--repo', f.repo, '--retire', 'ki-beta');
+  assert.equal(refused.status, 2, refused.stdout);
+  assert.match(refused.stderr, /--retire ki-beta: upstream did not delete it/);
+  assert.ok(existsSync(join(f.repo, 'ki-skills', 'ki-beta', 'SKILL.md')));
+  const r = run('apply', '--upstream', dir, '--repo', f.repo, '--retire', 'ki-alpha');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(existsSync(join(f.repo, 'ki-skills', 'ki-alpha')), false);
+  assert.ok(existsSync(join(f.repo, 'ki-skills', 'ki-beta', 'SKILL.md')));
+  const record = read(f, 'UPSTREAM.md');
+  assert.ok(!record.includes('| \x60ki-alpha/') && !record.includes('\n- \x60ki-alpha/'), record);
+  assert.match(r.stdout, /- ki-skills\/UPSTREAM\.md:\d+: - \x60research\x60 in \x60ki-alpha\/SKILL\.md\x60/);
+  assert.match(r.stdout, /retired: ki-alpha\//);
+  assert.match(r.stdout, /- scripts\/x\.sh:1: echo ki-alpha\n/);
+  assert.ok(!r.stdout.includes('ki-alphabet'), r.stdout);
+  assert.match(r.stdout, /- tool\/SKILL\.md:1: Calls/);
+  assert.match(r.stdout, /- ki-skills\/ki-beta\/LINK\.md:1: see ki-alpha/);
+});
+
+test('a skill kept by a row at a commit is still turned in later upstream lines that name it', () => {
+  const f = fixture();
+  git(f.up, 'rm', '-q', '-r', 'skills/eng/alpha');
+  const del = commit(f.up, 'drop alpha');
+  put(f.up, { 'skills/eng/beta/NEW.md': 'Run \x60/alpha\x60 after this.\n' });
+  commit(f.up, 'beta: new');
+  const dir = cloned(f);
+  assert.equal(run('apply', '--upstream', dir, '--repo', f.repo, '--to', del).status, 0);
+  assert.ok(read(f, 'UPSTREAM.md').includes('\x60skills/eng/alpha/\x60 at \x60'));
+  const r = run('apply', '--upstream', dir, '--repo', f.repo);
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(read(f, 'ki-beta/NEW.md'), 'Run \x60/ki-alpha\x60 after this.\n');
+});
+
+test('a file kept at a commit still compares with that commit after upstream moves its skill', () => {
+  const f = fixture();
+  put(f.up, { 'skills/eng/beta/NOTES.md': 'Plain notes, upstream.\n' });
+  const c1 = commit(f.up, 'beta: notes');
+  withBase(f, c1, '\x60ki-beta/NOTES.md\x60 stays. Why: a reason.\n\n', ['- \x60ki-beta/NOTES.md\x60 — kept at \x60' + f.base.slice(0, 7) + '\x60']);
+  mkdirSync(join(f.up, 'skills', 'prod'));
+  git(f.up, 'mv', 'skills/eng/beta', 'skills/prod/beta');
+  commit(f.up, 'move beta');
+  const dir = cloned(f);
+  assert.equal(run('check', '--upstream', dir, '--repo', f.repo).status, 0);
+  const r = run('apply', '--upstream', dir, '--repo', f.repo);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /moved: ki-beta\/ now skills\/prod\/beta\//);
+  const end = run('check', '--upstream', dir, '--repo', f.repo);
+  assert.equal(end.status, 0, end.stdout);
+  assert.match(end.stdout, new RegExp('ki-beta/NOTES\\.md: kept \\(equal to ' + f.base.slice(0, 7) + ' apart from names\\)'));
+});
+
+test('a listed file identical to upstream stops check, a kept one too', () => {
+  const f = fixture();
+  withBase(f, f.base, '', ['- \x60ki-beta/NOTES.md\x60']);
+  const dir = cloned(f);
+  const r = run('check', '--upstream', dir, '--repo', f.repo);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stdout, /ki-beta\/NOTES\.md: unrecorded \(listed, but identical to upstream\)/);
+  withBase(f, f.base, '\x60ki-beta/NOTES.md\x60 stays. Why: a reason.\n\n', ['- \x60ki-beta/NOTES.md\x60 — kept at \x60' + f.base.slice(0, 7) + '\x60']);
+  const kept = run('check', '--upstream', dir, '--repo', f.repo);
+  assert.equal(kept.status, 1, kept.stdout);
+  assert.match(kept.stdout, new RegExp('ki-beta/NOTES\\.md: unrecorded \\(kept at ' + f.base.slice(0, 7) + ', but identical to upstream\\)'));
 });
 
 test('conflict hunks keep the markers and one line around them', () => {

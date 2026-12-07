@@ -29,7 +29,10 @@ remove it in step 7 whatever happens in between.
 
 `sync-ki.mjs check --upstream <clone>` compares every copy with the base: each
 file is `same`, `names` (differs only where a name is turned to its `ki-`
-name), `beyond` (recorded in UPSTREAM.md as changed beyond names), or
+name), `beyond`, `kept` (equal to its commit apart from names), `not taken`
+(missing here), or `unrecorded`, by the kinds UPSTREAM.md's "Changes from
+upstream" defines. A marked file no paragraph after the list names, a listed
+file neither upstream nor here, and a listed file identical to upstream are
 `unrecorded`.
 
 On `STOP` (exit 1), sync nothing: tell the person each unrecorded difference,
@@ -55,13 +58,16 @@ commit per file: **take**, **skip**, or **take in part**.
   upstream's edit and the one here do different things to the same paragraph,
   both are kept, merged by hand in step 5, without asking. Where upstream's
   edit rewrites or removes what UPSTREAM.md records as changed here, it is put
-  to the person.
+  to the person. A change to a file marked `kept at` is always a `CONFLICT`
+  and put to the person; a change to one marked `not taken` is `reported
+  only`, and nothing is decided for it.
 - **Names turned in the lines a change adds** are listed under it. Each one
   that is a skill name stays turned; one that is a ticket label, an example or
   a plain word, as in "Left as upstream, on purpose", is turned back in step 5.
 - **Upstream moved a copied skill**: the script follows it and updates the
-  table; nothing to decide. **Upstream deleted one**: the copy stays, and
-  whether to retire it is put to the person.
+  table; nothing to decide. **Upstream deleted one**: the copy stays, `apply`
+  writes its table row as kept whole, and whether to retire it is put to the
+  person.
 - Every other change is taken; a change of behaviour is taken and reported
   with its changeset's reason.
 
@@ -76,7 +82,10 @@ decision.
 
 `sync-ki.mjs apply --upstream <clone>` with the same `--to`, and
 `--skip <commit>:<ki-path>` for each change skipped, as
-`--skip 8755a4c:ki-domain-modeling/ADR-FORMAT.md`. It writes every change that
+`--skip 8755a4c:ki-domain-modeling/ADR-FORMAT.md`, and `--retire <ki-name>` for
+each copy upstream deleted that the person chose to retire: it deletes that
+folder, its table row and its bullets, and lists every line in the catalog's
+skills and `scripts/` that names it, for the person to fix. It writes every change that
 merges cleanly, keeps each file's line endings, writes no change it reports as
 `CONFLICT` (the other changes to that file are written), and moves the base in
 UPSTREAM.md's log line (and the table, on a move). An upstream path that
@@ -97,10 +106,16 @@ In `ki-skills/UPSTREAM.md`:
 - the sentence naming the commit the file compares against: the new base's full
   hash and date (`git -C <clone> log -1 --format='%H %ad' --date=iso <base>`),
   and the date of this sync;
-- each change skipped or taken in part: what the copy keeps instead, the
-  upstream PR, `Why:` with the reason, who decided and when, beside the
-  existing ones, with its file in the list;
-- each upstream deletion: the commit, and what the person decided.
+- each change skipped or taken in part: its file in the list, its bullet ending
+  in the kind UPSTREAM.md's "Changes from upstream" defines (`beyond names` for
+  a change taken in part or made by hand, `kept at` the commit before it for a
+  change skipped, `not taken` for a file upstream added and skipped), and a
+  paragraph after the list naming the file in backticks with what the copy
+  keeps instead, the upstream PR, `Why:` with the reason, who decided and when,
+  beside the existing ones;
+- each copy upstream deleted and kept: the paragraph saying so and why (`apply`
+  has already written its table row as kept whole); a retired copy needs
+  nothing here, and the commit message records the retirement.
 
 Then `sync-ki.mjs check --upstream <clone>` against the new base. Each file
 it names `unrecorded` is fixed in the copy or in the record (a file whose names

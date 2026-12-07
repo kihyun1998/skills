@@ -45,13 +45,22 @@ git -C matt log --oneline 3e16bfa..origin/main -- skills/engineering/tdd skills/
 
 ## Changes from upstream
 
-Every file not listed is byte-identical to `3e16bfa`. The listed ones differ
-where a copied skill names itself or another of the sixteen, and only there except
-where the paragraph after the list says otherwise, so the set calls
+Every file not listed is byte-identical to `3e16bfa`. A listed file with nothing
+after its path differs where a copied skill names itself or another of the sixteen,
+and only there, so the set calls
 itself and not the upstream skills: the `name:` line, and each such name as a
 slash command, in backticks, or as the name given to the Skill tool, is the
 `ki-` name (`setup-matt-pocock-skills` is `ki-setup`). Prose, titles and
 `agents/openai.yaml` display names are as upstream.
+
+A bullet that ends in a kind differs otherwise, and a paragraph after the list
+names its file with the reason. The kinds: `— beyond names`, changed by hand;
+``— kept at `<commit>```, an upstream change not taken, the file held at that
+commit apart from names (a file upstream deleted and kept here is kept at the
+last commit it existed at); `— not taken`, a file upstream added and this copy
+leaves out. A skill upstream deleted and kept whole has its table row end in
+`` at `<commit>` ``. A path named only in the prose marks nothing, and a file
+identical to upstream is not listed.
 
 - `ki-tdd/SKILL.md`
 - `ki-pr/CREDITS.md`
@@ -59,17 +68,17 @@ slash command, in backticks, or as the name given to the Skill tool, is the
 - `ki-to-spec/SKILL.md`
 - `ki-grilling/SKILL.md`
 - `ki-domain-modeling/SKILL.md`
-- `ki-domain-modeling/ADR-FORMAT.md`
+- `ki-domain-modeling/ADR-FORMAT.md` — kept at `abeeaf9`
 - `ki-prototype/SKILL.md`
 - `ki-research/SKILL.md`
 - `ki-writing-for-agents/SKILL-MECHANICS.md`
 - `ki-writing-for-agents/SKILL.md`
 - `ki-code-review/SKILL.md`
-- `ki-triage/SKILL.md`
+- `ki-triage/SKILL.md` — beyond names
 - `ki-grill-with-docs/SKILL.md`
 - `ki-to-tickets/SKILL.md`
 - `ki-codebase-design/SKILL.md`
-- `ki-setup/SKILL.md`
+- `ki-setup/SKILL.md` — beyond names
 - `ki-setup/domain.md`
 - `ki-setup/issue-tracker-github.md`
 - `ki-setup/issue-tracker-gitlab.md`
