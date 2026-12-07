@@ -574,8 +574,8 @@ the source repository, the commit it was copied at, and every change made
 since. `create-formal-verification-skill` and `maintain-formal-verification-skill`
 are vendored from pstack at `e1cc031` (#78) and keep upstream's folder paths;
 `statechart`, vendored with them, is retired (#113). The sixteen folders in
-`ki-skills/` are vendored from mattpocock/skills at `abeeaf9` and renamed
-`ki-<name>`, and are what this catalog calls in place of the upstream skills,
+`ki-skills/` are vendored from mattpocock/skills, renamed `ki-<name>` and
+brought up to later upstream commits by hand with `sync-ki` (#135), and are what this catalog calls in place of the upstream skills,
 which are no longer installed (#133, #137, ADR-0105);
 their `UPSTREAM.md` maps each folder to its upstream path, so either kind can be
 compared with later upstream commits.

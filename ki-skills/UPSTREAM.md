@@ -117,6 +117,8 @@ Left as upstream, on purpose:
 - `research`, `prototype` and `grilling` in `ki-setup/issue-tracker-*.md` and
   `ki-wayfinder/SKILL.md`, and `wayfinder:` in labels such as `wayfinder:map`: ticket
   labels, not skill names.
+- `prototype` in `ki-prototype/UI.md`, a word for a route's path, and `pr` in
+  `ki-setup/issue-tracker-gitlab.md`, the `gh pr` subcommand: not skill names.
 - `/triage` in `ki-triage/AGENT-BRIEF.md`: an example of a good brief about an
   imagined command, not a call to the skill.
 - No `requires:` key, though `ki-tdd`, `ki-triage`, `ki-grill-with-docs` and others

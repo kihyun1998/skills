@@ -9,6 +9,11 @@
 > **Amended for kihyun1998/skills#160.** `ki-setup` no longer writes the same files
 > as upstream: it makes `AGENTS.md` the canonical guidance file, as #154's decision 12
 > settled. A copy changed beyond names says what and why in `ki-skills/UPSTREAM.md`.
+>
+> **Amended for kihyun1998/skills#135.** The "no sync script" call is superseded:
+> `sync-ki`, run by hand, brings the copies up to a later upstream commit with a tested
+> script, and the base commit in `ki-skills/UPSTREAM.md` moves with it. The copies still
+> take only what upstream holds at a commit, and the script commits nothing.
 
 **Status:** accepted.
 
