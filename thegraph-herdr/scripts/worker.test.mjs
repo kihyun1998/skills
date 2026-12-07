@@ -478,7 +478,7 @@ test('the Claude route runs through the same script: the hooks file is the one S
   const hooks = join(w.root, 'run.stop-hook.json');
   const r = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'done' });
   assert.equal(r.status, 0, r.stderr);
-  const shown = readFileSync(join(here, '..', 'SKILL.md'), 'utf8').match(/```json\r?\n\s*(\{"hooks".*\})\r?\n\s*```/)[1].replaceAll('<$HC_TERMINAL_ID>', 't99').replaceAll('<node>', process.execPath);
+  const shown = readFileSync(join(here, '..', 'SKILL.md'), 'utf8').match(/```json\r?\n\s*(\{"hooks".*\})\r?\n\s*```/)[1].replaceAll('<$HC_TERMINAL_ID>', 't99').replaceAll('<node>', JSON.stringify(process.execPath).slice(1, -1));
   assert.deepEqual(JSON.parse(readFileSync(hooks, 'utf8')), JSON.parse(shown));
   assert.deepEqual(JSON.parse(readFileSync(join(w.state, 'argv-claude.json'), 'utf8')), [
     '--model', 'opus', '--effort', 'medium', '--dangerously-skip-permissions', '--settings', hooks, `Read ${w.brief} and do what it says.`,
