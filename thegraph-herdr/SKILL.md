@@ -444,19 +444,28 @@ Keep the report file as you go, with these sections:
 - `## Question`: the one question open now, replaced by the next.
 - `## Result`: written at the end.
 
+You report to the conductor with one of three lines, each naming a section of
+the report file. Write that section in full and save the file first; then run
+its line as a command of its own, and end your turn:
+- `hc send <conductor> "question <report file>"`, once `## Question` is written;
+- `hc send <conductor> "done <report file>"` or `hc send <conductor> "stuck <report file>"`, once `## Result` is written.
+
+The line is the kind, one space and the report file's path, and nothing else:
+the conductor's `worker.mjs note` refuses any other line, so a correction or an
+aside goes in the report file, never in the line.
+
 Every question for a person goes through the conductor, including the ones those
 skills and the signals send to a person: write it under `## Question` with its
-options and their consequences, run
-`hc send <conductor> "question <report file>"`, and end your turn. The answer
-arrives as your next message.
+options and their consequences, and report `question`. The answer arrives as
+your next message.
 
 Work on this one issue and start no hc terminals. Subagents are fine.<on a Codex worker started with approve-for-me or on-request: "Run every hc send in this brief, and every check-it run command, outside Codex's sandbox, with escalated permissions: inside it hc fails with cannot open core lock and a review has no network.">
 
 Finish by writing `## Result`: the commit hash, what check-it ran and its
 result, what the person chose at check-it's question, and each file outside
-② that a picked fix touched, with its finding's number. Then run `hc send <conductor> "done <report file>"`. Where the issue
-departs from the plan or cannot proceed, write why under `## Result` and send
-`stuck <report file>`.
+② that a picked fix touched, with its finding's number. Then report `done`.
+Where the issue departs from the plan or cannot proceed, write why under
+`## Result` and report `stuck`.
 ```
 
 ## The run sheet
