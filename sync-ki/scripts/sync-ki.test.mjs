@@ -80,9 +80,9 @@ function cloned(f) {
 
 const read = (f, path) => readFileSync(join(f.repo, 'ki-skills', path), 'utf8');
 
-test('the repository\'s own UPSTREAM.md reads as sixteen rows, a base commit and the files recorded beyond names', () => {
+test('the repository\'s own UPSTREAM.md reads as seventeen rows, a base commit and the files recorded beyond names', () => {
   const record = readRecord(readFileSync(join(here, '..', '..', 'ki-skills', 'UPSTREAM.md'), 'utf8'));
-  assert.equal(record.table.length, 16);
+  assert.equal(record.table.length, 17);
   assert.deepEqual(record.table.find((r) => r.here === 'ki-setup'), { here: 'ki-setup', up: 'skills/engineering/setup-matt-pocock-skills' });
   assert.match(record.base, /^[0-9a-f]{7,40}$/);
   assert.deepEqual(record.marks.get('ki-tdd/SKILL.md'), { kind: 'names' });

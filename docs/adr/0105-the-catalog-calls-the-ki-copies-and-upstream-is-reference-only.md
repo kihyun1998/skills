@@ -6,6 +6,10 @@ its coexistence call is superseded, and its other calls stand. Amends
 [ADR-0097](0097-a-new-screen-is-agreed-before-it-is-drawn.md): the Gate and `design-it`
 call `ki-code-review` and `ki-prototype`.
 
+> **Amended for kihyun1998/skills#134.** `ki-setup` changes beyond names, as ADR-0104's
+> #134 amendment says, and `ki-teach` is a seventeenth copy, from the base commit
+> `ki-skills/UPSTREAM.md` records. The account below of the sixteen stands as written.
+
 The skills from mattpocock/skills are no longer installed here, and that repository is
 kept as a reference only. `ki-skills/` holds sixteen copies at
 `abeeaf95660ba9e8b7c753eb38f441ca707a8823`: the fourteen of #133, and `ki-wayfinder`

@@ -1,10 +1,14 @@
 # Upstream
 
-The sixteen skill folders here started as verbatim copies of folders under
+Sixteen of the seventeen skill folders here started as verbatim copies of folders under
 `skills/` in https://github.com/mattpocock/skills at commit
 `abeeaf95660ba9e8b7c753eb38f441ca707a8823` (2026-11-19 13:34 +0000), copied on 2026-11-23 (kihyun1998/skills#133); `ki-wayfinder/` and
 `ki-improve-codebase-architecture/` from the same commit on 2026-11-24 (kihyun1998/skills#137).
 `LICENSE` is that commit's `LICENSE` (MIT, Matt Pocock).
+`ki-teach/` was copied from commit `3e16bfa` below on 2026-12-07
+(kihyun1998/skills#134): `teach` was the one upstream skill named in this
+maintainer's repositories with no `ki-` copy, and `ki-setup` turns the names it
+finds into `ki-` names.
 
 On 2026-12-07 all sixteen were brought up to upstream commit
 `3e16bfae7f8810fc16e49adce5e7fe0773c79762` (2026-12-06 19:35 +0000), the commit the
@@ -28,6 +32,7 @@ rest of this file compares against, except the one file kept back below.
 | `ki-setup/` | `skills/engineering/setup-matt-pocock-skills/` |
 | `ki-wayfinder/` | `skills/engineering/wayfinder/` |
 | `ki-improve-codebase-architecture/` | `skills/engineering/improve-codebase-architecture/` |
+| `ki-teach/` | `skills/productivity/teach/` |
 
 They are this repository's own copies, and the skills this catalog calls; the upstream
 skills are no longer installed, and mattpocock/skills is kept as a reference only
@@ -40,13 +45,13 @@ To see what upstream changed since:
 
 ```sh
 git clone --filter=blob:none --no-checkout https://github.com/mattpocock/skills.git matt
-git -C matt log --oneline 3e16bfa..origin/main -- skills/engineering/tdd skills/engineering/pr skills/engineering/to-spec skills/productivity/grilling skills/engineering/domain-modeling skills/engineering/prototype skills/engineering/research skills/productivity/writing-for-agents skills/engineering/code-review skills/engineering/triage skills/engineering/grill-with-docs skills/engineering/to-tickets skills/engineering/codebase-design skills/engineering/setup-matt-pocock-skills skills/engineering/wayfinder skills/engineering/improve-codebase-architecture
+git -C matt log --oneline 3e16bfa..origin/main -- skills/engineering/tdd skills/engineering/pr skills/engineering/to-spec skills/productivity/grilling skills/engineering/domain-modeling skills/engineering/prototype skills/engineering/research skills/productivity/writing-for-agents skills/engineering/code-review skills/engineering/triage skills/engineering/grill-with-docs skills/engineering/to-tickets skills/engineering/codebase-design skills/engineering/setup-matt-pocock-skills skills/engineering/wayfinder skills/engineering/improve-codebase-architecture skills/productivity/teach
 ```
 
 ## Changes from upstream
 
 Every file not listed is byte-identical to `3e16bfa`. A listed file with nothing
-after its path differs where a copied skill names itself or another of the sixteen,
+after its path differs where a copied skill names itself or another of the seventeen,
 and only there, so the set calls
 itself and not the upstream skills: the `name:` line, and each such name as a
 slash command, in backticks, or as the name given to the Skill tool, is the
@@ -86,6 +91,7 @@ identical to upstream is not listed.
 - `ki-wayfinder/SKILL.md`
 - `ki-improve-codebase-architecture/SKILL.md`
 - `ki-improve-codebase-architecture/HTML-REPORT.md`
+- `ki-teach/SKILL.md`
 
 Changed beyond names (kihyun1998/skills#160): `ki-setup/SKILL.md` makes the
 root `AGENTS.md` the canonical guidance file, which Codex and Antigravity read and
@@ -110,6 +116,20 @@ moves and the block goes in that Claude file. Why: the move serves only those
 agents, and running it unasked moved a Claude-only repository's rules; Claude
 Code's own docs give the `@AGENTS.md` import as the way to share one file with
 other coding tools.
+
+Changed beyond names (kihyun1998/skills#134): `ki-setup/SKILL.md` brings a
+repository's earlier setup output, upstream's or its own, to the current form in
+place (its *An earlier setup* section): the earlier answers are read from the files
+instead of asked, each docs file is rewritten from the current template, what no
+template text accounts for is carried over as hand-written with only the listed
+known edits applied, an earlier `## Agent skills` block keeps its form and gets the
+known edits and only the sub-blocks it lacks, and step 5 shows the diff and commits
+nothing. Its first known edit turns upstream skill names into `ki-`
+names from a table holding this file's table as name pairs, so a row added here
+adds its pair there: an installed `ki-setup` is a link to its own folder and
+cannot read this file. Why: repositories set up by upstream name skills that are
+no longer installed, and `ki-setup`'s improvements are to reach new and existing
+repositories from one place (decided in #134's grilling, 2026-11-24).
 
 `ki-triage/SKILL.md` drops upstream's rule that every comment or issue triage posts starts with the line `> *This was generated by AI during triage.*`. Why: the maintainer wants no AI attribution line in the tracker (2026-12-01).
 

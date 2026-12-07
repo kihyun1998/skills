@@ -573,7 +573,7 @@ A skill folder copied from another catalog, with an `UPSTREAM.md` that records
 the source repository, the commit it was copied at, and every change made
 since. `create-formal-verification-skill` and `maintain-formal-verification-skill`
 are vendored from pstack at `e1cc031` (#78) and keep upstream's folder paths;
-`statechart`, vendored with them, is retired (#113). The sixteen folders in
+`statechart`, vendored with them, is retired (#113). The seventeen folders in
 `ki-skills/` are vendored from mattpocock/skills, renamed `ki-<name>` and
 brought up to later upstream commits by hand with `sync-ki` (#135), and are what this catalog calls in place of the upstream skills,
 which are no longer installed (#133, #137, ADR-0105);

@@ -14,6 +14,11 @@
 > `sync-ki`, run by hand, brings the copies up to a later upstream commit with a tested
 > script, and the base commit in `ki-skills/UPSTREAM.md` moves with it. The copies still
 > take only what upstream holds at a commit, and the script commits nothing.
+>
+> **Amended for kihyun1998/skills#134.** "Only the names among the copies renamed" no
+> longer holds for `ki-setup`: it brings a repository's earlier setup, upstream's or its
+> own, to its current form, keeping what was written there by hand, as `ki-skills/UPSTREAM.md`
+> records. `ki-teach` joins the copies, from the base commit, names only.
 
 **Status:** accepted.
 
