@@ -93,6 +93,14 @@ test('the repository\'s own UPSTREAM.md reads as seventeen rows, a base commit a
   assert.ok(!record.named.has('ki-setup/issue-tracker-gitlab.md'), 'a path in "Left as upstream" is not a reason');
 });
 
+test('ki-setup\'s Known edits table pairs every row of UPSTREAM.md\'s table, and no other', () => {
+  const record = readRecord(readFileSync(join(here, '..', '..', 'ki-skills', 'UPSTREAM.md'), 'utf8'));
+  const skill = readFileSync(join(here, '..', '..', 'ki-skills', 'ki-setup', 'SKILL.md'), 'utf8');
+  const rows = skill.split(/\r?\n/).map((l) => l.match(/^\| `([a-z0-9-]+)` \| `(ki-[a-z0-9-]+)` \|$/)).filter(Boolean);
+  const pairs = (list) => list.map((p) => p.join(' -> ')).sort();
+  assert.deepEqual(pairs(rows.map((m) => [m[1], m[2]])), pairs(record.table.map((r) => [basename(r.up), r.here])));
+});
+
 test('names are turned in the four fixed forms and nowhere else', () => {
   const names = nameMap([{ here: 'ki-grilling', up: 'skills/productivity/grilling' }, { here: 'ki-setup', up: 'skills/engineering/setup-matt-pocock-skills' }]);
   const text = [
