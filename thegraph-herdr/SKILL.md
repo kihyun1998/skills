@@ -279,12 +279,27 @@ For each issue:
    prints one JSON line with its `address` and `state`:
    - **`working`**, exit 0: the brief arrived and its turn is under way. Tell
      the person the address, which `terminal.peek` opens.
-   - **`dialog`** or **`blocked`**, exit 3: the worker waits at a startup
-     dialog (a folder or hook trust prompt) or a permission prompt, whose screen
-     the script prints. It goes to the person, who answers it in the peeked
-     worker or tells you which keys to send with `hc keys`. Once the screen is
-     clear, `hc get <worker> --json`: where its `turn` is still 0 and it is not
-     `working`, send it the task line, as *Every message to a worker* says.
+   - **`blocked`**, exit 3: the worker waits at a prompt `hc` reports as
+     `blocked`, a permission prompt or Claude Code's folder-trust dialog
+     (`msg`: `trust this folder`, [claude-code.md](claude-code.md)); the
+     script prints hc's `status` and the screen. It goes to the person, who
+     answers it in the peeked worker or tells you which keys to send with
+     `hc keys`. Once the screen is clear, its brief may start on its own, so
+     do not send the task line on `hc get` alone: send it, as *Every message
+     to a worker* says, only where `hc get <worker> --json` shows neither
+     `working` nor a `turn` above 0 and the person, reading the screen, sees
+     no brief line submitted.
+   - **`unknown`**, exit 2: within the watch `hc` showed neither `working`,
+     a `turn` above 0, nor `blocked`. A brief already under way shows this: a
+     Claude worker showed `idle` with its brief and spinner on screen before
+     `working` ([claude-code.md](claude-code.md)), and two on 2026-12-02
+     showed neither for the whole watch (#193). So does a startup dialog that
+     reports nothing, as Codex's do ([codex.md](codex.md)), and such a worker
+     sends nothing. Nothing `hc` reports tells the two apart, so the script
+     calls it neither and prints the screen. Put the screen and the address to
+     the person at once; a dialog on it is answered as for `blocked`, and the
+     task line goes only as the `blocked` bullet says, never while its turn
+     may be under way.
    - **`exited`** or **`gone`**, exit 1: it did not start. The script prints
      the end of its screen; handle it as `stuck`. Exit 1 with no JSON line, a
      refusal or `hc run`'s own failure (`spawn_failed` where the product is
@@ -294,10 +309,12 @@ For each issue:
    a note when a worker is blocked or exits, and the run's Stop hook's `turn ended`
    each time a worker's turn ends. So no `hc wait` holds the session, and the person
    can talk to it while workers run: close the turn naming the workers that are
-   running. A worker at a startup dialog has begun no turn and sends nothing, so
-   at the start of every turn after that, whatever started it, `hc get <worker>
-   --json` each live worker still at `turn` 0: one not `working` is at a startup
-   dialog, which `hc` does not report as blocked: handle it as in 3.
+   running. A worker still at `turn` 0 is in its first turn, which stays at
+   `turn` 0 until it ends, or at a startup dialog, which sends nothing unless
+   `hc` reports it `blocked`. So at the start of every turn after that,
+   whatever started it, `hc get <worker> --json` each live worker still at
+   `turn` 0: one `working` is under way, one `blocked` is handled as
+   `blocked` in 3, and any other as `unknown` in 3.
    **A Codex conductor can miss a note.** A message typed into a Codex session
    while its turn is under way joins that turn and can go unanswered
    ([codex.md](codex.md)), and a worker's note arrives whenever it is sent. So

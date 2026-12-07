@@ -83,12 +83,19 @@ if (cmd === 'run') {
   else if (r.status === 2) { u.status = null; u.turn = 0; }
   else if (r.status === 5) { u.status = { app: args[0], state: 'blocked' }; }
   else { u.state = 'finished'; u.exit_code = r.status; }
+  const sequence = path.join(dir, 'statuses.json');
+  if (fs.existsSync(sequence)) {
+    u.statuses = JSON.parse(fs.readFileSync(sequence, 'utf8'));
+    fs.unlinkSync(sequence);
+    u.status = u.statuses.shift();
+  }
   save(after);
   console.log(JSON.stringify({ address, name, state: 'live', turn: 0 }));
 } else if (cmd === 'get') {
   bare('--json');
   const t = find(args[0]);
   if (!t) err('not_found', 'no terminal "' + args[0] + '"', 3);
+  if (t.statuses?.length) { t.status = t.statuses.shift(); save(s); }
   console.log(JSON.stringify(t));
 } else if (cmd === 'read') {
   flag('--lines');
@@ -156,8 +163,17 @@ if (scenario === 'question') {
   const hash = git('rev-parse', 'HEAD').stdout.trim();
   fs.writeFileSync(report, '## Carried\\n\\n## Question\\n\\n## Result\\nCommitted ' + hash.slice(0, 9) + '; check-it passed.\\n');
   spawnSync('hc', ['send', conductor, 'done ' + report], { windowsHide: true });
+} else if (scenario === 'dialog' && '${cli}' === 'claude') {
+  console.log('Accessing workspace: ' + process.cwd() + '\\n Yes, I trust this folder');
+  fs.writeFileSync(path.join(dir, 'statuses.json'), JSON.stringify([{ app: 'claude-code', kind: 'permission', msg: 'trust this folder', state: 'blocked' }]));
+  process.exit(2);
 } else if (scenario === 'dialog') {
   console.log('Hooks need review');
+  process.exit(2);
+} else if (scenario === 'starting' || scenario === 'unreported' || scenario === 'slow') {
+  console.log('❯ ' + args[args.length - 1] + '\\n· Working…');
+  const statuses = { starting: [{ app: '${cli}', state: 'idle' }], unreported: [], slow: [null, { app: '${cli}', state: 'idle' }, { app: '${cli}', state: 'working' }] };
+  fs.writeFileSync(path.join(dir, 'statuses.json'), JSON.stringify(statuses[scenario]));
   process.exit(2);
 } else if (scenario === 'crash') {
   console.error('boom: could not load its config');
@@ -318,7 +334,7 @@ for (const product of Object.keys(PRODUCTS)) {
     assert.match(again.stderr, /hc kill tg-0123abcd-7 failed/);
   });
 
-  test(`a ${PRODUCTS[product].name} worker that exits at startup, or waits at a startup dialog, is reported so and never as working (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
+  test(`a ${PRODUCTS[product].name} worker that exits at startup, or waits at a startup dialog, is never reported as working, and Claude Code's folder-trust dialog is reported as the prompt hc says it is (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
     const w = world();
     const crashed = w.call(launchArgs(w, product), { FAKE_SCENARIO: 'crash' });
     assert.equal(crashed.status, 1);
@@ -328,10 +344,37 @@ for (const product of Object.keys(PRODUCTS)) {
     assert.equal(w.call(['end', '--name', NAME]).status, 0);
 
     const waiting = w.call(launchArgs(w, product), { FAKE_SCENARIO: 'dialog' });
-    assert.equal(waiting.status, 3);
-    assert.equal(json(waiting).state, 'dialog');
-    assert.match(json(waiting).screen, /Hooks need review/);
-    assert.match(waiting.stderr, /has not begun its brief/);
+    if (product === 'claude') {
+      assert.equal(waiting.status, 3, waiting.stderr);
+      assert.equal(json(waiting).state, 'blocked');
+      assert.deepEqual(json(waiting).status, { app: 'claude-code', kind: 'permission', msg: 'trust this folder', state: 'blocked' });
+      assert.match(json(waiting).screen, /Yes, I trust this folder/);
+      assert.match(waiting.stderr, /has not begun its brief: it waits at a prompt hc reports as blocked/);
+    } else {
+      assert.equal(waiting.status, 2, waiting.stderr);
+      assert.equal(json(waiting).state, 'unknown');
+      assert.match(json(waiting).screen, /Hooks need review/);
+      assert.match(waiting.stderr, /has not reported a turn under way/);
+    }
+  });
+
+  test(`a ${PRODUCTS[product].name} worker whose brief may be under way but whose status is not working at the end of the watch is reported as not known yet, with its screen, and never as a dialog (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
+    const w = world();
+    for (const [scenario, status] of [['starting', { app: product, state: 'idle' }], ['unreported', null]]) {
+      const r = w.call(launchArgs(w, product), { FAKE_SCENARIO: scenario });
+      assert.equal(r.status, 2, `${scenario}: ${r.stderr}`);
+      assert.equal(json(r).state, 'unknown');
+      assert.deepEqual(json(r).status, status);
+      assert.match(json(r).screen, /Working…/);
+      assert.doesNotMatch(r.stderr, /has not begun its brief|shows a startup dialog/);
+      assert.match(r.stderr, /has not reported a turn under way within 0 s/);
+      assert.match(r.stderr, /Do not send it the task line while its turn may be under way/);
+      assert.match(r.stderr, /put the screen above and the address to the person now/);
+      assert.equal(w.call(['end', '--name', NAME]).status, 0);
+    }
+    const slow = w.call(launchArgs(w, product, ['--settle', '5']), { FAKE_SCENARIO: 'slow' });
+    assert.equal(slow.status, 0, slow.stderr);
+    assert.equal(json(slow).state, 'working');
   });
 
   test(`worker text with quotes in it reaches a ${PRODUCTS[product].name} worker as written and runs nothing (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {

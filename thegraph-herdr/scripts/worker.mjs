@@ -143,9 +143,9 @@ function settle(name, seconds) {
     const t = getTerminal(name);
     if (t.missing) return { state: 'gone', detail: t.error.message };
     if (t.state === 'finished') return { state: 'exited', address: t.address, exit_code: t.exit_code, signal: t.signal };
-    if (t.status?.state === 'blocked') return { state: 'blocked', address: t.address };
+    if (t.status?.state === 'blocked') return { state: 'blocked', address: t.address, status: t.status };
     if (t.status?.state === 'working' || t.turn > 0) return { state: 'working', address: t.address, turn: t.turn };
-    if (Date.now() >= until) return { state: 'dialog', address: t.address };
+    if (Date.now() >= until) return { state: 'unknown', address: t.address, status: t.status ?? null, turn: t.turn };
     pause(500);
   }
 }
@@ -187,7 +187,8 @@ function launch(argv) {
   result.screen = result.state === 'gone' ? '' : screen(o.name, result.state === 'exited' ? 40 : 0);
   print(result);
   if (result.state === 'exited' || result.state === 'gone') fail(`${o.name} did not start: it ${result.state === 'gone' ? 'is gone' : `exited (exit ${result.exit_code})`} before its brief became a turn. End it with end, and read its screen above`);
-  fail(`${o.name} has not begun its brief: its screen ${result.state === 'blocked' ? 'waits on a permission prompt' : 'shows a startup dialog'}, which goes to the person (the screen is above)`, 3);
+  if (result.state === 'unknown') fail(`${o.name} has not reported a turn under way within ${seconds} s: hc shows ${result.status?.state ?? 'no status'} and turn ${result.turn}, which a worker whose brief is already under way can show, and nothing hc reports shows a dialog (the screen is above). Do not send it the task line while its turn may be under way: put the screen above and the address to the person now, as thegraph-herdr/SKILL.md's launch step says`, 2);
+  fail(`${o.name} has not begun its brief: it waits at a prompt hc reports as blocked, which goes to the person (the screen is above)`, 3);
 }
 
 function send(argv) {
