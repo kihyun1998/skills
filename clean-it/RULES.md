@@ -140,8 +140,10 @@ delete. Each form is given with the message that check gives it, read from the
 
 `"${VAR:?}"` stops the command where the variable is empty, the check's own
 message offers it, and workers told to write it so met no prompt
-(kihyun1998/justjp2#7). PowerShell's `Remove-Item` was not measured against the
-check.
+(kihyun1998/justjp2#7). `"${VAR:?}"` is bash's form: in PowerShell it names a
+drive-qualified variable, which is empty (`$D = 'C:\x'; "[${D:?}]"` prints
+`[]`), so a PowerShell delete names its target as a literal absolute path.
+PowerShell's `Remove-Item` was not measured against the check.
 
 ### Builds
 

@@ -297,7 +297,7 @@ function unwrap(words) {
   return words.slice(i);
 }
 
-function expand(word, env) {
+function expand(word, env, ps) {
   let unknown = false;
   const lookup = (k) => {
     const v = env[k] ?? env[Object.keys(env).find((e) => e.toLowerCase() === k.toLowerCase()) ?? ''];
@@ -307,7 +307,7 @@ function expand(word, env) {
   let s = word
     .replace(/^~(?=$|[\\/])/, () => lookup('HOME') || lookup('USERPROFILE'))
     .replace(/\$env:([A-Za-z_][A-Za-z0-9_]*)/gi, (_, k) => lookup(k))
-    .replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)(?::\?)?\}/g, (_, k) => lookup(k))
+    .replace(ps ? /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g : /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::\?)?\}/g, (_, k) => lookup(k))
     .replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (_, k) => lookup(k))
     .replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (_, k) => lookup(k));
   if (unknown || /[$`]/.test(s)) return null;
@@ -334,7 +334,7 @@ function isAbsolute(p) {
 
 function resolve(cwd, word, ctx) {
   if (SINKS.has(word.toLowerCase())) return { sink: true };
-  const s = expand(word, ctx.env);
+  const s = expand(word, ctx.env, ctx.ps);
   if (s === null) return null;
   if (isAbsolute(s)) return { path: canonical(s, ctx.drives) };
   if (cwd === null) return null;
@@ -535,7 +535,7 @@ function targetRefusal(targets, cwd, ctx, label) {
 }
 
 function setVariable(ctx, key, value) {
-  ctx.env = { ...ctx.env, [key]: value === undefined ? undefined : expand(value, ctx.env) ?? undefined };
+  ctx.env = { ...ctx.env, [key]: value === undefined ? undefined : expand(value, ctx.env, ctx.ps) ?? undefined };
 }
 
 function variableAssignment(cmd) {
@@ -720,6 +720,16 @@ function inspectWords(all, state, ctx, depth) {
 }
 
 function inspect(command, state, ctx, depth) {
+  const outer = ctx.ps;
+  ctx.ps = state.ps;
+  try {
+    return inspectIn(command, state, ctx, depth);
+  } finally {
+    ctx.ps = outer;
+  }
+}
+
+function inspectIn(command, state, ctx, depth) {
   if (depth > 8) return refusal('depth', 'nested too deep');
   const text = withoutHeredocBodies(command);
   for (const s of substitutions(text, state.ps)) {

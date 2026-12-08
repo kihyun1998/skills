@@ -408,6 +408,14 @@ test('a variable written "${NAME:?}" is read as ${NAME}, the form the cleanup ru
   ]) assert.equal(run(c, cwd).code, 2, c);
 });
 
+test('in PowerShell "${NAME:?}" is a drive-qualified variable, not ${NAME}, so a path built on it is refused (#195)', () => {
+  for (const [c, cwd] of [
+    ['Remove-Item -Recurse "${TMPDIR:?}/repo/x"', 'D:/'],
+    ['$D = "C:/Temp/run/copy"; Remove-Item -Recurse "${D:?}/repo/x"', 'D:/'],
+  ]) assert.equal(ps(c, cwd).code, 2, c);
+  assert.equal(run('rm -rf "${TMPDIR:?}/run/copy"').code, 0);
+});
+
 test('the repository is found from the working directory where the project folder is not set', () => {
   const noProject = { env: { HOME: 'C:/Users/me' } };
   assert.equal(run('cargo clean', 'D:/repo/check-it', noProject).code, 2);
