@@ -35,7 +35,8 @@ prompt is all you get.
 - **What you copy, build, install or start follows the cleanup rules** in
   `{{skills}}/clean-it/RULES.md`: a line in the ledger below when it is made,
   deleted before your report returns with its size in the report. A build goes
-  inside your copy and goes with it.
+  inside your copy and goes with it. An `rm` is written as their *How a delete
+  is written* says.
 - **The ledger is the path *The ledger* below names, as written, shared by
   every agent of the run, and only appended to.** Build none from the names
   `clean-it`'s rules give a ledger: a path built from this one is a file no

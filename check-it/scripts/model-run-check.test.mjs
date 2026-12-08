@@ -395,6 +395,19 @@ test('a path whose place cannot be told is refused, never let through', () => {
   ]) assert.equal(run(c, cwd).code, 2, c);
 });
 
+test('a variable written "${NAME:?}" is read as ${NAME}, the form the cleanup rules give an rm (#195)', () => {
+  for (const [c, cwd] of [
+    ['D=C:/Temp/run/copy/x; rm -rf "${D:?}"', COPY],
+    ['rm -f "${TMPDIR:?}"/run/copy/*.lst', REPO],
+    ['rm -rf "${TMPDIR:?}/run/copy"', REPO],
+  ]) assert.equal(run(c, cwd).code, 0, c);
+  for (const [c, cwd] of [
+    ['D=D:/repo/x; rm -rf "${D:?}"', COPY],
+    ['rm -rf "${UNSET_VAR:?}/target"', COPY],
+    ['rm -rf "${TMPDIR:-D:/repo}/x"', COPY],
+  ]) assert.equal(run(c, cwd).code, 2, c);
+});
+
 test('the repository is found from the working directory where the project folder is not set', () => {
   const noProject = { env: { HOME: 'C:/Users/me' } };
   assert.equal(run('cargo clean', 'D:/repo/check-it', noProject).code, 2);

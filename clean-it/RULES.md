@@ -117,6 +117,32 @@ them it is the session's end, which nothing marks, so it is read as the moment
 the agent hands the finished task back to the person, in its final report. A
 session closed before that leaves its ledger for `clean-it`.
 
+### How a delete is written
+
+**An `rm` names its target as a literal absolute path, or as a variable
+written `"${VAR:?}"`** (#195), a glob after it outside the quotes
+(`"${RF:?}"/*-prompt.txt`). Claude Code's own dangerous-rm check stops each form
+below at a permission prompt even with permissions bypassed
+(`--dangerously-skip-permissions`), and denies the delete after a while when
+nobody answers, so a run meant to need no person stalls on it or loses the
+delete. Each form is given with the message that check gives it, read from the
+2.1.339 binary:
+
+- a path through `..`: *a Windows path this check cannot place*
+  (`<run folder>/lens-copy/../lens-files.lst` was one);
+- a variable written any other way: *possibly-empty variable path*;
+- a command substitution (`$(...)` or backticks): *the target is the output of
+  a command substitution*;
+- a `cd` earlier in the same command: *can't follow the directory changes in
+  this command*;
+- a script passed to `bash -c`: *in a shell -c script, on a target built from a
+  value known only when it runs*.
+
+`"${VAR:?}"` stops the command where the variable is empty, the check's own
+message offers it, and workers told to write it so met no prompt
+(kihyun1998/justjp2#7). PowerShell's `Remove-Item` was not measured against the
+check.
+
 ### Builds
 
 **A build goes inside the tree it builds, and is deleted with that tree**

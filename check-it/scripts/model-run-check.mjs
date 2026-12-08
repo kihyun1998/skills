@@ -307,7 +307,7 @@ function expand(word, env) {
   let s = word
     .replace(/^~(?=$|[\\/])/, () => lookup('HOME') || lookup('USERPROFILE'))
     .replace(/\$env:([A-Za-z_][A-Za-z0-9_]*)/gi, (_, k) => lookup(k))
-    .replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g, (_, k) => lookup(k))
+    .replace(/\$\{([A-Za-z_][A-Za-z0-9_]*)(?::\?)?\}/g, (_, k) => lookup(k))
     .replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (_, k) => lookup(k))
     .replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (_, k) => lookup(k));
   if (unknown || /[$`]/.test(s)) return null;
