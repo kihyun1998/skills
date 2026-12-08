@@ -9,7 +9,7 @@ import { HOOK_TEXT } from './setup.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const skill = dirname(here);
-const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'grill-the-graph-cli-')));
+const scratch = realpathSync.native(mkdtempSync(join(tmpdir(), 'grill-the-graph-cli-')));
 const home = join(scratch, 'home');
 mkdirSync(join(home, '.claude', 'skills'), { recursive: true });
 const installed = join(home, '.claude', 'skills', 'grill-the-graph');
