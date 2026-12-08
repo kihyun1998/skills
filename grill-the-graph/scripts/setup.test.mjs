@@ -11,7 +11,7 @@ const RULE = 'Comments follow this repository, not a rule written here. Before w
 
 const at = (...parts) => join(TOP, ...parts);
 
-function fakeRepo({ files = {}, executable = [], hooksPath = '', status = '', version = '2.1.295 (Claude Code)', platform = 'darwin', gitDir = '.git' } = {}) {
+function fakeRepo({ files = {}, executable = [], links = [], hooksPath = '', status = '', version = '2.1.295 (Claude Code)', platform = 'darwin', gitDir = '.git' } = {}) {
   const disk = new Map(Object.entries({
     [SCRIPT]: '// hook',
     [join(SKILL, 'contributor.md')]: `# Contributor mode\n\nThe rule:\n\n> ${RULE.replace('\n', '\n> ')}\n\nAfter.\n`,
@@ -19,15 +19,21 @@ function fakeRepo({ files = {}, executable = [], hooksPath = '', status = '', ve
   }));
   const exec = new Set(executable);
   const written = [];
+  const read = [];
   return {
     written,
+    read,
     disk,
     deps: {
       top: TOP,
       home: HOME,
       platform,
       skillDir: SKILL,
-      readFile: (path) => (disk.has(path) ? disk.get(path) : null),
+      readFile: (path) => {
+        read.push(path);
+        return disk.has(path) ? disk.get(path) : null;
+      },
+      isLink: (path) => links.includes(path),
       writeFile: (path, text, mode) => {
         written.push(path);
         disk.set(path, text);
@@ -37,7 +43,7 @@ function fakeRepo({ files = {}, executable = [], hooksPath = '', status = '', ve
       git: (args) => {
         const key = args.join(' ');
         if (key === 'config --get core.hooksPath') return hooksPath ? { status: 0, stdout: `${hooksPath}\n` } : { status: 1, stdout: '' };
-        if (key === 'rev-parse --git-path hooks/pre-push') return { status: 0, stdout: `${gitDir}/hooks/pre-push\n` };
+        if (key === 'rev-parse --git-path hooks/pre-push') return { status: 0, stdout: `${hooksPath || `${gitDir}/hooks`}/pre-push\n` };
         if (key === 'rev-parse --git-path info/exclude') return { status: 0, stdout: `${gitDir}/info/exclude\n` };
         if (key === 'status --short') return { status: 0, stdout: status };
         throw new Error(`unexpected git ${key}`);
@@ -210,6 +216,37 @@ test("an earlier setup's pre-push, its only line running the script, is rewritte
   const { out } = run(['install'], repo.deps);
   assert.equal(repo.disk.get(PRE_PUSH), HOOK_TEXT);
   assert.match(out, /pre-push \(changed\)/);
+});
+
+for (const [name, link] of [
+  ['.claude', at('.claude')],
+  ['.claude/settings.local.json', SETTINGS],
+  ['the pre-push path git names', PRE_PUSH],
+]) {
+  test(`a symbolic link at ${name} stops install, preview or not, before anything in the repository is read or written`, () => {
+    for (const args of [['install', '--preview'], ['install']]) {
+      const repo = fakeRepo({ links: [link], files: { [SETTINGS]: '{}', [PRE_PUSH]: HOOK_TEXT } });
+      assert.throws(() => run(args, repo.deps), (err) => err.message.includes(link) && /symbolic link/.test(err.message));
+      assert.deepEqual(repo.written, []);
+      assert.deepEqual(repo.read.filter((p) => p.startsWith(TOP)), [], 'nothing in the repository was read');
+    }
+  });
+}
+
+test('where core.hooksPath is set, a link at the pre-push git names there is left alone, since install neither reads nor writes it', () => {
+  const hook = at('.husky', 'pre-push');
+  const repo = fakeRepo({ links: [hook], hooksPath: '.husky' });
+  const { out, code } = run(['install'], repo.deps);
+  assert.equal(code, 0, out);
+  assert.deepEqual(repo.written, [SETTINGS]);
+  assert.ok(!repo.read.includes(hook), 'the hook path was not read');
+  assert.match(out, /pre-push not written: core\.hooksPath is set/);
+});
+
+test('check reads through a link, since it writes nothing', () => {
+  const repo = contributorDone();
+  repo.deps.isLink = () => true;
+  assert.equal(run(['check', '--mode', 'contributor'], repo.deps).code, 0);
 });
 
 const ownDone = (extra = {}) => ({

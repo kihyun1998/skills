@@ -2,8 +2,9 @@
 // It runs main() unconditionally: it is reached through the ~/.claude/skills
 // link, where argv[1] and import.meta.url name different paths.
 
-import { accessSync, chmodSync, constants, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, chmodSync, constants, lstatSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { execFileSync, spawnSync } from 'node:child_process';
+import { randomBytes } from 'node:crypto';
 import { homedir } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,11 +38,12 @@ function main() {
     writeFile: (path, text, mode) => {
       mkdirSync(dirname(path), { recursive: true });
       const kept = statSync(path, { throwIfNoEntry: false });
-      const temp = `${path}.${process.pid}.tmp`;
+      const temp = `${path}.${randomBytes(16).toString('hex')}.tmp`;
       writeFileSync(temp, text, { flag: 'wx', mode: 0o600 });
       chmodSync(temp, mode ?? (kept ? kept.mode & 0o777 : 0o644));
       renameSync(temp, path);
     },
+    isLink: (path) => lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink() ?? false,
     isExecutable: (path) => {
       try {
         accessSync(path, constants.X_OK);

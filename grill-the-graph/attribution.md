@@ -56,6 +56,13 @@ command does, so its output can be read:
   runs its own hooks, and replacing one is not setup's to do. A `pre-push` whose
   only line runs `no-attribution.mjs` is setup's, from an earlier run, and is
   rewritten.
+- **A symbolic link at `.claude`, `.claude/settings.local.json` or, where
+  `core.hooksPath` is not set, the `pre-push` path git names stops it**,
+  preview or not, before it reads or writes anything in the repository: it names
+  the link, writes nothing and exits 1, since a link can lead outside a
+  repository someone else controls. A Windows junction counts as a link. Each
+  file is written through a temporary file beside it with a random name, so a
+  link committed where that file would go cannot be placed ahead.
 
 What none of the three can see: a push made with Claude Code not running and no
 git hook (`core.hooksPath` set), and an `ask` in a headless `-p` run, which

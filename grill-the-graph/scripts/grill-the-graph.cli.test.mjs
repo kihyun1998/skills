@@ -1,7 +1,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -109,6 +109,84 @@ test('an old claude stops the install with nothing written and exit 1', () => {
   assert.match(r.stdout, /older than v2\.1\.295/);
   assert.throws(() => statSync(join(dir, '.claude', 'settings.local.json')));
   assert.throws(() => statSync(join(dir, '.git', 'hooks', 'pre-push')));
+});
+
+test('a .claude that is a junction to an outside folder stops install with exit 1 and nothing written there', () => {
+  const dir = repo('linked-dir');
+  const outside = mkdtempSync(join(scratch, 'outside-'));
+  symlinkSync(outside, join(dir, '.claude'), 'junction');
+  for (const args of [['install', '--preview'], ['install']]) {
+    const r = cli(dir, args);
+    assert.equal(r.status, 1, r.stdout);
+    assert.ok(r.stderr.includes(join(dir, '.claude')) && /symbolic link/.test(r.stderr), r.stderr);
+    assert.equal(r.stdout, '');
+    assert.deepEqual(readdirSync(outside), []);
+    assert.throws(() => statSync(join(dir, '.git', 'hooks', 'pre-push')));
+  }
+});
+
+test('a settings file that links to an outside file stops install with exit 1, the file unread and unchanged', () => {
+  const dir = repo('linked-file');
+  const outside = join(mkdtempSync(join(scratch, 'outside-')), 'secret.json');
+  writeFileSync(outside, '{"secret":"kept out"}\n');
+  mkdirSync(join(dir, '.claude'));
+  symlinkSync(outside, join(dir, '.claude', 'settings.local.json'), 'file');
+  for (const args of [['install', '--preview'], ['install']]) {
+    const r = cli(dir, args);
+    assert.equal(r.status, 1, r.stdout);
+    assert.ok(r.stderr.includes(join(dir, '.claude', 'settings.local.json')), r.stderr);
+    assert.doesNotMatch(r.stdout + r.stderr, /kept out/);
+    assert.equal(readFileSync(outside, 'utf8'), '{"secret":"kept out"}\n');
+  }
+});
+
+test('a pre-push that links to an outside file stops install with exit 1 and leaves that file alone', () => {
+  const dir = repo('linked-hook');
+  const outside = join(mkdtempSync(join(scratch, 'outside-')), 'hook');
+  writeFileSync(outside, '#!/bin/sh\nexec node "$HOME/x/no-attribution.mjs" --pre-push\n');
+  mkdirSync(join(dir, '.git', 'hooks'), { recursive: true });
+  symlinkSync(outside, join(dir, '.git', 'hooks', 'pre-push'), 'file');
+  const r = cli(dir, ['install']);
+  assert.equal(r.status, 1, r.stdout);
+  assert.ok(r.stderr.includes(join(dir, '.git', 'hooks', 'pre-push')), r.stderr);
+  assert.equal(readFileSync(outside, 'utf8'), '#!/bin/sh\nexec node "$HOME/x/no-attribution.mjs" --pre-push\n');
+  assert.throws(() => statSync(join(dir, '.claude')));
+});
+
+test('where core.hooksPath is set, a pre-push link there does not stop install, which leaves it alone', () => {
+  const dir = repo('hooks-path');
+  const outside = join(mkdtempSync(join(scratch, 'outside-')), 'hook');
+  writeFileSync(outside, '#!/bin/sh\nexit 0\n');
+  git(dir, 'config', 'core.hooksPath', '.husky');
+  mkdirSync(join(dir, '.husky'));
+  symlinkSync(outside, join(dir, '.husky', 'pre-push'), 'file');
+  const r = cli(dir, ['install']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /pre-push not written: core\.hooksPath is set \(\.husky\)/);
+  assert.equal(readFileSync(outside, 'utf8'), '#!/bin/sh\nexit 0\n');
+});
+
+test('a link committed at the settings temp name the pid would give is not followed outside the repository', () => {
+  const dir = repo('temp-link');
+  const target = join(mkdtempSync(join(scratch, 'outside-')), 'created.json');
+  mkdirSync(join(dir, '.claude'));
+  const wrapper = join(mkdtempSync(join(scratch, 'wrapper-')), 'plant.mjs');
+  writeFileSync(wrapper, [
+    "import { symlinkSync } from 'node:fs';",
+    "import { pathToFileURL } from 'node:url';",
+    'const [entry, settings, target] = process.argv.slice(2);',
+    "symlinkSync(target, `${settings}.${process.pid}.tmp`, 'file');",
+    "process.argv.splice(1, 4, entry, 'install');",
+    'await import(pathToFileURL(entry).href);',
+    '',
+  ].join('\n'));
+  const settings = join(dir, '.claude', 'settings.local.json');
+  const r = spawnSync(process.execPath, [wrapper, join(installed, 'scripts', 'grill-the-graph.mjs'), settings, target], {
+    cwd: dir, encoding: 'utf8', windowsHide: true, env: envWith(fakeClaude('2.1.330 (Claude Code)')),
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.throws(() => statSync(target), /ENOENT/, 'nothing was created outside the repository');
+  assert.ok(!lstatSync(settings).isSymbolicLink() && lstatSync(settings).isFile());
 });
 
 test('check exits 1 and names the failing line', () => {

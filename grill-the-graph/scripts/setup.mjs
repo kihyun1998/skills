@@ -22,7 +22,8 @@ export const USAGE = `Usage: node grill-the-graph.mjs <command> [options]
 
   install [--preview]           merges the attribution settings into .claude/settings.local.json,
                                 keeping every key already there, and writes .git/hooks/pre-push;
-                                --preview prints the same and writes nothing
+                                --preview prints the same and writes nothing; either stops where
+                                .claude, the settings file or the pre-push it writes is a symbolic link
   check --mode own|contributor [--map <dir>] [--attribution]
                                 checks what setup wrote, one line each; --map names the map folder
                                 §3 made (own repository), --attribution adds the attribution lines
@@ -88,8 +89,7 @@ function hooksPathOf(deps) {
   return r.status === 0 ? r.stdout.trim() : '';
 }
 
-function prePushPlan(deps) {
-  const path = gitPath(deps, 'hooks/pre-push');
+function prePushPlan(deps, path = gitPath(deps, 'hooks/pre-push')) {
   const hooksPath = hooksPathOf(deps);
   if (hooksPath) return { path, reason: `core.hooksPath is set (${hooksPath}), so the project runs its own hooks` };
   const existing = deps.readFile(path);
@@ -134,14 +134,19 @@ function readSettings(deps, path) {
 const state = (before, after) => (before === null ? 'new' : before === after ? 'unchanged' : 'changed');
 
 function install(preview, deps) {
+  const settingsPath = join(deps.top, ...SETTINGS);
+  const prePush = gitPath(deps, 'hooks/pre-push');
+  const hookChecked = hooksPathOf(deps) ? [] : [prePush];
+  for (const path of [join(deps.top, SETTINGS[0]), settingsPath, ...hookChecked]) {
+    if (deps.isLink(path)) fail(`${path} is a symbolic link, and install reads and writes nothing through one, since it can lead outside the repository; nothing written`);
+  }
   const claude = claudeCheck(deps);
   if (typeof claude === 'string') return { code: 1, out: `Nothing written: ${claude}.\n` };
   const script = scriptPath(deps.home);
   if (deps.readFile(script) === null) fail(`${script} is not there, and a hook that cannot start blocks every call; install the skill there first`);
-  const settingsPath = join(deps.top, ...SETTINGS);
   const before = deps.readFile(settingsPath);
   const settingsText = `${JSON.stringify(mergeSettings(readSettings(deps, settingsPath), script), null, 2)}\n`;
-  const hook = prePushPlan(deps);
+  const hook = prePushPlan(deps, prePush);
 
   const out = [preview ? 'Preview: nothing written.' : 'Written.', `Claude Code ${claude.version}: ${MIN_TEXT} or later, so the hooks fail closed.`, ''];
   out.push(`${settingsPath} (${state(before, settingsText)})`, settingsText);
