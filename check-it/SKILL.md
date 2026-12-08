@@ -511,7 +511,10 @@ kinds of call:
   one would stop it: joined with `&&`, or in PowerShell `Set-Location …
   -ErrorAction Stop`; after `;` or a new line the rest is judged where it
   started as well. A variable the command sets (`export`, `$env:`) is read as
-  set, `${VAR:?}` as `${VAR}` (#195), and a path it cannot place (an unset variable, `cd -`, a writer whose
+  set, and `${VAR:?}` as `${VAR}` (#195). In PowerShell `$VAR` and `${VAR}`
+  are PowerShell variables, read only where the command sets them, the
+  environment is `$env:VAR`, and `${VAR:?}` names a drive-qualified variable,
+  so none of them is taken from the environment. A path it cannot place (an unset variable, `cd -`, a writer whose
   paths come from `xargs`, an argument of a non-read that starts as a path
   does, with `$VAR`, `~`, `%X%`, a drive or a `/`, and cannot be
   expanded) is refused; an argument it cannot expand that does not start so,

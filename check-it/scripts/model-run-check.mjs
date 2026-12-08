@@ -297,19 +297,21 @@ function unwrap(words) {
   return words.slice(i);
 }
 
-function expand(word, env, ps) {
+function expand(word, ctx) {
   let unknown = false;
-  const lookup = (k) => {
-    const v = env[k] ?? env[Object.keys(env).find((e) => e.toLowerCase() === k.toLowerCase()) ?? ''];
+  const from = (map) => (k) => {
+    const v = map[k] ?? map[Object.keys(map).find((e) => e.toLowerCase() === k.toLowerCase()) ?? ''];
     if (v === undefined) unknown = true;
     return v ?? '';
   };
+  const env = from(ctx.env);
+  const shell = ctx.ps ? from(ctx.vars ?? {}) : env;
   let s = word
-    .replace(/^~(?=$|[\\/])/, () => lookup('HOME') || lookup('USERPROFILE'))
-    .replace(/\$env:([A-Za-z_][A-Za-z0-9_]*)/gi, (_, k) => lookup(k))
-    .replace(ps ? /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g : /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::\?)?\}/g, (_, k) => lookup(k))
-    .replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (_, k) => lookup(k))
-    .replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (_, k) => lookup(k));
+    .replace(/^~(?=$|[\\/])/, () => env('HOME') || env('USERPROFILE'))
+    .replace(/\$env:([A-Za-z_][A-Za-z0-9_]*)/gi, (_, k) => env(k))
+    .replace(ctx.ps ? /\$\{([A-Za-z_][A-Za-z0-9_]*)\}/g : /\$\{([A-Za-z_][A-Za-z0-9_]*)(?::\?)?\}/g, (_, k) => shell(k))
+    .replace(/\$([A-Za-z_][A-Za-z0-9_]*)/g, (_, k) => shell(k))
+    .replace(/%([A-Za-z_][A-Za-z0-9_]*)%/g, (_, k) => env(k));
   if (unknown || /[$`]/.test(s)) return null;
   return s;
 }
@@ -334,7 +336,7 @@ function isAbsolute(p) {
 
 function resolve(cwd, word, ctx) {
   if (SINKS.has(word.toLowerCase())) return { sink: true };
-  const s = expand(word, ctx.env, ctx.ps);
+  const s = expand(word, ctx);
   if (s === null) return null;
   if (isAbsolute(s)) return { path: canonical(s, ctx.drives) };
   if (cwd === null) return null;
@@ -534,15 +536,16 @@ function targetRefusal(targets, cwd, ctx, label) {
   return null;
 }
 
-function setVariable(ctx, key, value) {
-  ctx.env = { ...ctx.env, [key]: value === undefined ? undefined : expand(value, ctx.env, ctx.ps) ?? undefined };
+function setVariable(ctx, key, value, toEnv = false) {
+  const map = ctx.ps && !toEnv ? 'vars' : 'env';
+  ctx[map] = { ...ctx[map], [key]: value === undefined ? undefined : expand(value, ctx) ?? undefined };
 }
 
 function variableAssignment(cmd) {
   const m = /^\$(env:)?([A-Za-z_][A-Za-z0-9_]*)(=(.*))?$/i.exec(cmd[0] ?? '');
   if (!m) return null;
-  if (m[3] !== undefined) return { key: m[2], value: cmd.length === 1 ? m[4] : undefined };
-  if (cmd[1] === '=') return { key: m[2], value: cmd.length === 3 ? cmd[2] : undefined };
+  if (m[3] !== undefined) return { key: m[2], value: cmd.length === 1 ? m[4] : undefined, env: m[1] !== undefined };
+  if (cmd[1] === '=') return { key: m[2], value: cmd.length === 3 ? cmd[2] : undefined, env: m[1] !== undefined };
   return null;
 }
 
@@ -682,7 +685,7 @@ function inspectWords(all, state, ctx, depth) {
   const args = cmd.slice(1);
   const variable = variableAssignment(cmd);
   if (variable) {
-    setVariable(ctx, variable.key, variable.value);
+    setVariable(ctx, variable.key, variable.value, variable.env);
     return null;
   }
   if (ASSIGNERS.has(n)) {
@@ -880,7 +883,7 @@ export function decide(stdin, { rules = ALL_RULES, who = 'check-it-reviewer', en
   const drives = /^[A-Za-z]:/.test(rootDir ?? cwd ?? '');
   const held = set.has('repo') ? guard.map((g) => canonical(g, drives)) : [];
   const roots = [...(rootDir === null ? [] : protectedRoots(rootDir, fs, drives)), ...held];
-  const ctx = { rules: set, roots, env, drives };
+  const ctx = { rules: set, roots, env, vars: {}, drives };
   const ps = input.tool_name === 'PowerShell';
   const found = inspect(command, { cwd: cwd === null ? null : canonical(cwd, drives), stack: [], ps }, ctx, 0);
   const where = held.length ? `${rootDir}, or the folder ${guard.join(' or ')} that holds this review's hook` : rootDir;

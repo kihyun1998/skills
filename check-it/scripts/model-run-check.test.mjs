@@ -416,6 +416,18 @@ test('in PowerShell "${NAME:?}" is a drive-qualified variable, not ${NAME}, so a
   assert.equal(run('rm -rf "${TMPDIR:?}/run/copy"').code, 0);
 });
 
+test('in PowerShell $NAME is a PowerShell variable, known only where the command sets it, and $env:NAME the environment (#195)', () => {
+  for (const [c, cwd] of [
+    ['Remove-Item -Recurse "${TMPDIR}/repo/x"', 'D:/'],
+    ['Remove-Item -Recurse "$TMPDIR/repo/x"', 'D:/'],
+    ['$env:D = "C:/Temp/run/copy"; Remove-Item -Recurse "$D/x"', REPO],
+  ]) assert.equal(ps(c, cwd).code, 2, c);
+  for (const [c, cwd] of [
+    ['$D = "C:/Temp/run/copy"; Remove-Item -Recurse "$D/x"', REPO],
+    ['Remove-Item -Recurse "$env:TMPDIR/run/copy/x"', REPO],
+  ]) assert.equal(ps(c, cwd).code, 0, c);
+});
+
 test('the repository is found from the working directory where the project folder is not set', () => {
   const noProject = { env: { HOME: 'C:/Users/me' } };
   assert.equal(run('cargo clean', 'D:/repo/check-it', noProject).code, 2);

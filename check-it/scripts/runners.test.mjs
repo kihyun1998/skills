@@ -766,7 +766,7 @@ test('the hook script agy runs reads its call on stdin and answers in JSON on st
   assert.equal(JSON.parse(hook('garbage').stdout).decision, 'deny');
   const { root } = hookPlace(t);
   const withEnv = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'agy-hook.mjs'), repo, folder], {
-    input: hookCall('run_command', { CommandLine: 'mkdir -p $TMPDIR/probe-y', Cwd: root }), encoding: 'utf8', windowsHide: true, env: { ...process.env, TMPDIR: join(root, 'tmp') },
+    input: hookCall('run_command', { CommandLine: process.platform === 'win32' ? 'mkdir -p $env:TMPDIR/probe-y' : 'mkdir -p $TMPDIR/probe-y', Cwd: root }), encoding: 'utf8', windowsHide: true, env: { ...process.env, TMPDIR: join(root, 'tmp') },
   });
   assert.equal(JSON.parse(withEnv.stdout).decision, 'auto_approve', withEnv.stdout);
 });
