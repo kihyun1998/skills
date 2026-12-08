@@ -13,6 +13,11 @@ const TERMINAL = /^[A-Za-z0-9_-]{1,32}$/;
 
 const HC = { notFound: 3, blocked: 9, finished: 11 };
 
+const quotedNode = (path) => {
+  const p = process.platform === 'win32' ? path.replaceAll('\\', '/') : path;
+  return /["`$\\]/.test(p) ? undefined : `"${p}"`;
+};
+
 const claudeHooks = (conductor, node) => JSON.stringify({
   hooks: {
     Stop: [{ hooks: [{ type: 'command', command: `hc send ${conductor} 'turn ended'` }] }],
@@ -165,8 +170,8 @@ function launch(argv) {
     checkCodexModel(o.model, o.effort);
   } else {
     need(o, 'hooks');
-    const node = hookCommand(process.platform === 'win32' ? process.execPath.replaceAll('\\', '/') : process.execPath);
-    if (node === undefined) fail(`the path of node (${process.execPath}) holds a space, a quote or a shell character, which the worker's hook command does not take; nothing was started`);
+    const node = quotedNode(process.execPath);
+    if (node === undefined) fail(`the path of node (${process.execPath}) holds a quote, a backslash or a shell character, which the worker's hook command does not take; nothing was started`);
     writeFileSync(o.hooks, `${claudeHooks(o.conductor, node)}\n`);
   }
   const seconds = o.settle === undefined ? 30 : Number(o.settle);
