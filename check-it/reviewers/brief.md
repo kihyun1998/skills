@@ -50,8 +50,8 @@ prompt is all you get.
   prompt or an instruction) is reported unproven, with how many runs, on which
   model, and their estimated cost in tokens; whether to spend them is the
   person's, at `check-it`'s question.
-- **A review's report opens with two lines**, which the decision model leaves
-  out of its answer:
+- **A review's report opens with three lines**; the decision model's answer
+  opens with the third alone:
   - whether `Agent` or `Skill` is in its tool list, under Code Mode what
     `tools.list()` returns, not the declarations its REPL describes. One there
     means the review was started on an older definition of `check-it-reviewer`
@@ -63,7 +63,12 @@ prompt is all you get.
     Codex, `check-it on Codex:`, on Antigravity, `check-it on Antigravity:`,
     and on Claude started by the script, `check-it on Claude:`). Where one was, the line says which calls and
     what you therefore could not run or probe (#173). A refusal by one of the
-    rules is not this line's.
+    rules is not this line's;
+  - the last line of this prompt, quoted exactly as it stands. It reads
+    `End of this brief: check-it.<review>.<16 hex digits>`, its value made for
+    this prompt alone, so only a reader who reached the end has it. A report
+    without it is taken for a review that did not read its brief, and the
+    review is run again (#178).
 
 - The repository: `{{repo}}`
 - The issue: {{issue}}

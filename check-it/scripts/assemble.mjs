@@ -86,14 +86,17 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
   verify --covered <file> ... [--run-folder <dir>]
                                 the files the diff touches that a verify skill covers, or none
   prompt <review> --issue <issue> [--issue-file <file>] --run-folder <dir> --ledger <file> [--findings <report> ...] [--change <file>]
-                                the prompt handed to Agent as it is, the change read as range reads it,
+                                writes the prompt to <dir>/check-it.<review>.<16 hex>.prompt.md, a new
+                                file each call whose last line is its end line, End of this brief:
+                                check-it.<review>.<16 hex>, and prints that path, which the Agent call
+                                hands the review to read whole; the change read as range reads it,
                                 or from --change: pick-confirm's planned change, or lens's options for
                                 an open decision, which has no diff yet; and the issue's text from
                                 --issue-file at its end where given;
                                 <review> is one of
                                 ${Object.keys(REVIEWS).join(', ')}
   run <review> --caller <product> --runner <runner> --model <model> [--effort <effort>] [--unverified] --issue <issue> [--issue-file <file>] --run-folder <dir> --ledger <file> [--findings <report> ...] [--change <file>] [--sheet <run sheet> [--child <issue>]]
-                                runs the review as a headless process from the same prompt, saves its
+                                runs the review as a headless process from the same prompt file, saves its
                                 report where name puts it (beside --sheet where given) and prints its
                                 path and cost line, which names the runner and the model it ran on;
                                 <product> is the one running check-it, one of ${Object.keys(CALLERS).join(', ')},
@@ -101,7 +104,8 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 than <product> is refused before anything starts where no real run has
                                 verified that pairing (#171), unless --unverified is given, for a
                                 verification run. A model or effort the runner does not name is
-                                refused before anything starts. proving reproduces in a copy the
+                                refused before anything starts. A report that does not quote the prompt
+                                file's end line is not saved, exit 4. proving reproduces in a copy the
                                 script makes in <dir>/proving and deletes after. Exit 3: the runner is
                                 out of usage; exit 4: it failed otherwise; either way the review falls
                                 back to <product> where the runner is another product's, and is not
@@ -541,9 +545,11 @@ export function fill(template, values, what) {
 const changeLine = (files) =>
   `\`git diff HEAD\` in the repository, plus every untracked file${leftOutAny(files) ? ' not left out below' : ''}, so a new file is in it. The files it touches:\n\n${listing(files)}`;
 
+const isReview = (review) => typeof review === 'string' && Object.hasOwn(REVIEWS, review);
+
 export function assemblePrompt(review, opts, deps, copy) {
+  if (!isReview(review)) fail(`no review named ${review ?? '(none)'}; one of ${Object.keys(REVIEWS).join(', ')}`);
   const spec = REVIEWS[review];
-  if (!spec) fail(`no review named ${review ?? '(none)'}; one of ${Object.keys(REVIEWS).join(', ')}`);
   for (const key of ['issue', 'run-folder', 'ledger']) if (!opts[key]) fail(`prompt ${review} needs --${key}`);
   if (spec.findings && !opts.findings?.length) fail(`prompt ${review} needs --findings <report> for each report whose findings it proves`);
   if (!spec.findings && opts.findings) fail(`--findings applies only to proving`);
@@ -610,6 +616,20 @@ export function assemblePrompt(review, opts, deps, copy) {
   }
   if (issueFile) parts.push(`# The issue's text\n\n${issueText}`);
   return `${parts.join('\n\n')}\n`;
+}
+
+export function writeBrief(review, prompt, runFolder, deps) {
+  const token = deps.token();
+  if (!/^[0-9a-f]{16}$/.test(token)) fail(`the end line's value ${JSON.stringify(token)} is not 16 hex digits`);
+  const line = `End of this brief: check-it.${review}.${token}`;
+  const path = join(runFolder, `check-it.${review}.${token}.prompt.md`);
+  const text = `${prompt}${line}\n`;
+  try {
+    deps.writeFile(path, text);
+  } catch (err) {
+    fail(`could not write the prompt file ${path}: ${err.message}`);
+  }
+  return { path, line, text };
 }
 
 const count = (n) => n.toLocaleString('en-US');
@@ -682,6 +702,7 @@ export function runReview(review, opts, deps) {
   const located = deps.locate(opts.runner);
   if (!located) failed(`${opts.runner} is not on PATH, so ${review} did not run on ${runner.name}`);
   checkModel(runner, located, review, opts, repo, deps, failed);
+  const brief = writeBrief(review, prompt, runFolder, deps);
   deps.removeFile(part);
   const folder = runner.folder && join(runFolder, `${basename(report).replace(/\.md$/, '')}.agy`);
   const hook = runner.hook?.({ node: deps.node, skills: deps.skills, repo, folder, writable: copy?.folder });
@@ -705,7 +726,7 @@ export function runReview(review, opts, deps) {
   try {
     for (const m of made) m.fill();
     const args = runner.args({ model: opts.model, effort: opts.effort, tree: repo, report: part, hook, writable: copy?.folder, platform: deps.platform });
-    r = deps.spawn(located.command, [...located.args, ...args], { cwd: folder ?? repo, input: runner.input ? runner.input(prompt) : prompt, timeout: runner.timeoutMs });
+    r = deps.spawn(located.command, [...located.args, ...args], { cwd: folder ?? repo, input: runner.input ? runner.input(brief.text) : brief.text, timeout: runner.timeoutMs });
   } finally {
     left = removeAll();
   }
@@ -727,6 +748,7 @@ export function runReview(review, opts, deps) {
     failed(`${runner.name} exited 0 on ${review} but ${runner.writesReport ? `wrote no report at ${part}` : 'gave no report'}${errors.length ? ` (${last})` : ''}`);
   }
   if (!usage) failed(`${runner.name} printed no ${runner.usageEvent} on ${review}, so its cost is unknown and the run did not finish`);
+  if (!text.includes(brief.line)) failed(`${runner.name}'s report on ${review} does not quote its brief's end line, \`${brief.line}\`, so the review did not read its brief ${brief.path} to its end`);
   deps.moveFile(part, report);
   const ranAs = models?.length ? ` (ran as ${models.join(', ')})` : '';
   return `report: ${report}\ncost: ${review} on ${runner.name} ${opts.model}${opts.effort === undefined ? '' : ` ${opts.effort}`}${ranAs}: ${seconds} s, ${count(usage.input)} input tokens (${count(usage.cached)} cached), ${count(usage.output)} output tokens\n${left && `left: ${left.trim()}\n`}`;
@@ -773,7 +795,8 @@ export function run(argv, deps) {
     }
     case 'prompt': {
       extra(1);
-      return assemblePrompt(args[0], opts, deps);
+      const text = assemblePrompt(args[0], opts, deps);
+      return `${writeBrief(args[0], text, runFolderOf(opts, deps), deps).path}\n`;
     }
     case 'run': {
       extra(1);

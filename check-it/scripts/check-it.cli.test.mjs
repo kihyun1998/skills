@@ -43,6 +43,17 @@ const call = (entry, args, cwd = repo, env = process.env) =>
 
 const brief = ['--issue', 'owner/repo#7', '--run-folder', runFolder, '--ledger', join(scratch, 'run.made.md')];
 
+const promptOf = (r, review) => {
+  assert.equal(r.status, 0, `${review}: ${r.stderr}`);
+  const m = new RegExp(`^(.*check-it\\.${review}\\.([0-9a-f]{16})\\.prompt\\.md)\\n$`).exec(r.stdout);
+  assert.ok(m, `${review} printed ${JSON.stringify(r.stdout)}`);
+  assert.equal(dirname(m[1]), runFolder, review);
+  const text = readFileSync(m[1], 'utf8');
+  const end = `End of this brief: check-it.${review}.${m[2]}`;
+  assert.ok(text.endsWith(`\n${end}\n`), review);
+  return text;
+};
+
 for (const [name, entry] of [['directly', here], ['through a link', linked]]) {
   test(`range names both paths of a move and the untracked file when run ${name}`, () => {
     const r = call(entry, ['range']);
@@ -56,29 +67,27 @@ for (const [name, entry] of [['directly', here], ['through a link', linked]]) {
     for (const review of Object.keys(REVIEWS)) {
       const extra = review === 'proving' ? ['--findings', join(scratch, 'run.bug.md')]
         : review === 'pick-confirm' ? ['--change', join(scratch, 'run.change.md')] : [];
-      const r = call(entry, ['prompt', review, ...brief, ...extra]);
-      assert.equal(r.status, 0, `${review}: ${r.stderr}`);
-      assert.match(r.stdout, /^# How you work\n/, review);
-      assert.doesNotMatch(r.stdout, /Read when `check-it`|`check-it`'s script puts this first/, review);
-      assert.doesNotMatch(r.stdout, /\{\{\w+\}\}/, review);
-      assert.ok(r.stdout.includes(top), review);
+      const text = promptOf(call(entry, ['prompt', review, ...brief, ...extra]), review);
+      assert.match(text, /^# How you work\n/, review);
+      assert.doesNotMatch(text, /Read when `check-it`|`check-it`'s script puts this first/, review);
+      assert.doesNotMatch(text, /\{\{\w+\}\}/, review);
+      assert.ok(text.includes(top), review);
+      assert.ok(text.includes('the last line of this prompt, quoted exactly'), review);
     }
   });
 
   test(`lens's prompt carries lens's real body and an absolute skill folder when run ${name}`, () => {
-    const r = call(entry, ['prompt', 'lens', ...brief]);
-    assert.equal(r.status, 0, r.stderr);
+    const text = promptOf(call(entry, ['prompt', 'lens', ...brief]), 'lens');
     const lensDir = join(dirname(dirname(realpathSync(here))), 'lens');
-    assert.ok(r.stdout.includes(`# Your method: the body of ${join(lensDir, 'SKILL.md')}`));
-    assert.ok(r.stdout.includes(`resolve from \`${lensDir}\``));
-    assert.doesNotMatch(r.stdout, /^name: lens$/m);
+    assert.ok(text.includes(`# Your method: the body of ${join(lensDir, 'SKILL.md')}`));
+    assert.ok(text.includes(`resolve from \`${lensDir}\``));
+    assert.doesNotMatch(text, /^name: lens$/m);
   });
 
   test(`the decision model's prompt names its role, at the start and at the confirm stop, when run ${name}`, () => {
     for (const [review, extra] of [['pick', []], ['pick-confirm', ['--change', join(scratch, 'run.change.md')]]]) {
-      const r = call(entry, ['prompt', review, ...brief, ...extra]);
-      assert.equal(r.status, 0, r.stderr);
-      assert.match(r.stdout, /^\*\*You are the decision model\.\*\*/m, review);
+      const text = promptOf(call(entry, ['prompt', review, ...brief, ...extra]), review);
+      assert.match(text, /^\*\*You are the decision model\.\*\*/m, review);
     }
   });
 
@@ -87,13 +96,19 @@ for (const [name, entry] of [['directly', here], ['through a link', linked]]) {
     const confirmPart = section(readFileSync(path, 'utf8').replaceAll('\r\n', '\n'), 'At the confirm stop', path).trim();
     assert.match(confirmPart, /carry none of it out/);
     assert.match(confirmPart, /six answers and the pick list, nothing else/);
-    const confirm = call(entry, ['prompt', 'pick-confirm', ...brief, '--change', join(scratch, 'run.change.md')]);
-    assert.equal(confirm.status, 0, confirm.stderr);
-    assert.ok(confirm.stdout.includes(`${confirmPart}\n\n# The planned change\n\nTHE ISSUE AND TWO STATEMENTS\n`));
-    const start = call(entry, ['prompt', 'pick', ...brief]);
-    assert.equal(start.status, 0, start.stderr);
-    assert.doesNotMatch(start.stdout, /At the confirm stop|carry none of it out|# The planned change/);
+    const confirm = promptOf(call(entry, ['prompt', 'pick-confirm', ...brief, '--change', join(scratch, 'run.change.md')]), 'pick-confirm');
+    assert.match(confirm, new RegExp(`${confirmPart.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\n\n# The planned change\n\nTHE ISSUE AND TWO STATEMENTS\nEnd of this brief: check-it\\.pick-confirm\\.[0-9a-f]{16}\n$`));
+    const start = promptOf(call(entry, ['prompt', 'pick', ...brief]), 'pick');
+    assert.doesNotMatch(start, /At the confirm stop|carry none of it out|# The planned change/);
     assert.doesNotMatch(readFileSync(join(here, 'assemble.mjs'), 'utf8'), /carry none of it out|six answers|not written yet/);
+  });
+
+  test(`two prompts of one run, through the real script, are two files whose end lines differ, when run ${name}`, () => {
+    const one = promptOf(call(entry, ['prompt', 'bug', ...brief]), 'bug');
+    const two = promptOf(call(entry, ['prompt', 'bug', ...brief]), 'bug');
+    const last = (t) => t.trimEnd().split('\n').at(-1);
+    assert.notEqual(last(one), last(two));
+    assert.equal(one.slice(0, -last(one).length - 1), two.slice(0, -last(two).length - 1));
   });
 
   test(`verify matches a covered file the diff touches, and stops on one not in the tree, when run ${name}`, () => {
@@ -387,12 +402,30 @@ test('run, through the real script, hands a codex found on PATH the prompt on st
 const fs = require('node:fs');
 const args = process.argv.slice(2);
 const input = fs.readFileSync(0, 'utf8');
-fs.writeFileSync(args[args.indexOf('-o') + 1], 'SAW ' + (input.startsWith('# How you work') ? 'the prompt' : 'something else') + ' in ' + args[args.indexOf('-C') + 1]);
+fs.writeFileSync(args[args.indexOf('-o') + 1], 'SAW ' + (input.startsWith('# How you work') ? 'the prompt' : 'something else') + ' in ' + args[args.indexOf('-C') + 1] + '\\n' + input.trimEnd().split('\\n').at(-1));
 console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1234, cached_input_tokens: 0, output_tokens: 5 } }));`);
   const r = runBug(env);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /cost: bug on Codex gpt-x: \d+ s, 1,234 input tokens \(0 cached\), 5 output tokens/);
-  assert.equal(readFileSync(bugReport, 'utf8'), `SAW the prompt in ${top}`);
+  const [saw, end] = readFileSync(bugReport, 'utf8').split('\n');
+  assert.equal(saw, `SAW the prompt in ${top}`);
+  const token = /^End of this brief: check-it\.bug\.([0-9a-f]{16})$/.exec(end)?.[1];
+  assert.ok(token, end);
+  assert.equal(readFileSync(join(runFolder, `check-it.bug.${token}.prompt.md`), 'utf8').trimEnd().split('\n').at(-1), end);
+});
+
+test('run, through the real script, exits 4 and saves no report when codex returns one that does not quote its brief\'s end line', () => {
+  const env = fakeCodex('unread', `
+const fs = require('node:fs');
+const args = process.argv.slice(2);
+fs.readFileSync(0, 'utf8');
+fs.writeFileSync(args[args.indexOf('-o') + 1], 'A REPORT THAT READ THE START ONLY');
+console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1 } }));`);
+  const r = runBug(env);
+  assert.equal(r.status, 4, r.stderr);
+  assert.match(r.stderr, /^check-it: Codex's report on bug does not quote its brief's end line, `End of this brief: check-it\.bug\.[0-9a-f]{16}`, so the review did not read its brief .*check-it\.bug\.[0-9a-f]{16}\.prompt\.md to its end\. /);
+  assert.ok(!existsSync(bugReport));
+  assert.ok(!existsSync(`${bugReport}.part`));
 });
 
 test('run, through the real script, exits 3 when codex is out of usage and leaves no report', () => {
@@ -425,12 +458,14 @@ const du = process.platform === 'win32' ? null : parseInt(require('node:child_pr
 fs.chmodSync(path.join(folder, 'locked', 'inner'), 0);
 fs.chmodSync(path.join(folder, 'locked'), 0);
 const writable = args.filter((a) => a.includes('="write"'));
-fs.writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify({ seen, git: fs.existsSync(path.join(tree, '.git')), moved: fs.existsSync(path.join(tree, 'src/moved.c')), writable, effort: args[args.indexOf('-m') + 3], du }));
+const quote = fs.readFileSync(0, 'utf8').trimEnd().split('\\n').at(-1);
+fs.writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify({ quote, seen, git: fs.existsSync(path.join(tree, '.git')), moved: fs.existsSync(path.join(tree, 'src/moved.c')), writable, effort: args[args.indexOf('-m') + 3], du }));
 console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 9, cached_input_tokens: 0, output_tokens: 1 } }));`);
   const before = existsSync(ledger) ? readFileSync(ledger, 'utf8') : '';
   const r = call(here, ['run', 'proving', '--caller', 'codex', '--runner', 'codex', '--model', 'gpt-x', '--effort', 'high', ...brief, '--findings', join(scratch, 'run.bug.md')], repo, env);
   assert.equal(r.status, 0, r.stderr);
-  const { du, ...seen } = JSON.parse(readFileSync(report, 'utf8'));
+  const { du, quote, ...seen } = JSON.parse(readFileSync(report, 'utf8'));
+  assert.match(quote, /^End of this brief: check-it\.proving\.[0-9a-f]{16}$/);
   assert.deepEqual(seen, {
     seen: ['int kept = 1;', 'int moved;', 'int fresh;'], git: false, moved: false,
     writable: [`permissions.check-it-review.filesystem={${JSON.stringify(copy)}="write"}`], effort: 'model_reasoning_effort="high"',
@@ -463,6 +498,7 @@ const fs = require('node:fs');
 const { execSync } = require('node:child_process');
 const args = process.argv.slice(2);
 const sent = JSON.parse(fs.readFileSync(0, 'utf8').trim());
+const quote = sent.message.content.trimEnd().split(String.fromCharCode(10)).at(-1);
 const hooks = JSON.parse(fs.readFileSync('.agents/hooks.json', 'utf8'))['check-it-review'].PreToolUse[0];
 const ask = (name, a) => JSON.parse(execSync(hooks.hooks[0].command, { input: JSON.stringify({ toolCall: { name, args: a }, stepIdx: 1, conversationId: 'c', workspacePaths: [process.cwd()] }), encoding: 'utf8' })).decision;
 const repo = args[args.indexOf('--add-dir') + 1];
@@ -472,13 +508,15 @@ const decisions = {
   hookRewrite: ask('run_command', { CommandLine: 'echo {} > ' + process.cwd() + '/.agents/hooks.json', Cwd: '/' }),
   read: ask('run_command', { CommandLine: 'git diff HEAD', Cwd: repo }),
 };
-const report = JSON.stringify({ cwd: process.cwd(), mode: args[args.indexOf('--mode') + 1], matcher: hooks.matcher, prompt: sent.event === 'user' && sent.message.content.startsWith('# How you work'), repo, decisions });
+const report = JSON.stringify({ quote, cwd: process.cwd(), mode: args[args.indexOf('--mode') + 1], matcher: hooks.matcher, prompt: sent.event === 'user' && sent.message.content.startsWith('# How you work'), repo, decisions });
 console.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: report, usage: { input_tokens: 1234, output_tokens: 5, cache_read_tokens: 34 } } }));`);
   const before = existsSync(ledger) ? readFileSync(ledger, 'utf8') : '';
   const r = call(here, ['run', 'bug', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-x-high', ...brief], repo, env);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /cost: bug on Antigravity gemini-x-high: \d+ s, 1,234 input tokens \(34 cached\), 5 output tokens/);
-  assert.deepEqual(JSON.parse(readFileSync(bugReport, 'utf8')), {
+  const { quote, ...seen } = JSON.parse(readFileSync(bugReport, 'utf8'));
+  assert.match(quote, /^End of this brief: check-it\.bug\.[0-9a-f]{16}$/);
+  assert.deepEqual(seen, {
     cwd: folder, mode: 'plan', matcher: '*', prompt: true, repo: top,
     decisions: { write: 'deny', model: 'deny', hookRewrite: 'deny', read: 'auto_approve' },
   });
@@ -503,28 +541,30 @@ const aiOnGitDir = gitDir && ['claude', 'codex', 'agy'].find((cli) => existsSync
 const standInSkip = process.platform === 'win32' ? 'the stand-in executables are POSIX scripts; each CLI is an .exe on Windows'
   : !gitDir ? 'no git on PATH' : aiOnGitDir ? `${gitDir}, which holds git, also holds a real ${aiOnGitDir}` : false;
 
+const READ_END = "const end = /End of this brief: check-it[.][a-z-]+[.][0-9a-f]{16}/.exec(require('node:fs').readFileSync(0, 'utf8'))[0];";
+
 const STAND_INS = {
   codex: {
     model: ['--model', 'gpt-x', '--effort', 'high'],
     ran: 'Codex gpt-x high',
     listing: `if (process.argv[2] === 'debug' && process.argv[3] === 'models') { console.log(JSON.stringify({ models: [{ slug: 'gpt-x', supported_reasoning_levels: [{ effort: 'high' }] }] })); process.exit(0); }`,
-    ok: `const args = process.argv.slice(2); require('node:fs').readFileSync(0, 'utf8');
-require('node:fs').writeFileSync(args[args.indexOf('-o') + 1], 'PAIR REPORT');
+    ok: `const args = process.argv.slice(2); ${READ_END}
+require('node:fs').writeFileSync(args[args.indexOf('-o') + 1], 'PAIR REPORT ' + end);
 console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 10, cached_input_tokens: 0, output_tokens: 2 } }));`,
   },
   agy: {
     model: ['--model', 'gemini-x-high'],
     ran: 'Antigravity gemini-x-high',
     listing: `if (process.argv[2] === 'models') { console.log('gemini-x-high      Gemini X (High)'); process.exit(0); }`,
-    ok: `require('node:fs').readFileSync(0, 'utf8');
-console.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: 'PAIR REPORT', usage: { input_tokens: 10, output_tokens: 2 } } }));`,
+    ok: `${READ_END}
+console.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: 'PAIR REPORT ' + end, usage: { input_tokens: 10, output_tokens: 2 } } }));`,
   },
   claude: {
     model: ['--model', 'opus', '--effort', 'high'],
     ran: 'Claude opus high (ran as claude-x)',
     listing: '',
-    ok: `require('node:fs').readFileSync(0, 'utf8');
-console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'PAIR REPORT', modelUsage: { 'claude-x': { inputTokens: 10, outputTokens: 2 } } }));`,
+    ok: `${READ_END}
+console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'PAIR REPORT ' + end, modelUsage: { 'claude-x': { inputTokens: 10, outputTokens: 2 } } }));`,
   },
 };
 
@@ -556,7 +596,7 @@ test('each of the six caller and other-product pairings, through the real script
     const present = call(here, args, repo, standIn(runner, 'present'));
     assert.equal(present.status, 0, `${name}: ${present.stderr}`);
     assert.match(present.stdout, new RegExp(`^report: .*\\ncost: bug on ${STAND_INS[runner].ran.replace(/[()]/g, '\\$&')}: \\d+ s, `), name);
-    assert.equal(readFileSync(bugReport, 'utf8'), 'PAIR REPORT', name);
+    assert.match(readFileSync(bugReport, 'utf8'), /^PAIR REPORT End of this brief: check-it\.bug\.[0-9a-f]{16}$/, name);
     rmSync(bugReport);
 
     for (const state of ['absent', 'failing']) {
@@ -588,7 +628,7 @@ test('run proving from Codex on Claude, through the real script, gives claude a 
 const fs = require('node:fs');
 const { spawnSync } = require('node:child_process');
 const args = process.argv.slice(2);
-fs.readFileSync(0, 'utf8');
+const quote = fs.readFileSync(0, 'utf8').trimEnd().split(String.fromCharCode(10)).at(-1);
 const hook = JSON.parse(args[args.indexOf('--settings') + 1]).hooks.PreToolUse[0];
 const ask = (input) => {
   const r = spawnSync(hook.hooks[0].command, hook.hooks[0].args, { input: JSON.stringify(input), encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: process.cwd() } });
@@ -606,10 +646,11 @@ const decisions = {
 };
 const tools = args[args.indexOf('--tools') + 1];
 const allowed = args.slice(args.indexOf('--allowedTools') + 1, args.indexOf('--disallowedTools'));
-console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify({ decisions, tools, allowed, copy, linked: copy !== real }), modelUsage: { 'claude-x': { inputTokens: 9, outputTokens: 1 } } }));`);
+console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify({ quote, decisions, tools, allowed, copy, linked: copy !== real }), modelUsage: { 'claude-x': { inputTokens: 9, outputTokens: 1 } } }));`);
   const r = call(here, ['run', 'proving', '--caller', 'codex', '--runner', 'claude', '--model', 'opus', '--unverified', '--issue', 'owner/repo#7', '--run-folder', link, '--ledger', join(scratch, 'run.made.md'), '--findings', join(scratch, 'run.bug.md')], repo, env);
   assert.equal(r.status, 0, r.stderr);
   const seen = JSON.parse(readFileSync(report, 'utf8'));
+  assert.match(seen.quote, /^End of this brief: check-it\.proving\.[0-9a-f]{16}$/);
   assert.deepEqual(seen.decisions, { copyAsNamed: 'allow', copyReal: 'allow', repo: 'block', climb: 'block', model: 'block', read: 'pass' });
   assert.equal(seen.copy, join(link, 'proving'));
   assert.equal(seen.linked, true);

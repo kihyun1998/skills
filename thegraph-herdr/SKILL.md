@@ -219,8 +219,8 @@ keep-as-tab and close controls.
 
 **The reading carries each prose or code issue's reviews as one line.** Once an
 issue's ② is written, start `check-it`'s decision model on the issue and the two
-statements, with the prompt `check-it`'s script prints (`pick-confirm` in its
-*Briefing the fresh agents*), wait for its answer, and put its pick, the floor added, as one line
+statements, with the prompt file `check-it`'s script writes for `pick-confirm`,
+handed by its path as its *Briefing the fresh agents* says, wait for its answer, and put its pick, the floor added, as one line
 in that issue's question that carries ②, as `check-it`'s *Choosing the reviews*
 says, which also says when it runs again. Nothing else about the reviews is
 asked. `check-it`'s table of each review's runner and model goes before the question
@@ -427,7 +427,8 @@ Read these sections of thegraph and hold them for this work: The signals that do
 not wait for their turn, What holds everywhere, Habits.
 
 Call make-it, then check-it. The reading is confirmed: read-it and its stop are
-done. Commit locally when check-it passes, naming the paths as thegraph's
+done. Each review check-it starts, and its decision model, is handed its prompt
+by path, as check-it's *Briefing the fresh agents* says. Commit locally when check-it passes, naming the paths as thegraph's
 *Every commit names its paths* says: those
 `node <check-it>/scripts/check-it.mjs range --paths --run-folder <run folder>`
 prints, taken first, with nothing added or committed where it exits non-zero,

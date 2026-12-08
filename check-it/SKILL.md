@@ -589,8 +589,9 @@ report opens by saying whether `Agent` or `Skill` is in its tool list, and the
 result names each review that had one as run on an older definition or the
 default agent.
 
-**The prompt is what this skill's script prints, handed to `Agent` as it is**,
-or, on a row the script runs, to that CLI by the script itself (ADR-0102, amended for #114 and #164). Run it in the repository, `<check-it>` being this
+**The prompt is the file this skill's script writes, and the `Agent` call
+hands it by its path** (#178), or, on a row the script runs, the script hands
+that file's text to that CLI itself (ADR-0102, amended for #114 and #164). Run it in the repository, `<check-it>` being this
 skill's folder:
 
 ```
@@ -616,6 +617,29 @@ node <check-it>/scripts/check-it.mjs prompt <review> --issue <issue> [--issue-fi
 - `<issue>` is the issue's reference, or the request where there is none; the
   run folder and the ledger are [`clean-it`'s](../clean-it/RULES.md), the run
   folder made before the first call (a direct `/check-it` makes its own).
+
+It writes the whole prompt to `<run folder>/check-it.<review>.<16 hex
+digits>.prompt.md`, a new file each call, and prints that path and nothing
+else. **The `Agent` call's prompt is one line**, the path put in:
+`Your whole brief is the file <path>. Read it whole, to its last line, and follow it.`
+Nothing of the file is pasted, in whole or in part, and nothing is put in
+place of a part of it: re-typing a prompt is how a review got a wrong skill
+folder (#158) and a condensed method (#181), and pasting it writes 9 to 70 KB
+into the caller's own output, paid for again on every later turn.
+
+**The file's last line is its end line**, `End of this brief:
+check-it.<review>.<16 hex digits>`, the value drawn fresh for each file, so two
+files never end alike and no reviewer can write the line without reading to
+the end. The brief asks every report to quote it among its opening lines, the
+decision model's answer first of all. **A report that does not quote its
+prompt's end line is a review that did not read its brief**: it is run again
+from a new prompt file, and reported as not run where it cannot be, never as a
+pass. On a row the script runs, `run` checks this itself and saves no report
+without the line: it exits 4, as a run that did not finish, and the review
+falls back as that run would. For a review started with `Agent`, the caller
+checks the report it saved, before the report goes to the proving agent or
+into the findings report: the line `tail -n 1 <prompt file>` prints is in
+it, as `grep -F` finds it.
 
 The prompt is [reviewers/brief.md](reviewers/brief.md) filled in, the change
 named as `git diff HEAD` plus every untracked file not left out (below), each

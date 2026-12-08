@@ -350,10 +350,10 @@ what each has to carry and what a correction to each one means.
 
 **On a prose or code route, the reading also carries the reviews `check-it` will
 run, as one line.** Once ② is written, start `check-it`'s decision model on the
-issue and the two statements, with the prompt and the file names `check-it`'s
-script prints (`pick-confirm` and `change` in its *Briefing the fresh agents*;
+issue and the two statements, with the prompt file and the file names `check-it`'s
+script gives (`pick-confirm` and `change` in its *Briefing the fresh agents*;
 in a cluster with `--child`), as `check-it` starts it from the product this
-runs in: from Claude Code, the prompt handed to `Agent`; from Codex or
+runs in: from Claude Code, the prompt file handed to `Agent` by its path; from Codex or
 Antigravity, the script's `run` (its *A review on Codex* and *A review on
 Antigravity*). Wait for its answer, and put its pick, the floor
 added, as one line in the question that carries ②, as `check-it`'s *Choosing
@@ -411,8 +411,8 @@ present.**
 diff.** Write the issue and its options, each with what this run already knows
 of it, at the path `check-it`'s script prints for `name change --sheet <run
 sheet>`, and pass that file as `--change` where `check-it` passes the change:
-from Claude Code, the prompt `prompt lens --change <file>` prints, handed to
-`Agent` on `lens`'s row; from Codex or Antigravity, `run lens --change <file>`
+from Claude Code, the prompt file `prompt lens --change <file>` writes, handed to
+`Agent` by its path on `lens`'s row; from Codex or Antigravity, `run lens --change <file>`
 on that product's row (`check-it`'s *Briefing the fresh agents* and *Each
 review's runner and model*).
 

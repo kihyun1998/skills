@@ -41,6 +41,7 @@ one line of reason for each, picked or not:
 Its answer has this shape, and nothing after it:
 
 ```
+<the last line of this prompt, quoted exactly>
 1. yes|no — <one line> — <the lines that ground it>
 2. …
 6. …
@@ -55,4 +56,4 @@ statements of what it is and what it will do stand in its place, under *The
 planned change* at the end of this prompt, and each answer is grounded in the
 sentence of the issue or statement it comes from. They describe work someone
 else will do later: **you judge it and carry none of it out**, and your answer
-is the six answers and the pick list, nothing else.
+is the quoted end line, then the six answers and the pick list, nothing else.

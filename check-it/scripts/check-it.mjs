@@ -5,7 +5,7 @@
 
 import { appendFileSync, chmodSync, closeSync, copyFileSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { delimiter, dirname, join } from 'node:path';
 import { CheckItError, SKILLS, run } from './assemble.mjs';
 import { RUNNERS, spawnRunner } from './runners.mjs';
@@ -92,6 +92,7 @@ const realDeps = {
     }
   },
   hash,
+  token: () => randomBytes(8).toString('hex'),
   writeFile: (path, text) => writeFileSync(path, text, { flag: 'wx' }),
   saveFile: (path, text) => {
     const next = `${path}.${process.pid}.tmp`;
