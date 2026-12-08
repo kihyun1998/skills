@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import { HOOK_TEXT, mergeSettings, run, scriptPath, setupGroups } from './setup.mjs';
 
 const HOME = '/home/me';
 const SCRIPT = '/home/me/.claude/skills/grill-the-graph/scripts/no-attribution.mjs';
-const TOP = '/repo';
+const TOP = resolve('/repo');
 const SKILL = '/skills/grill-the-graph';
 const RULE = 'Comments follow this repository, not a rule written here. Before writing one,\nfind and read its guidance.';
 
@@ -370,7 +370,7 @@ test('the arguments are checked', () => {
 });
 
 test('in a linked worktree, where git names the gitdir by an absolute path, install and check use that path', () => {
-  const common = '/main/.git';
+  const common = join(resolve('/main'), '.git');
   const hook = join(common, 'hooks', 'pre-push');
   const exclude = join(common, 'info', 'exclude');
   const repo = fakeRepo({
