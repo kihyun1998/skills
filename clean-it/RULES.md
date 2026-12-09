@@ -43,9 +43,10 @@ path finds it, deletes it, and names the processes that belong to it:
 step that starts the run where there is none: `check-it`'s script stops where
 it is not a folder.
 
-**Each step works in a folder of its own inside it**, `<run folder>/<step>/`
-(`<run folder>/lens/`, `<run folder>/proving/`), since steps run at the same
-time. **The run folder itself is no step's item**: a step deletes its own folder,
+**Each step works in a folder of its own inside it**, `<run folder>/<step>/`,
+since steps run at the same time: a `check-it` review started from a prompt
+file in `<run folder>/<review>.<16 hex digits>/`, the folder its prompt names
+(#199), and the proving agent `run` starts in `<run folder>/proving/`. **The run folder itself is no step's item**: a step deletes its own folder,
 never the run folder, which goes only at the run's end.
 
 A folder a step has to make directly in the OS temp folder, because a tool

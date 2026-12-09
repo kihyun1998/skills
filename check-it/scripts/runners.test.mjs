@@ -48,6 +48,9 @@ function signed(args, files, stdout, line) {
 
 const unsigned = (text) => text.replace(/End of this brief: check-it\.[a-z-]+\.[0-9a-f]{16}\n$/, '');
 const printedBrief = (args, deps) => deps.readFile(run(args, deps).trimEnd());
+const asRunSends = (text) => text
+  .replace(/^- Your report's path: `.*`$/m, "- Your report's path: none: the script saves the report you return, so write no report file")
+  .replace(/^(- Your own folder: `.*[\\/][a-z-]+\.)[0-9a-f]{16}`/m, '$1<token>`');
 
 function fakeDeps({ located = { command: 'codex', args: [] }, locatedBy, outcome, listing = () => ({ stdout: CATALOG }), realParts = false, quotes = true } = {}) {
   const files = realParts ? {} : {
@@ -601,7 +604,8 @@ test('from Antigravity, every role, the decision model and the proving agent inc
     assert.equal(sent.event, 'user', review);
     assert.ok(sent.message.content.startsWith('# How you work'), review);
     assert.equal(sent.message.content, f.files[join(RUN, `check-it.${review}.0000000000000001.prompt.md`)], review);
-    if (review !== 'proving') assert.equal(unsigned(sent.message.content), unsigned(printedBrief(['prompt', review, ...base, ...(NEEDS[review] ?? [])], f.deps)), review);
+    if (review !== 'proving') assert.equal(asRunSends(unsigned(sent.message.content)), asRunSends(unsigned(printedBrief(['prompt', review, ...base, ...(NEEDS[review] ?? [])], f.deps))), review);
+    assert.match(sent.message.content, /^- Your report's path: none: the script saves the report you return/m, review);
     assert.deepEqual(hooks, [[join(folder, '.agents', 'hooks.json'), hooksFile(folder, writable)]], review);
     const report = join(RUN, `check-it.${review}.md`);
     assert.equal(f.files[report], `End of this brief: check-it.${review}.0000000000000001\nREPORT OF ${review}`, review);
@@ -859,7 +863,7 @@ const fromCodexOnClaude = (deps, review, extra = []) => run(['run', review, '--c
 const REVIEWER = readFileSync(join(CHECK_IT, 'agents', 'check-it-reviewer.md'), 'utf8');
 const claudeSettings = (...writable) => JSON.stringify({
   disableAllHooks: false,
-  hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit', hooks: [{ type: 'command', command: NODE, args: [CLAUDE_HOOK, ...writable], timeout: 30, onFailure: 'block' }] }] },
+  hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit|NotebookEdit', hooks: [{ type: 'command', command: NODE, args: [CLAUDE_HOOK, ...writable], timeout: 30, onFailure: 'block' }] }] },
 });
 const claudeArgs = ({ tools, writable = [], extra = [], effort = ['--effort', 'high'] }) => [
   '-p', '--output-format', 'json', '--no-session-persistence', '--model', 'opus', ...effort,
@@ -885,7 +889,8 @@ test('a Claude review is claude -p as a fresh process: its tools cut by the CLI 
     assert.equal(opts.timeout, 30 * 60 * 1000, review);
     assert.ok(opts.input.startsWith('# How you work'), review);
     assert.equal(opts.input, f.files[join(RUN, `check-it.${review}.0000000000000001.prompt.md`)], review);
-    if (!proving) assert.equal(unsigned(opts.input), unsigned(printedBrief(['prompt', review, ...base, ...(NEEDS[review] ?? [])], f.deps)), review);
+    if (!proving) assert.equal(asRunSends(unsigned(opts.input)), asRunSends(unsigned(printedBrief(['prompt', review, ...base, ...(NEEDS[review] ?? [])], f.deps))), review);
+    assert.match(opts.input, /^- Your report's path: none: the script saves the report you return/m, review);
     const report = join(RUN, `check-it.${review}.md`);
     assert.equal(f.files[report], `End of this brief: check-it.${review}.0000000000000001\nCLAUDE REPORT`, review);
     assert.equal(out, `report: ${report}\ncost: ${review} on Claude opus high (ran as claude-opus-5-5): 0 s, 100 input tokens (50 cached), 9 output tokens\n`, review);
@@ -913,6 +918,9 @@ test('the hook a Claude review runs under has check-it-reviewer\'s matcher, runs
     assert.equal(v.code, code, command);
     if (code) assert.match(v.message, /^check-it on Claude: /, command);
   }
+  const notebook = claudeVerdict(JSON.stringify({ tool_name: 'NotebookEdit', cwd: repo, tool_input: { notebook_path: join(root, 'n.ipynb'), new_source: 'x' } }), { env, writable: root });
+  assert.equal(notebook.code, 2, 'a NotebookEdit, which a Claude review on the script is never given, is refused even inside its copy');
+  assert.match(notebook.message, /^check-it on Claude: .*#199/);
 });
 
 test('on Windows a Claude review also gets the PowerShell tool, which its hook reads (test double for claude)', () => {

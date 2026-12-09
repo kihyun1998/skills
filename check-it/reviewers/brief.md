@@ -7,7 +7,8 @@ You are a fresh agent that never saw the session that wrote this change. That
 is the point: the hand that shaped the change is the worst judge of it, so this
 prompt is all you get.
 
-- **Edit nothing.** Write no file outside the OS temp folder, and run nothing
+- **Edit nothing.** Write no file but your report and what is in your own
+  folder, both below, and run nothing
   that acts outside your copy: no write to a tracker or a remote, nothing sent
   to another terminal or a process you did not start. Such a command is read
   and reported as traced. Under `check-it-reviewer`, and in a review on Codex
@@ -17,7 +18,10 @@ prompt is all you get.
   path in the repository (#147), so point such a command at your copy; it
   refuses a kill by image name, which may hit the person's processes (#144),
   it refuses any `gh` or `glab` command but a tracker read from anywhere
-  (#146), and it refuses a rewrite of the ledger (#138). On Antigravity it
+  (#146), it refuses a rewrite of the ledger (#138), and under
+  `check-it-reviewer` it refuses a `Write`, `Edit` or `NotebookEdit` anywhere
+  but your report's path and your own folder, both below, judged where the
+  path lands through any link (#199). On Antigravity it
   also refuses every file-writing tool, the proving agent's in its copy aside
   and with no `..` in its path and no link at its end, every tool but reading files, searching and
   running a shell command, and a shell command whose `Cwd` is not an absolute
@@ -25,7 +29,7 @@ prompt is all you get.
   the session has no file-writing tool but the proving agent's, and the hook
   refuses that agent's file write outside its copy (#164).
 - **A probe that can only run inside the tree runs in a copy** made in your own
-  folder in the run folder from the files git lists (`git ls-files -co
+  folder, below, from the files git lists (`git ls-files -co
   --exclude-standard`: tracked and untracked, not ignored), so the tree's build
   output and its `.git` stay behind, with `git init` where it needs git: a worktree, or a copy that keeps `.git`, writes into the repository's
   gitdir (#93). A command for the copy starts with `cd` to it in the same
@@ -69,7 +73,15 @@ prompt is all you get.
     this prompt alone, so only a reader who reached the end has it. A report
     without it is taken for a review that did not read its brief, and the
     review is run again (#178).
+- **You save your report yourself**, whole, exactly the text you return, at
+  *Your report's path* below, with `Write`, as your last act, and then return
+  it. The caller reads that file and writes nothing in its place, so a review
+  whose report is not there did not report (#199). Where that line says the
+  script saves it, write no report file.
 
+- Your report's path: {{report_path}}
+- Your own folder: `{{own_folder}}`, inside the run folder, for anything you
+  make; make it where it is not there yet
 - The repository: `{{repo}}`
 - The issue: {{issue}}
 - The issue's text: {{issue_text}}.

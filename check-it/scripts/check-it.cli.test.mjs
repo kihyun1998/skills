@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REVIEWS, section } from './assemble.mjs';
+import { briefReport } from './model-run-check.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'check-it-cli-')));
@@ -108,7 +109,9 @@ for (const [name, entry] of [['directly', here], ['through a link', linked]]) {
     const two = promptOf(call(entry, ['prompt', 'bug', ...brief]), 'bug');
     const last = (t) => t.trimEnd().split('\n').at(-1);
     assert.notEqual(last(one), last(two));
-    assert.equal(one.slice(0, -last(one).length - 1), two.slice(0, -last(two).length - 1));
+    const masked = (t) => t.replaceAll(last(t).slice(-16), '<token>');
+    assert.equal(masked(one), masked(two));
+    assert.equal(one.split(last(one).slice(-16)).length, 3, 'the token stands in the own folder and the end line, and in no other place');
   });
 
   test(`verify matches a covered file the diff touches, and stops on one not in the tree, when run ${name}`, () => {
@@ -411,7 +414,10 @@ console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1234
   assert.equal(saw, `SAW the prompt in ${top}`);
   const token = /^End of this brief: check-it\.bug\.([0-9a-f]{16})$/.exec(end)?.[1];
   assert.ok(token, end);
-  assert.equal(readFileSync(join(runFolder, `check-it.bug.${token}.prompt.md`), 'utf8').trimEnd().split('\n').at(-1), end);
+  const sent = readFileSync(join(runFolder, `check-it.bug.${token}.prompt.md`), 'utf8');
+  assert.equal(sent.trimEnd().split('\n').at(-1), end);
+  assert.equal(briefReport(sent), undefined, 'a prompt run hands names no report path, since run saves the report');
+  assert.match(sent, /^- Your report's path: none: the script saves the report you return, so write no report file$/m);
 });
 
 test('run, through the real script, exits 4 and saves no report when codex returns one that does not quote its brief\'s end line', () => {
@@ -657,4 +663,49 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false
   assert.equal(seen.tools, 'Read,Grep,Glob,Bash,WebFetch,WebSearch,Write,Edit');
   assert.ok(!seen.allowed.some((rule) => /^(Write|Edit)\b/.test(rule)), seen.allowed.join(' '));
   assert.ok(!existsSync(join(runFolder, 'proving')));
+});
+
+test("a Claude review handed its prompt file writes its report at the path that file names, through the real hook, and saved reads it, the caller writing nothing (#199)", (t) => {
+  const sheet = join(scratch, 'sheet199.md');
+  const report = join(scratch, 'sheet199.bug.md');
+  const project = join(scratch, 'project199');
+  t.after(() => {
+    rmSync(report, { force: true });
+    rmSync(project, { recursive: true, force: true });
+  });
+  const text = promptOf(call(here, ['prompt', 'bug', ...brief, '--sheet', sheet]), 'bug');
+  const promptFile = readdirSync(runFolder).filter((f) => f.startsWith('check-it.bug.') && readFileSync(join(runFolder, f), 'utf8') === text).map((f) => join(runFolder, f))[0];
+  assert.equal(briefReport(text), report);
+  const end = text.trimEnd().split('\n').at(-1);
+  const own = join(runFolder, `bug.${end.slice(-16)}`);
+  assert.ok(text.includes(`- Your own folder: \`${own}\``));
+  mkdirSync(join(project, 'sess', 'subagents'), { recursive: true });
+  writeFileSync(join(project, 'sess', 'subagents', 'agent-a1.jsonl'), `${JSON.stringify({ type: 'user', message: { role: 'user', content: `Your whole brief is the file ${promptFile}. Read it whole, to its last line, and follow it.` } })}\n`);
+  const hook = (file_path, tool_name = 'Write') => spawnSync(process.execPath, [join(here, 'no-model-run.mjs')], {
+    input: JSON.stringify({ session_id: 'sess', transcript_path: join(project, 'sess.jsonl'), cwd: repo, agent_id: 'a1', agent_type: 'check-it-reviewer', hook_event_name: 'PreToolUse', tool_name, tool_input: tool_name === 'NotebookEdit' ? { notebook_path: file_path, new_source: 'x' } : { file_path, content: 'x' } }),
+    encoding: 'utf8', windowsHide: true, env: { ...process.env, CLAUDE_PROJECT_DIR: repo },
+  });
+  for (const p of [report, join(own, 'tree', 'src', 'kept.c')]) {
+    const allowed = hook(p);
+    assert.equal(allowed.status, 0, `${p}: ${allowed.stderr}`);
+  }
+  assert.equal(hook(join(own, 'tree', 'n.ipynb'), 'NotebookEdit').status, 0);
+  mkdirSync(own, { recursive: true });
+  symlinkSync(repo, join(own, 'lnk'), 'junction');
+  symlinkSync(join(scratch, 'nowhere199'), join(own, 'dang'), 'junction');
+  t.after(() => rmSync(own, { recursive: true, force: true }));
+  for (const p of [join(scratch, 'sheet199.security.md'), join(runFolder, 'check-it.bug.md'), promptFile, join(repo, 'src', 'kept.c'), join(scratch, 'elsewhere.md'), join(own, 'lnk', 'src', 'kept.c'), join(own, 'lnk'), join(own, 'dang', 'a.js'), join(own, 'dang')]) {
+    for (const tool of ['Edit', 'NotebookEdit']) {
+      const refused = hook(p, tool);
+      assert.equal(refused.status, 2, tool + ' on ' + p);
+      assert.match(refused.stderr, /^check-it-reviewer: .*#199/, tool + ' on ' + p);
+    }
+  }
+  const missing = call(here, ['saved', promptFile]);
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /^check-it: bug left no report at .*sheet199\.bug\.md, so it is a review that did not report/);
+  writeFileSync(report, `Agent and Skill: not in the tool list\nNo shell call was refused for a hook that could not run\n${end}\n\nNo findings.\n`);
+  const saved = call(here, ['saved', promptFile]);
+  assert.equal(saved.status, 0, saved.stderr);
+  assert.equal(saved.stdout, `report: ${report}\n`);
 });

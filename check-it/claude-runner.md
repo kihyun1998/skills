@@ -38,7 +38,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <codex or antigravity
   tool name approves every use of that tool (its permissions documentation:
   `Bash` matches all Bash commands), so the shell is held by the hook, below.
 - **A hook holds the shell as `check-it-reviewer`'s does, and every file
-  write.** `--settings` adds a `PreToolUse` hook on `Bash|PowerShell|Write|Edit`,
+  write.** `--settings` adds a `PreToolUse` hook on `Bash|PowerShell|Write|Edit|NotebookEdit`,
   the agent type's matcher, that runs [scripts/claude-hook.mjs](scripts/claude-hook.mjs).
   A shell call it decides with the agent type's own rules
   ([scripts/model-run-check.mjs](scripts/model-run-check.mjs), *Briefing the

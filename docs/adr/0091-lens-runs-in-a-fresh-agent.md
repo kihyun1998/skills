@@ -33,6 +33,15 @@
 > Antigravity, which offer no `Agent` (#154 decision 3). The skill, its fork and
 > its frontmatter stand for a caller that runs it with `Skill`.
 
+> **Amended for #199 on 2026-12-09.** Started by `check-it` or `thegraph`
+> with `Agent`, `lens` saves its own report at the path its prompt file names,
+> as every Claude review does, and the caller only reads it, through
+> `check-it.mjs saved`: three runs had saved a review's report condensed from
+> the agent's message. Its `check-it-reviewer` hook lets a `Write`, `Edit` or
+> `NotebookEdit` reach that path and its own folder and nothing else, so the
+> sentence *the caller, not `lens`, writes the report file* holds only for a
+> caller that runs it with `Skill`.
+
 > **Amended for #93 on 2026-11-19.** `lens`'s sentence is now *edit nothing,
 > and write no file outside the OS temp folder*, the line `check-it`'s reviewer
 > already had: one fork had written a probe test in the reviewed repository and

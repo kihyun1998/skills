@@ -73,7 +73,7 @@ export const RUNNERS = {
     ],
     hook: ({ node, skills, writable }) => JSON.stringify({
       disableAllHooks: false,
-      hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit', hooks: [{ type: 'command', command: node, args: [join(skills, 'check-it', 'scripts', 'claude-hook.mjs'), ...(writable === undefined ? [] : [writable])], timeout: 30, onFailure: 'block' }] }] },
+      hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit|NotebookEdit', hooks: [{ type: 'command', command: node, args: [join(skills, 'check-it', 'scripts', 'claude-hook.mjs'), ...(writable === undefined ? [] : [writable])], timeout: 30, onFailure: 'block' }] }] },
     }),
     read: readClaudeResult,
     usageEvent: 'result with its modelUsage',

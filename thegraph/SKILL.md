@@ -355,7 +355,8 @@ script gives (`pick-confirm` and `change` in its *Briefing the fresh agents*;
 in a cluster with `--child`), as `check-it` starts it from the product this
 runs in: from Claude Code, the prompt file handed to `Agent` by its path; from Codex or
 Antigravity, the script's `run` (its *A review on Codex* and *A review on
-Antigravity*). Wait for its answer, and put its pick, the floor
+Antigravity*). Wait for its answer, which from Claude Code it writes itself
+and the caller reads through `saved` (`check-it`'s *Save each report*), and put its pick, the floor
 added, as one line in the question that carries ②, as `check-it`'s *Choosing
 the reviews* says, which also says when it runs again. Nothing else about the
 reviews is asked, and there is no call of its own. **Before the question goes

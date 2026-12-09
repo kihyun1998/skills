@@ -128,7 +128,8 @@ no with neither a line nor a search grounding it, is read as yes, and the review
 review the `pick:` list leaves out is read as picked. A call that returns no
 answer, or fails, picks every review, and the result says so.
 
-**The answer is saved** as *Save each report* names it. Its cost line goes in
+**The decision model writes its answer** where *Save each report* names it,
+as a review writes its report, and the caller reads it through `saved`. Its cost line goes in
 the result with the reviews', the confirm stop's from the run sheet or the
 brief.
 
@@ -486,8 +487,8 @@ a review the script starts is held to both by the same decision script, as its
 hook.
 That type, [agents/check-it-reviewer.md](agents/check-it-reviewer.md), has no
 `Agent` and no `Skill` tool, and a `PreToolUse` hook on its `Bash`,
-`PowerShell`, `Write` and `Edit` ([scripts/no-model-run.mjs](scripts/no-model-run.mjs), deciding
-in [scripts/model-run-check.mjs](scripts/model-run-check.mjs)) refuses five
+`PowerShell`, `Write`, `Edit` and `NotebookEdit` ([scripts/no-model-run.mjs](scripts/no-model-run.mjs), deciding
+in [scripts/model-run-check.mjs](scripts/model-run-check.mjs)) refuses six
 kinds of call:
 
 - one that starts an AI CLI: `claude`, `codex`, `agy` or `gemini` (#131,
@@ -537,7 +538,7 @@ kinds of call:
 - one that rewrites a run's ledger instead of appending to it (#138), a file
   named `made.md` or `<repo>-<yyyymmdd>-<hhmm>-<8 hex>.md.made.md` (the run
   sheet's name as `thegraph` gives it, with `.made.md` added), and no file of
-  any other name (#182): a `Write` or `Edit` on it,
+  any other name (#182): a `Write`, `Edit` or `NotebookEdit` on it,
   and in a shell a redirection with `>`, `>|`, `&>` or `>&` to a file,
   `rm`, `mv`, a copy's destination, `sed -i`, `sort -o`, `perl -i` or
   `ruby -i`, `Set-Content`, `Clear-Content`, `tee` or `Out-File` without
@@ -552,7 +553,30 @@ kinds of call:
   worker's hook ([scripts/no-image-kill.mjs](scripts/no-image-kill.mjs) on
   Claude Code, [`codex-hook.mjs`](../thegraph-herdr/scripts/codex-hook.mjs) on
   Codex, which reads an `apply_patch` call's files as a `Write`) holds this
-  rule and the kill rule, and no other.
+  rule and the kill rule, and no other;
+- a `Write`, `Edit` or `NotebookEdit` anywhere but the review's report path
+  and its own folder (#199). Which review makes the call is read from the subagent's own
+  transcript, whose first message is the `Agent` call's one line naming its
+  prompt file: the hook takes the call's `agent_id` and `transcript_path`,
+  reads `<transcript_path without .jsonl>/subagents/agent-<agent_id>.jsonl`
+  from its start, 64 KB and then four times as much each time, up to 4 MiB,
+  until its first user entry is whole
+  (where Claude Code 2.1.339 keeps a subagent's transcript; its hooks
+  documentation names `agent_id` and that folder, not the file's first line),
+  takes the first prompt file named in that message that is there, and only
+  where its last line is its end line. That file's *Your report's path* line
+  names the report, and the own folder is `<run folder>/<review>.<16 hex
+  digits>`, its end line's value. A path is judged where it lands, through
+  every link on the way, the report path and the own folder through their
+  parent folder's, so a link a review makes in its own folder, or makes its
+  folder or its report path, reaches nothing outside them; a relative path, one
+  with `..` in it and one through a link to nowhere are refused. Everything
+  else is refused, another
+  review's report, the run folder's own files, the reviewed repository and the
+  rest of the OS temp folder included, and so is every write whose agent,
+  transcript or prompt file cannot be read. A `thegraph-herdr` worker's hook
+  does not hold this rule, and a shell write outside the repository is not
+  this rule's (#196).
 
 The hook is set to block the call when it fails or times out, so a missing or
 broken script refuses rather than lets through, and so does a missing `node`
@@ -595,7 +619,7 @@ that file's text to that CLI itself (ADR-0102, amended for #114 and #164). Run i
 skill's folder:
 
 ```
-node <check-it>/scripts/check-it.mjs prompt <review> --issue <issue> [--issue-file <issue file>] --run-folder <run folder> --ledger <ledger>
+node <check-it>/scripts/check-it.mjs prompt <review> --issue <issue> [--issue-file <issue file>] --run-folder <run folder> --ledger <ledger> [--sheet <run sheet> [--child <child>]]
 ```
 
 - `<review>` is one of the names the script's usage lists (run it with no
@@ -614,6 +638,10 @@ node <check-it>/scripts/check-it.mjs prompt <review> --issue <issue> [--issue-fi
   against the text the caller confirmed, whether or not it can reach the
   tracker (#146). Pass it wherever it exists; without it the brief tells the
   review to read the tracker.
+- `--sheet`, and `--child` in a cluster, are the ones *Save each report*
+  gives `name`: the prompt names the path the review writes its report at,
+  where `name <review>` puts it, in the run folder where no run sheet is given,
+  and its own folder.
 - `<issue>` is the issue's reference, or the request where there is none; the
   run folder and the ledger are [`clean-it`'s](../clean-it/RULES.md), the run
   folder made before the first call (a direct `/check-it` makes its own).
@@ -636,10 +664,9 @@ prompt's end line is a review that did not read its brief**: it is run again
 from a new prompt file, and reported as not run where it cannot be, never as a
 pass. On a row the script runs, `run` checks this itself and saves no report
 without the line: it exits 4, as a run that did not finish, and the review
-falls back as that run would. For a review started with `Agent`, the caller
-checks the report it saved, before the report goes to the proving agent or
-into the findings report: the line `tail -n 1 <prompt file>` prints is in
-it, as `grep -F` finds it.
+falls back as that run would. For a review started with `Agent`, `saved <prompt file>` checks
+the report the review wrote (*Save each report*), before the report goes to
+the proving agent or into the findings report.
 
 The prompt is [reviewers/brief.md](reviewers/brief.md) filled in, the change
 named as `git diff HEAD` plus every untracked file not left out (below), each
@@ -725,7 +752,18 @@ usage the one list: the review's, `verify` for the verify check of (1),
 planned change the decision model reads. In
 `thegraph-herdr` the run sheet is the per-issue one; in a `thegraph` cluster
 the name takes `--child <child>`, the child's issue number as its `## Children`
-line names it, or its issue file's name. Then **re-run each command the
+line names it, or its issue file's name. **A review, or the decision model,
+started with `Agent` writes its own report there** (#199), since its prompt
+names that path when `prompt` is given the same `--sheet` and `--child`:
+the caller writes none of it, from the agent's message or from its
+notification, since three runs saved a review's report condensed that way,
+citations kept, not verbatim. Once the agent's notification has come,
+`node <check-it>/scripts/check-it.mjs saved <prompt file>` prints the report's
+path where the file is there and quotes its prompt's end line, and stops
+otherwise. **A missing file is a review that did not report**, run again or
+reported as not run as a report without its end line is (above). On a row the script runs, `run` saves the report from the
+run's own output. The caller writes `verify`, `findings`, `change` and
+`issue` itself. Then **re-run each command the
 reviewer's kept findings carry, and each passed finding's reproduction, before
 it goes into the report's first group**: a finding is a candidate until it was
 reproduced here. An *unproven* finding is carried to a person with what would
@@ -739,8 +777,9 @@ empty: measured on 2026-11-19 on Claude Code 2.1.328 (#92), it was still 0
 bytes after the agent had finished. The report arrives only in the task
 notification naming that agent, as its `<result>`. Any other check whose call returns
 before its report is the same case, the decision model's call at a confirm stop
-included. Wait for each report where it arrives, and
-save the report itself, never the launch receipt, as the file named above. The
+included. Wait for each one's notification, then read
+its report from the file the review wrote, through `saved`, never the launch
+receipt. The
 run does not move past the reviews, to the proving agent, the report, `sweep`
 or the result, until every check it started has its report read or is reported
 not run. **A check whose report never came back is reported as not run**: the

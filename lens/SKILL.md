@@ -33,8 +33,9 @@ before the report returns, its size in the report, a build inside the copy
 going with it, as
 [`clean-it`'s rules](../clean-it/RULES.md) say. The fork still has editing tools (a
 `disallowed-tools` key does not reach it, measured), so these sentences are what
-keep the pass read-only. The caller saves the report and re-opens every
-`CONFIRMED` citation before acting
+keep the pass read-only. Where the brief names a path for your report, save
+the report there, whole, as your last act, and return it (#199); otherwise the
+caller saves it. The caller re-opens every `CONFIRMED` citation before acting
 on it.
 
 ## Goal

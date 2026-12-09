@@ -220,7 +220,7 @@ keep-as-tab and close controls.
 **The reading carries each prose or code issue's reviews as one line.** Once an
 issue's ② is written, start `check-it`'s decision model on the issue and the two
 statements, with the prompt file `check-it`'s script writes for `pick-confirm`,
-handed by its path as its *Briefing the fresh agents* says, wait for its answer, and put its pick, the floor added, as one line
+handed by its path as its *Briefing the fresh agents* says, wait for its answer, which it writes itself at the path `name pick-confirm` gives against that issue's run sheet, read through `saved` as `check-it`'s *Save each report* says, and put its pick, the floor added, as one line
 in that issue's question that carries ②, as `check-it`'s *Choosing the reviews*
 says, which also says when it runs again. Nothing else about the reviews is
 asked. `check-it`'s table of each review's runner and model goes before the question

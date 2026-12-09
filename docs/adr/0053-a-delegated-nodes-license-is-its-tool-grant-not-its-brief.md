@@ -1,5 +1,11 @@
 # A delegated node's license is its tool grant, not its brief
 
+> **Amended for #199 on 2026-12-09.** The hook also covers `NotebookEdit`, and
+> refuses a review's `Write`, `Edit` or `NotebookEdit` anywhere but its own
+> report's path and its own folder, judged where the path lands: the review
+> saves its report itself, and the caller only reads it. A `thegraph-herdr`
+> worker does not run this rule.
+
 > **Amended for #147 on 2026-11-24.** The hook also refuses, wherever the
 > command runs, one that is not a read and has an argument naming a path
 > inside the reviewed repository.
