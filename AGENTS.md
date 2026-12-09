@@ -41,6 +41,12 @@ message, and history goes to the commit message.
 The refactoring standard is `docs/agents/refactoring.md`; `check-it`'s
 refactoring reviewer reads it.
 
+## Auditing against the current model
+
+`docs/agents/prompt-audit.md` holds how to run Claude Code's prompt-audit and
+harness-audit over this catalog, what to check before applying a hunk, and
+what each run so far found.
+
 ## Agent skills
 
 ### Issue tracker

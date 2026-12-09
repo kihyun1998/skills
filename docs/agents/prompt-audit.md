@@ -1,0 +1,59 @@
+# Auditing the skills and the harness against the current model
+
+Two audits in Claude Code's bundled `claude-api` skill check this catalog for
+text and code written for older models:
+
+- **prompt-audit** reads prompt text: `SKILL.md` files and their reference
+  files, `AGENTS.md`, reviewer briefs.
+- **harness-audit** reads the code around the model: `thegraph-herdr/scripts`,
+  `check-it/scripts`, the hooks, the model and effort each launch passes.
+
+## Running them
+
+```
+/doctor prompt-audit <scope>
+/claude-api prompt-audit <scope>
+/claude-api harness-audit <scope>
+```
+
+`/doctor prompt-audit` loaded the same `claude-api` prompt-audit in Claude
+Code 2.1.339. `<scope>` is the folders or files to audit, written in the
+request (`thegraph thegraph-herdr check-it ask-it read-it make-it`); with none,
+the whole working directory is the scope. The target model is the one the
+request names, else the session's model: name it where the files are read by
+another model, as the decision model runs on Haiku.
+
+**Neither audit edits by default.** Each returns a report (`file:line`,
+pattern, confidence, action) and a proposed diff, and applies it only where
+the request asks for the changes to be applied ("clean it up"). They run no
+project code and no model, so a finding marked `measure` needs real runs to
+settle.
+
+## Before applying a hunk
+
+Files outside the scope are neither read nor searched. A hunk that changes a
+rule leaves every other place that restates the rule as it was: search the
+whole repository for the changed phrase before committing. On 2026-12-09 the
+decision model's "yes where it cannot tell" was also written in `README.md`,
+`GLOSSARY.md` and ADR-0102, none of them in scope.
+
+A hunk that reverses a recorded decision is the person's call: the audit's
+guide proposes it anyway, and the ADR that recorded the decision is amended
+with it.
+
+## Runs so far
+
+- **2026-12-09, prompt-audit**, scope the six thegraph folders, target Opus
+  5.5. Four findings applied in `1c5eef1`; four flagged and left: the person's
+  list in `thegraph`'s *What holds everywhere* is scoped by category,
+  `thegraph-herdr` starts a worker for every issue, *Report only what you
+  verified* re-checks what a tool's output already shows, and a Windows-only
+  example path in `thegraph`.
+- **2026-12-09, harness-audit**, scope `thegraph-herdr/scripts` and
+  `check-it/scripts`, target Opus 5.5. No hunk. Left to measure: how often each review's
+  findings are fixed, on changes Opus 5.5 wrote (that day's run: security and
+  `comment-it` found nothing fixed, `lens` and the bug reviewer did); the review and worker
+  effort levels, which no sweep set; the 30-minute review limit, set from
+  Codex runs. Not measurable yet: no worker's or conductor's tokens are
+  recorded, so cost per finished issue cannot be computed. The Stop hook's
+  `turn ended` on every worker turn is #216.
