@@ -115,8 +115,10 @@ the floor is added to its pick (ADR-0102, amended for #112). It runs twice:
 [reviewers/decision-model.md](reviewers/decision-model.md)**, which the script
 puts in its prompt (its *At the confirm stop* section in `pick-confirm`'s
 only). It holds six questions, each answered yes or no with the lines that
-ground it, or the search that found nothing, **yes where it cannot tell**, then
-a `pick:` list with one line of reason for each review, picked or not.
+ground it, or the search that found nothing, an answer it could not settle
+marked `(could not tell: …)`, then a `pick:` list with one line of reason for
+each review, picked or not. At this skill's start no person sees the pick
+before the reviews run, so the result names each marked answer.
 
 **The floor is added after the pick, whatever the pick says**: the spec and
 rules reviewer (5) always runs, and the proving agent (11) runs whenever the
@@ -134,7 +136,8 @@ the result with the reviews', the confirm stop's from the run sheet or the
 brief.
 
 **The line in the reading question** names the reviews that will run, the floor
-included, and the path of the saved answer, for example: *reviews: the reviewer,
+included, each answer marked *could not tell* with the review it points to, and
+the path of the saved answer, for example: *reviews: the reviewer,
 the bug reviewer, `lens`, the proving agent (the decision model; answers in
 `….pick-confirm.md`); say which to add or remove*. **How the person's words
 read**: a review they name to add runs, one they name to remove is removed by

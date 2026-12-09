@@ -128,11 +128,10 @@ as they are.
     `Bash`, `PowerShell`, `Write` and `Edit`, with `<node>` the absolute path
     of the node running `worker.mjs`, since the PATH `hc` starts programs with
     need not hold it (a node installed by nvm on macOS is not on it, and the
-    hook then refuses every call, acra_client #915's run, 2026-12-07). It is
-    quoted, with forward slashes on Windows: Claude Code runs a hook command in
-    Git Bash, which drops an unquoted backslash and again refuses every call
-    (#191's run, 2026-12-08), and node's path there may hold a space
-    (`…\AppData\Local\Author Software\nvm\…`, justbig2 #12's run, 2026-12-08):
+    hook then refuses every call). It is quoted, with forward slashes on
+    Windows: Claude Code runs a hook command in Git Bash, which drops an
+    unquoted backslash and again refuses every call, and node's path there
+    may hold a space (`…\AppData\Local\Author Software\nvm\…`):
     ```json
     {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"hc send <$HC_TERMINAL_ID> 'turn ended'"}]}],"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit","hooks":[{"type":"command","command":"\"<node>\" \"$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs\"","onFailure":"block"}]}]}}
     ```
@@ -243,7 +242,7 @@ model changed included.
 | Route | What runs |
 |---|---|
 | **trivial** | nothing. It ended at step 2, said out loud |
-| **open decision** | `lens` over the options, in this session, then a person. A child on this route cannot proceed: stop there |
+| **open decision** | `lens` over the options, in a fresh agent this session starts as `thegraph`'s route table says, then a person. A child on this route cannot proceed: stop there |
 | **prose**, **code** | the worker loop, then `ask-it` |
 
 ### 4. The worker loop

@@ -2,7 +2,8 @@
 
 **Status:** accepted. Implements #91; amended for #86, #95, #97, #102, #105,
 #112 and #114, folded for #125 on 2026-11-23 into this one current record, and
-amended since for #140, #141, #146, #138, #149, #150, #158, #162, #164 and #178.
+amended since for #140, #141, #146, #138, #149, #150, #158, #162, #164 and #178,
+and on 2026-12-09 after a prompt audit (the decision model's unsettled answer).
 The amendment history is in git:
 `git log -p -- docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md`
 shows the record before the fold.
@@ -38,7 +39,7 @@ was decided, on what, and what would reopen it.
 - **A decision model picks the reviews** (#112). No review is asked per change.
   A Haiku 5.5 agent at `medium` answers six fixed questions about the change,
   each with the lines that ground the answer or the search that found nothing,
-  **yes where it cannot tell**, and picks the reviews with one line of reason
+  an answer it could not settle marked so, and picks the reviews with one line of reason
   each. It runs at the confirm stop on the planned change, its pick one line in
   the reading question that the person changes in words, and again at
   `check-it`'s start on the diff, where a review it adds is added unasked and
@@ -196,6 +197,12 @@ maintainer was shown:
   strength question (2026-11-20) had both been run; running one review too many
   costs less than missing one. It reverses the strength question's rejection of
   a Haiku layer, the maintainer's call reversed; it picks reviews, not models.
+  That ground first made an answer the model could not settle a yes. On
+  2026-12-09 the maintainer dropped that rule, shown a prompt audit of the
+  thegraph skills: an instruction to default to yes makes a current model pick
+  more than the change needs, and in that day's four-issue run five to seven of
+  the seven reviews ran on each issue. An unsettled answer is now marked and
+  shown to the person at the confirm stop, who adds the review there.
 - **For the runner** (#141): one trial of the bug prompt on `codex exec`
   (codex-cli 0.171.0, 2026-11-23, on the issue's decision comment): 60 s,
   136,205 input tokens (95,104 cached), 1,994 output, no bug reported; writes

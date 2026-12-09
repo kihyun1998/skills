@@ -529,10 +529,8 @@ what it was decided on has come up; a fact outside that is neither followed nor
 overridden but taken to the maintainer to reopen. *"Perfect"*
 is not *"maximally granular"*; it is the right grain.
 
-**Size the thinking, and never let it buy the proof.** Raise it for ambiguity,
-long chains of reasoning, an adversarial self-check; lower it for a bounded task
-against a settled contract. **No amount of it replaces a gate, a round trip, or a
-mutation that reddens.**
+**No amount of thinking replaces a gate, a round trip, or a mutation that
+reddens.**
 
 **Conformance is cumulative.** Full compliance with a large method is not written
 in one pass — start from the common case and grow the tail as real use breaks new
