@@ -259,7 +259,8 @@ leaves a gap: `claim` takes a changed file no other run folder claims, so a
 newcomer may claim a file the first run changed without claiming it, such as
 a lockfile a build rewrote, and that file then leaves the first run's change.
 Once a commit
-lands, the run releases the paths that commit named, `release --run-folder
+lands, the run releases the paths that commit named, for an issue's commit the
+paths `commit` printed after its hash, each quoted, `release --run-folder
 <run folder> <path> ...`, so the run beside it can take a file this run is done
 with. A refused claim stops the run: put the file and the refusal to the
 person, with the choices the refusal names where it names any. What `claim`
@@ -267,21 +268,19 @@ and `release` refuse, and what `check-it` then reads, is `check-it`'s
 (*Briefing the fresh agents*).
 
 **Every commit names its paths**, in every run, so a run that never asked takes
-none of another's files: the files the commit's change made, which for an
-issue's commit are those `check-it`'s `range --paths --run-folder <run folder>`
-prints, one per line. Take them first, `paths=$(node <check-it>/scripts/check-it.mjs
-range --paths --run-folder <run folder>)`, and where that exits non-zero add and
-commit nothing, since `git commit -- ` with no path commits everything staged,
-another session's files included; then `git add -- $paths` and `git commit -m
-<message> -- $paths`. The listing `range` prints without `--paths` is for
-people, and a file under its *Left out* is never the commit's. Where `--paths`
-stops on a path the shell or git would not pass whole, name the change's paths
-from the listing, each quoted, to `git --literal-pathspecs add -- …` and `git
---literal-pathspecs commit -m <message> -- …`, since quotes stop the shell
-splitting a name but not git reading it as a pattern. A file git does not track yet is refused by
-`git commit -- <path>` until it is added (git 2.50.1, tried 2026-11-23). Never
-`git add -A`, `git commit -a`, or a commit after a wide add. In the main tree,
-those paths are then released (*In the same tree*, above).
+none of another's files: the files the commit's change made. An issue's commit
+is made by `check-it`'s `commit`, with the message written to a file in the
+run folder first:
+`node <check-it>/scripts/check-it.mjs commit --run-folder <run folder> -F <message file>`.
+What it commits and prints is `check-it`'s (*Briefing the fresh agents*); where
+it exits non-zero it has made no commit. A commit
+`ask-it` makes names its own files, each quoted, to `git --literal-pathspecs
+add -- …` and `git --literal-pathspecs commit -m <message> -- …`, never with
+no path, since `git commit -- ` with no path commits everything staged, another
+session's files included, and adds a file git does not track yet first, since
+`git commit -- <path>` refuses it until it is added (git 2.50.1, tried
+2026-11-23). Never `git add -A`, `git commit -a`, or a commit after a wide add. In the main tree, those paths are then released (*In the same
+tree*, above).
 
 ## One issue, or a cluster
 

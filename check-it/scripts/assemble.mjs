@@ -1,4 +1,4 @@
-import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { CALLERS, RUNNERS, modelRefusal, route } from './runners.mjs';
@@ -44,6 +44,7 @@ const ALLOWED = {
   claim: ['repo', 'run-folder', 'take'],
   release: ['repo', 'run-folder'],
   range: ['repo', 'run-folder', 'paths'],
+  commit: ['repo', 'run-folder', 'file'],
   name: ['repo', 'sheet', 'run-folder', 'child'],
   verify: ['repo', 'covered', 'run-folder'],
   prompt: [...PROMPT_OPTIONS, 'sheet', 'child'],
@@ -80,8 +81,18 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 less those the run folder's record shows unchanged since it was made
                                 (unless this run claimed them with --take), and less the files a claim
                                 in a run folder named *.made beside <dir> names; with --paths, only
-                                the change's paths, one per line, for git add -- $(...); it stops on a
-                                path the shell or a git pathspec would not pass whole
+                                the change's paths, one per line, for reading; it stops on a path the
+                                shell or a git pathspec would not pass whole
+  commit --run-folder <dir> -F <file>
+                                commits the change, the paths range --paths selects and only those:
+                                adds its untracked files, then commits its paths, each passed to git as
+                                its own argument with literal pathspecs, so a name with a space, [, ],
+                                * or ? goes through, and anything else already staged stays staged and
+                                out of the commit; the message is read from <file>, as git commit -F
+                                reads it, and a message file that is one of the change's paths stops it.
+                                Prints the commit's hash, then each path it committed on a line of its
+                                own, the paths release takes. On an empty change, or where git fails,
+                                it makes no commit, leaves the untracked files untracked and says why
   name <report> (--sheet <run sheet> | --run-folder <dir>) [--child <issue>]
                                 where a report is saved; <report> is one of
                                 ${REPORTS.join(', ')}
@@ -125,6 +136,7 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
 `;
 
 const FLAGS = new Set(['--paths', '--unverified']);
+const SHORT = new Map([['-F', '--file']]);
 const VALUED = new Set(Object.values(ALLOWED).flat().map((key) => `--${key}`).filter((arg) => !FLAGS.has(arg)));
 const REPEATED = new Set(['--covered', '--findings', '--take']);
 
@@ -132,14 +144,15 @@ export function parseArgs(argv) {
   const positional = [];
   const opts = {};
   for (let i = 0; i < argv.length; i++) {
-    const arg = argv[i];
+    const given = argv[i];
+    const arg = SHORT.get(given) ?? given;
     if (FLAGS.has(arg)) {
       const key = arg.slice(2);
       if (key in opts) fail(`${arg} is given twice`);
       opts[key] = true;
     } else if (VALUED.has(arg)) {
       const value = argv[++i];
-      if (value === undefined || value === '') fail(`${arg} needs a value`);
+      if (value === undefined || value === '') fail(`${given} needs a value`);
       const key = arg.slice(2);
       if (REPEATED.has(arg)) (opts[key] ??= []).push(value);
       else if (key in opts) fail(`${arg} is given twice`);
@@ -428,12 +441,37 @@ const notEmpty = ({ tracked, untracked, leftOut = [], leftOutTracked = [], recor
 
 const UNSAFE = /[\s\u0000-\u001f\u007f*?[\\]|^:/;
 
-export function pathsOnly(files) {
+const changePaths = (files) => {
   notEmpty(files);
-  const paths = [...files.tracked, ...files.untracked];
+  return [...files.tracked, ...files.untracked];
+};
+
+export function pathsOnly(files) {
+  const paths = changePaths(files);
   const bad = paths.filter((p) => UNSAFE.test(p));
-  if (bad.length) fail(`${bad.map(shown).join(', ')} would not pass whole through the shell's word splitting or a git pathspec, so --paths prints none: name the change's files from range's listing, each quoted, to git --literal-pathspecs add and commit`);
+  if (bad.length) fail(`${bad.map(shown).join(', ')} would not pass whole through the shell's word splitting or a git pathspec, so --paths prints none: commit the change with commit --run-folder <dir> -F <file>, which passes every name whole`);
   return `${paths.join('\n')}\n`;
+}
+
+export function commitChange(repo, files, message, deps) {
+  const paths = changePaths(files);
+  const asPath = relative(repo, message).split(sep).join('/');
+  if (paths.includes(asPath)) fail(`the message file ${message} is ${shown(asPath)}, one of the change's paths, so it would be committed: write it outside the repository, in the run folder`);
+  const literal = (args) => deps.git(repo, ['--literal-pathspecs', ...args]);
+  if (files.untracked.length) literal(['add', '--', ...files.untracked]);
+  try {
+    literal(['commit', '--quiet', '-F', message, '--only', '--', ...paths]);
+  } catch (err) {
+    if (!files.untracked.length) throw err;
+    try {
+      literal(['rm', '--cached', '--force', '--quiet', '--', ...files.untracked]);
+    } catch (undo) {
+      throw new CheckItError(`${err.message}\nand the files it added stay staged: ${undo.message}`);
+    }
+    throw err;
+  }
+  const hash = deps.git(repo, ['rev-parse', 'HEAD']).trim();
+  return `${[hash, ...paths].join('\n')}\n`;
 }
 
 export function listing(files) {
@@ -817,6 +855,15 @@ export function run(argv, deps) {
       const repo = repoRoot(opts, deps);
       const files = changeIn(repo, opts, deps);
       return opts.paths ? pathsOnly(files) : `${listing(files)}\n`;
+    }
+    case 'commit': {
+      extra(0);
+      if (!opts['run-folder']) fail('commit needs --run-folder <dir>, whose record and claims decide which files are the change');
+      if (!opts.file) fail('commit needs -F <file>, the file the commit message is read from');
+      const message = resolve(deps.cwd, opts.file);
+      if (!deps.isFile(message)) fail(`the message file ${message} is not a file`);
+      const repo = repoRoot(opts, deps);
+      return commitChange(repo, changeIn(repo, opts, deps), message, deps);
     }
     case 'name': {
       extra(1);

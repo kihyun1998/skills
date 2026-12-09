@@ -187,7 +187,7 @@ test('a record made before the change leaves out the untracked files unchanged s
   assert.match(all.stdout, /- `\.DS_Store` \(untracked\)/);
 });
 
-test('a tracked file modified before the run is left out while its diff is unchanged, claim refuses it until taken, and --paths stages only the change', () => {
+test('a tracked file modified before the run is left out while its diff is unchanged, claim refuses it until taken, and --paths prints only the change', () => {
   const tree = join(scratch, 'pre-tree');
   const folder = join(scratch, 'pre-run');
   mkdirSync(tree);
@@ -226,9 +226,6 @@ test('a tracked file modified before the run is left out while its diff is uncha
   const paths = call(here, ['range', '--run-folder', folder, '--paths'], tree);
   assert.equal(paths.status, 0, paths.stderr);
   assert.equal(paths.stdout, 'mine.c\n');
-  git(tree, 'add', '--', ...paths.stdout.trim().split('\n'));
-  assert.equal(git(tree, 'diff', '--cached', '--name-only'), 'mine.c\n');
-  git(tree, 'reset', '-q');
 
   writeFileSync(join(tree, 'pre.c'), 'int pre = 2; /* edited during the run */\n');
   assert.equal(call(here, ['range', '--run-folder', folder, '--paths'], tree).stdout, 'mine.c\npre.c\n');
@@ -381,6 +378,167 @@ test('a file committed and released can be claimed by the run beside it, and one
   assert.deepEqual(JSON.parse(readFileSync(join(first, 'check-it.claimed.json'), 'utf8')).files, ['b.c']);
   const taken = call(here, ['claim', '--run-folder', second, 'a.c'], tree);
   assert.equal(taken.status, 0, taken.stderr);
+});
+
+const commitTree = (name, files) => {
+  const tree = join(scratch, `commit-${name}`);
+  const folder = join(scratch, `commit-${name}-run`);
+  mkdirSync(folder, { recursive: true });
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(tree, path)), { recursive: true });
+    writeFileSync(join(tree, path), text);
+  }
+  git(tree, 'init', '-q');
+  git(tree, 'add', '.');
+  git(tree, 'commit', '-q', '-m', 'base');
+  const message = join(folder, 'message.txt');
+  writeFileSync(message, `the change\n\nCloses #7\n`);
+  const head = () => git(tree, 'rev-parse', 'HEAD').trim();
+  const committed = () => git(tree, 'show', '--name-only', '--no-renames', '--format=', 'HEAD').trim().split('\n').sort();
+  const commit = (extra = []) => call(here, ['commit', '--run-folder', folder, '-F', message, ...extra], tree, gitEnv);
+  return { tree, folder, message, head, committed, commit };
+};
+
+const gitEnv = { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'commit.gpgsign', GIT_CONFIG_VALUE_0: 'false' };
+
+test('commit commits a tracked and an untracked file, exactly those two, with the message from -F, and prints the hash', () => {
+  const c = commitTree('pair', { 'a.c': 'int a;\n', 'b.c': 'int b;\n' });
+  writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');
+  writeFileSync(join(c.tree, 'new.c'), 'int fresh;\n');
+  const r = c.commit();
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, `${c.head()}\na.c\nnew.c\n`);
+  assert.deepEqual(c.committed(), ['a.c', 'new.c']);
+  assert.equal(git(c.tree, 'log', '-1', '--format=%B').trimEnd(), 'the change\n\nCloses #7');
+  assert.equal(git(c.tree, 'status', '--porcelain'), '');
+});
+
+test('commit passes a path with [ ], a space, * or ? whole, and a move and a deletion with it', () => {
+  const route = 'src/app/x/[family]/page.tsx';
+  const c = commitTree('glob', { [route]: 'one\n', 'src/app/x/f/page.tsx': 'other\n', 'old.c': 'int o;\n', 'gone.c': 'int g;\n' });
+  writeFileSync(join(c.tree, 'src/app/x/f/page.tsx'), 'other, another session\n');
+  assert.equal(call(here, ['record', '--run-folder', c.folder], c.tree).status, 0);
+  writeFileSync(join(c.tree, route), 'two\n');
+  writeFileSync(join(c.tree, 'a b.c'), 'int s;\n');
+  const odd = process.platform === 'win32' ? [] : ['star*.c', 'q?.c'];
+  for (const p of odd) writeFileSync(join(c.tree, p), 'x\n');
+  git(c.tree, 'mv', 'old.c', 'new.c');
+  rmSync(join(c.tree, 'gone.c'));
+  const r = c.commit();
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(c.committed(), ['a b.c', 'gone.c', 'new.c', 'old.c', route, ...odd].sort());
+  assert.equal(git(c.tree, 'show', 'HEAD:src/app/x/f/page.tsx'), 'other\n');
+  assert.equal(git(c.tree, 'status', '--porcelain'), ' M src/app/x/f/page.tsx\n');
+});
+
+test('commit prints each path it committed after the hash, one per line, and release takes them', () => {
+  const c = commitTree('release', { 'a.c': 'int a;\n', 'b.c': 'int b;\n' });
+  assert.equal(call(here, ['record', '--run-folder', c.folder], c.tree).status, 0);
+  assert.equal(call(here, ['claim', '--run-folder', c.folder, 'a.c', 'src/[id].c'], c.tree).status, 0);
+  writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');
+  mkdirSync(join(c.tree, 'src'));
+  writeFileSync(join(c.tree, 'src', '[id].c'), 'int id;\n');
+  const r = c.commit();
+  assert.equal(r.status, 0, r.stderr);
+  const [hash, ...paths] = r.stdout.trimEnd().split('\n');
+  assert.equal(hash, c.head());
+  assert.deepEqual(paths, ['a.c', 'src/[id].c']);
+  const released = call(here, ['release', '--run-folder', c.folder, ...paths], c.tree);
+  assert.equal(released.status, 0, released.stderr);
+  assert.deepEqual(JSON.parse(readFileSync(join(c.folder, 'check-it.claimed.json'), 'utf8')).files, []);
+});
+
+test('commit stops before staging when the message file is one of the change\'s paths', () => {
+  const c = commitTree('inside', { 'a.c': 'int a;\n' });
+  const before = c.head();
+  writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');
+  writeFileSync(join(c.tree, 'msg.txt'), 'the change\n');
+  const r = call(here, ['commit', '--run-folder', c.folder, '-F', 'msg.txt'], c.tree, gitEnv);
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /^check-it: the message file .*msg\.txt is `msg\.txt`, one of the change's paths, so it would be committed: write it outside the repository, in the run folder\n$/);
+  assert.equal(c.head(), before);
+  assert.equal(git(c.tree, 'status', '--porcelain'), ' M a.c\n?? msg.txt\n');
+});
+
+test('commit leaves a file another session staged, there before the run, staged and out of the commit', () => {
+  const c = commitTree('staged', { 'a.c': 'int a;\n', 'theirs.c': 'int t;\n' });
+  writeFileSync(join(c.tree, 'theirs.c'), 'int t = 1; /* another session */\n');
+  assert.equal(call(here, ['record', '--run-folder', c.folder], c.tree).status, 0);
+  writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');
+  git(c.tree, 'add', 'theirs.c');
+  const r = c.commit();
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(c.committed(), ['a.c']);
+  assert.equal(git(c.tree, 'status', '--porcelain'), 'M  theirs.c\n');
+});
+
+test('commit leaves out every file range lists under Left out: there before the run and unchanged, or claimed by another run', () => {
+  const c = commitTree('left', { 'a.c': 'int a;\n', 'pre.c': 'int p;\n', 'theirs.c': 'int t;\n' });
+  writeFileSync(join(c.tree, 'pre.c'), 'int p = 1;\n');
+  writeFileSync(join(c.tree, 'notes.md'), 'mine\n');
+  assert.equal(call(here, ['record', '--run-folder', c.folder], c.tree).status, 0);
+  const other = join(scratch, 'commit-left-other.made');
+  mkdirSync(other);
+  assert.equal(call(here, ['claim', '--run-folder', other, 'theirs.c'], c.tree).status, 0);
+  writeFileSync(join(c.tree, 'theirs.c'), 'int t = 1;\n');
+  writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');
+  writeFileSync(join(c.tree, 'b.c'), 'int b;\n');
+  const r = c.commit();
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(c.committed(), ['a.c', 'b.c']);
+  assert.equal(git(c.tree, 'status', '--porcelain'), ' M pre.c\n M theirs.c\n?? notes.md\n');
+});
+
+test('commit on an empty change, without a run folder, or without a message file makes no commit and says why', () => {
+  const c = commitTree('empty', { 'a.c': 'int a;\n' });
+  const before = c.head();
+  const empty = c.commit();
+  assert.equal(empty.status, 1);
+  assert.equal(empty.stdout, '');
+  assert.match(empty.stderr, /^check-it: the diff is empty: git diff HEAD and git ls-files --others --exclude-standard print nothing\n$/);
+  writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');
+  const bare = call(here, ['commit', '-F', c.message], c.tree, gitEnv);
+  assert.equal(bare.status, 1);
+  assert.match(bare.stderr, /^check-it: commit needs --run-folder <dir>/);
+  const unnamed = call(here, ['commit', '--run-folder', c.folder], c.tree, gitEnv);
+  assert.equal(unnamed.status, 1);
+  assert.match(unnamed.stderr, /^check-it: commit needs -F <file>/);
+  const missing = call(here, ['commit', '--run-folder', c.folder, '-F', join(c.folder, 'none.txt')], c.tree, gitEnv);
+  assert.equal(missing.status, 1);
+  assert.match(missing.stderr, /^check-it: the message file .*none\.txt is not a file/);
+  assert.equal(c.head(), before);
+  assert.equal(git(c.tree, 'status', '--porcelain'), ' M a.c\n');
+});
+
+test('commit where a hook refuses after changing a new file gives the hook\'s reason and leaves that file untracked', () => {
+  const c = commitTree('hook', { 'a.c': 'int a;\n' });
+  const before = c.head();
+  const hook = join(c.tree, '.git', 'hooks', 'pre-commit');
+  writeFileSync(hook, '#!/bin/sh\necho more >> new.c\necho "pre-commit: refusing" >&2\nexit 1\n');
+  chmodSync(hook, 0o755);
+  writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');
+  writeFileSync(join(c.tree, 'new.c'), 'int fresh;\n');
+  const r = c.commit();
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /^check-it: git --literal-pathspecs commit .* failed in .*:[\s\S]*\npre-commit: refusing\n$/);
+  assert.equal(c.head(), before);
+  assert.equal(git(c.tree, 'status', '--porcelain'), ' M a.c\n?? new.c\n');
+});
+
+test('commit where git refuses makes no commit, gives git\'s reason, and leaves the untracked files untracked', () => {
+  const c = commitTree('refused', { 'a.c': 'int a;\n' });
+  const before = c.head();
+  writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');
+  writeFileSync(join(c.tree, 'new.c'), 'int fresh;\n');
+  writeFileSync(c.message, '\n');
+  const r = c.commit();
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /^check-it: git --literal-pathspecs commit .* failed in .*:[\s\S]*\nAborting commit due to empty commit message\.\n$/);
+  assert.equal(c.head(), before);
+  assert.equal(git(c.tree, 'status', '--porcelain'), ' M a.c\n?? new.c\n');
 });
 
 function fakeCodex(name, script) {

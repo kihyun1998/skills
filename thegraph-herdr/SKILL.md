@@ -403,7 +403,7 @@ You are the worker for one issue of a /thegraph-herdr run.
 
 Conductor terminal: <conductor>
 Repo: <the run's tree, as an absolute path: the main tree, or the run's worktree>
-Claims: <"no: the run works in its own worktree", or, in the main tree, "yes: before writing a file, claim it with node <check-it>/scripts/check-it.mjs claim --run-folder <run folder> <path>, and once your commit lands release its paths with release --run-folder <run folder> <path> ...; a refused claim is a question for the person, with the choices its message names">
+Claims: <"no: the run works in its own worktree", or, in the main tree, "yes: before writing a file, claim it with node <check-it>/scripts/check-it.mjs claim --run-folder <run folder> <path>, and once your commit lands release the paths commit printed after its hash, each quoted, with release --run-folder <run folder> <path> ...; a refused claim is a question for the person, with the choices its message names">
 Issue: <address> — <title>
 Route: <prose or code>
 Stand-ins: <the value of the run sheet's stand-ins line>
@@ -429,12 +429,10 @@ not wait for their turn, What holds everywhere, Habits.
 
 Call make-it, then check-it. The reading is confirmed: read-it and its stop are
 done. Each review check-it starts, and its decision model, is handed its prompt
-by path, as check-it's *Briefing the fresh agents* says. Commit locally when check-it passes, naming the paths as thegraph's
-*Every commit names its paths* says: those
-`node <check-it>/scripts/check-it.mjs range --paths --run-folder <run folder>`
-prints, taken first, with nothing added or committed where it exits non-zero,
-never `git add -A` or `git commit -a`, and never the files under *Left out*
-in range's listing. The message closes the issue: for a
+by path, as check-it's *Briefing the fresh agents* says. Commit locally when check-it passes, as thegraph's
+*Every commit names its paths* says: write the message to a file in the run folder and run
+`node <check-it>/scripts/check-it.mjs commit --run-folder <run folder> -F <message file>`.
+Never `git add -A` or `git commit -a`. The message closes the issue: for a
 GitHub issue a `Closes #<number>` line; for an issue file, its `Status:` line
 changed in the same commit. The push, and everything written to a tracker,
 belong to the conductor.

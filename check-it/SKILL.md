@@ -671,11 +671,17 @@ the proving agent or into the findings report.
 The prompt is [reviewers/brief.md](reviewers/brief.md) filled in, the change
 named as `git diff HEAD` plus every untracked file not left out (below), each
 file listed (`range --run-folder <run folder>` prints the list; with `--paths`
-it prints only the change's paths, one per line, for a commit to name them,
-`git add -- $(… range --paths --run-folder <run folder>)`, and stops on an
+it prints only the change's paths, one per line, for reading, and stops on an
 empty change and on a path the shell's word splitting or a git pathspec would
-not pass whole, naming it, so those are named to `git --literal-pathspecs`;
-`thegraph` holds how a commit takes them), then the
+not pass whole, naming it. `commit --run-folder <run folder> -F <message file>`
+commits those same paths and no other: it adds the untracked ones and commits
+them all, each handed to git as one argument with literal pathspecs, so any
+name goes through and what else is staged stays staged and out of the commit;
+it prints the commit's hash and then each path it committed, one per line, the
+paths `release` (below) takes. A message file that is one of the change's
+paths stops it before anything is staged, since it would be committed; on an
+empty change or a git failure it makes no commit, leaves the untracked files
+untracked and says why. `thegraph` holds when a commit is made), then the
 review's own part (*Each review's own brief*), each file's title kept and the paragraph after it, for its maintainers, left out.
 `lens`'s and `comment-it`'s carry their skill's folder as an absolute path,
 since a body's links do not resolve from the agent's own folder.

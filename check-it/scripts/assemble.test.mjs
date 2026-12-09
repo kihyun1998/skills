@@ -811,13 +811,37 @@ test('range --paths on an empty change stops, so git commit -- with no path neve
   throwsCheck(() => run(['range', '--run-folder', '/work/run', '--paths'], left.deps), /the diff is empty/);
 });
 
+test('commit whose rollback fails too gives the commit\'s reason first and then why the files it added stay staged', () => {
+  const { deps, calls } = fakeDeps({ tracked: ['a.js'], untracked: ['new.js'], onDisk: ['m.txt'] });
+  const git = deps.git;
+  deps.git = (dir, args) => {
+    if (args[0] !== '--literal-pathspecs') return git(dir, args);
+    calls.push({ dir, args });
+    if (args[1] === 'add') return '';
+    if (args[1] === 'commit') throw new CheckItError('git commit failed: HOOK SAID NO');
+    throw new CheckItError('git rm failed: INDEX LOCKED');
+  };
+  throwsCheck(() => run(['commit', '--run-folder', '/work/run', '-F', join(REPO, 'm.txt')], deps), /^git commit failed: HOOK SAID NO\nand the files it added stay staged: git rm failed: INDEX LOCKED$/);
+  assert.deepEqual(calls.filter((c) => c.args[0] === '--literal-pathspecs').map((c) => c.args.slice(1, 3)), [['add', '--'], ['commit', '--quiet'], ['rm', '--cached']]);
+});
+
+test('commit takes its message file as -F or --file, and no other command takes one', () => {
+  const { deps, calls } = fakeDeps({ tracked: ['a.js'] });
+  throwsCheck(() => run(['commit', '--run-folder', '/work/run', '-F'], deps), /^-F needs a value$/);
+  throwsCheck(() => run(['commit', '--run-folder', '/work/run', '-F', 'm.txt', '--file', 'm.txt'], deps), /^--file is given twice$/);
+  throwsCheck(() => run(['range', '-F', 'm.txt'], deps), /^range takes no --file$/);
+  throwsCheck(() => run(['commit', '--run-folder', '/work/run', '-F', 'm.txt', 'extra'], deps), /^commit takes no arguments, given: extra$/);
+  throwsCheck(() => run(['commit', '--run-folder', '/work/run', '--file', 'm.txt'], deps), /^the message file .*m\.txt is not a file$/);
+  assert.deepEqual(calls, []);
+});
+
 test('range --paths stops on a path the shell would split or glob, or a git pathspec would read as a pattern or magic, naming each', () => {
   for (const bad of ['a b.c', 'tab\there', 'line\nbreak', 'star*.c', 'q?.c', '[x].c', ':(exclude)x', 'back\\slash', 'bell\u0007']) {
     const { deps } = fakeDeps({ tracked: ['ok.c'], untracked: [bad] });
     throwsCheck(() => run(['range', '--paths'], deps), /would not pass whole through the shell's word splitting or a git pathspec, so --paths prints none/);
   }
   const { deps } = fakeDeps({ tracked: ['a b.c', 'ok.c', 'q?.c'] });
-  throwsCheck(() => run(['range', '--paths'], deps), /^`a b\.c`, `q\?\.c` would not pass/);
+  throwsCheck(() => run(['range', '--paths'], deps), /^`a b\.c`, `q\?\.c` would not pass .*: commit the change with commit --run-folder <dir> -F <file>, which passes every name whole$/);
   assert.equal(run(['range', '--paths'], fakeDeps({ untracked: ['a:b.c', "it's-(1)+&.c", 'x/-y.c', 'ä.c'] }).deps), "a:b.c\nit's-(1)+&.c\nx/-y.c\nä.c\n");
 });
 
