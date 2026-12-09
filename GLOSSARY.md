@@ -331,7 +331,8 @@ _Avoid_: finding vote (the name before it was decided to reproduce rather than v
 The fresh agent [`check-it`](check-it/) starts to pick its reviews, on Haiku 5.5 from
 Claude Code and on Codex from Codex (#158). It
 answers six fixed questions about the change, each with the lines that ground the
-answer and an answer it could not settle marked so, then picks the reviews with one line of
+answer and an answer it could not settle marked so and put to the person
+before the reviews run, then picks the reviews with one line of
 reason each, from
 [`check-it/reviewers/decision-model.md`](check-it/reviewers/decision-model.md).
 It runs once, at `check-it`'s start, on the real diff; a review the person

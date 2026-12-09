@@ -105,18 +105,27 @@ from the diff as it then stands, the person's words still holding.
 [reviewers/decision-model.md](reviewers/decision-model.md)**, which the script
 puts in its prompt. It holds six questions, each answered yes or no with the lines that
 ground it, or the search that found nothing, an answer it could not settle
-marked `(could not tell: …)`, then a `pick:` list with one line of reason for
-each review, picked or not. No person sees the pick before the reviews run,
-so the result names each marked answer with the review it points to.
+marked `(could not tell: …)` with what is unclear and why, then a `pick:` list
+with one line of reason for each review, picked or not.
+
+**An answer it could not settle goes to the person before any review runs.**
+Every marked answer goes into one question: for each, what is unclear and why,
+the review it points to, and the decision model's answer as the
+recommendation, with its reason. It is put as *One report, one question* puts
+its question: through the conductor in a `thegraph-herdr` worker, directly
+anywhere else. The person's answer decides those reviews, and the result names
+it. A pick with no marked answer asks nothing.
 
 **The floor is added after the pick, whatever the pick says**: the spec and
 rules reviewer (5) always runs, and the proving agent (11) runs whenever the
 refactoring, bug, security or `lens` reviewer runs, or the spec and rules
 reviewer or `comment-it` runs on Codex (#141). Only the person removes a
-floor review, in words (above). **The answer is read for gaps**: a question left unanswered, or answered
-no with neither a line nor a search grounding it, is read as yes, and the review it points to is added with that as its reason; a
-review the `pick:` list leaves out is read as picked. A call that returns no
-answer, or fails, picks every review, and the result says so.
+floor review, in words (above). **The answer is read for gaps**, and a gap is
+never filled with a guess: a question left unanswered, an answer with neither a
+line nor a search grounding it, or a review the `pick:` list leaves out runs
+the decision model once more, started as before. Where a gap is still there, or a call returns no answer or fails, the person
+is asked, as for an answer it could not settle, which reviews run: each gap
+with the review it points to, and the call's failure as it was reported.
 
 **The decision model writes its answer** where *Save each report* names it,
 as a review writes its report, and the caller reads it through `saved`. Its cost line goes in

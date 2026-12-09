@@ -41,7 +41,8 @@ was decided, on what, and what would reopen it.
   A Haiku 5.5 agent at `medium` answers six fixed questions about the change,
   each with the lines that ground the answer or the search that found nothing,
   an answer it could not settle marked so, and picks the reviews with one line of reason
-  each. It runs once, at `check-it`'s start, on the diff. At the confirm stop
+  each. A marked answer, or a gap left after one more run, goes to the person
+  before any review runs; nothing unsettled is filled with a guess. It runs once, at `check-it`'s start, on the diff. At the confirm stop
   nothing about the reviews is asked; a review the person adds or removes there
   in words holds whatever the pick says.
 - **The floor** (#112): the spec and rules reviewer always runs, and the
@@ -201,8 +202,13 @@ maintainer was shown:
   2026-12-09 the maintainer dropped that rule, shown a prompt audit of the
   thegraph skills: an instruction to default to yes makes a current model pick
   more than the change needs, and in that day's four-issue run five to seven of
-  the seven reviews ran on each issue. An unsettled answer is now marked and
-  named in the result with the review it points to. The same day the
+  the seven reviews ran on each issue. An unsettled answer is now marked with
+  what is unclear and why, and put to the person before the reviews run, the
+  model's answer as the recommendation: a guess either way costs a review run
+  for nothing or a review missed, and a question costs one stop. For the same
+  reason a malformed answer no longer reads as yes and a failed call no longer
+  runs every review: the decision model runs once more, then the person is
+  asked. How often it cannot tell is not measured yet. The same day the
   maintainer dropped the pick at the confirm stop, which ran on the planned
   change before anything was written: the start, on the diff, could only add
   to it, so a review the plan suggested and the diff did not need still ran.
