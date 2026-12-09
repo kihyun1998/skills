@@ -1,7 +1,7 @@
 ---
 name: make-it
-requires: [ki-tdd, design-it, encode-it]
-description: "Write the change, test-first where it compiles or runs. Use as the writing step of `thegraph`, after `read-it` has named a route."
+requires: [ki-tdd, ki-writing-for-agents, design-it, encode-it]
+description: "Write the change, test-first where it alters what code does. Use as the writing step of `thegraph`, after `read-it` has named a route."
 ---
 
 # make-it — write the change
@@ -27,16 +27,35 @@ When the change adds a check that stops a repeated mistake (a structure, a type,
 a lint or a test), call `encode-it`: the level, the message and the proof on the
 past mistake are its.
 
+## Prose an agent reads
+
+When the change writes or edits a skill, an agent definition, or an instruction
+file agents read (`AGENTS.md`, `CLAUDE.md`), call `ki-writing-for-agents` before
+writing it: how such prose is shaped is its. A skill that also carries scripts
+takes the test section below for those scripts as well.
+
 ## Tests
 
-**Where the change compiles or runs, call `ki-tdd`** — what a good test is, where
-seams go, and the anti-patterns are all its. **Confirm the seams before writing
-the first test**, which is `ki-tdd`'s own bar and the one most often skipped.
+**Where the change alters what code does** — a new behaviour, or a bug fixed —
+call `ki-tdd`: what a good test is, where seams go, and the anti-patterns are
+all its. **Where it changes code without changing what it does** — a rename, a
+move, a refactoring the existing tests already cover, a message's wording no
+test asserts — no test is written: run the tests that cover the changed code,
+and name them in what the step hands on. Where none covers it, that is carried,
+not filled with a test written for the occasion.
 
-Drive it **one behaviour at a time**. Take side effects — ports, clock,
-clipboard, scroll, DOM, IPC — through **injected seams**, and assert against
-*structural* types the real thing already satisfies. The logic under test depends
-on no infrastructure, which is the whole reason it can be tested at a seam at all.
+**The seams were confirmed at the confirm stop**, in `read-it`'s ②, which names
+the seams a behaviour change's tests go at. A test goes at a seam confirmed
+there, or at one an existing test already tests through; that meets `ki-tdd`'s
+bar of confirming seams with the person, and nothing is asked again here. A
+seam neither covers is a question for the person, put as `thegraph`'s *What
+holds everywhere* says.
+
+Drive it **one behaviour at a time**, one test per behaviour the change alters.
+Take side effects — ports, clock, clipboard, scroll, DOM, IPC — through
+**injected seams**, and assert against *structural* types the real thing already
+satisfies. The logic under test depends on no infrastructure, which is the whole
+reason it can be tested at a seam at all.
 
 **Where a property, a fuzz target or a kept-input corpus already covers the code
 being changed, the change extends it**: a new input class gets a property case or
@@ -50,24 +69,27 @@ input or the property case the lane can take, say that the case was not watched
 failing and the lane was not run, and never report it as run.
 
 **Then watch every test you write or change fail**, and every fixture, golden,
-snapshot and guard. This is the one thing `ki-tdd` does not do: **a green from a
-test nobody ever watched fail is not evidence.**
+snapshot and guard. This is the one thing `ki-tdd` does not do, and the one
+thing `check-it`'s reviews cannot do for it, since they read the test rather
+than run it against the code without the change: **a green from a test nobody
+ever watched fail is not evidence.**
 
-- **Name the assertion first**: which one should go red, before mutating.
+- **Name the assertion first**: which one should go red.
 - **Turn the change off and run.** The named assertion reddens, and for the
   right reason: assert the side conditions too, such as the callback that must
   **not** fire, the exact count and the resulting state. A single positive
-  assertion can be made true by a bug.
-- **Mutate the predicate, not only the placement**: a moved guard and a wrong
-  guard are different mutations.
-- **Confirm the mutation landed** before reading the count. An edit you did not
-  see take is not a mutation.
+  assertion can be made true by a bug. Where it stays green, **confirm the edit
+  that turned the change off landed** before reading anything into it ([ADR-0035](../docs/adr/0035-a-mutation-is-confirmed-to-have-landed.md)).
 - **Restore, and re-run the baseline in the same pass**. It must be green
   again.
-- Never loosen the target to make a mutation redden. **A mutation that survives
-  is a finding:** name which of the five patterns below it is, report the root
-  and the cheapest assertion that closes it, and add that assertion before
-  fixing anything else.
+
+**Where the change adds or alters a condition** — a guard, a branch, a
+comparison, a filter — turning it off is not enough, since a moved guard and a
+wrong guard are different mutations. **Mutate the predicate itself** as well,
+confirm that mutation landed before reading the count, and restore. Never loosen
+the target to make a mutation redden. **A mutation that survives is a finding:**
+name which of the five patterns below it is, report the root and the cheapest
+assertion that closes it, and add that assertion before fixing anything else.
 
 | Pattern | What happened | The repair |
 |---|---|---|
@@ -92,12 +114,12 @@ nothing to redden, and none of the above applies. Everything below still does.
 
 ## The rhythm
 
-**Typecheck and run the nearby tests often. Run the whole suite once, at the
-end.**
+**Typecheck and run the nearby tests often. The whole suite is not run here**:
+`check-it` runs it first thing, as its gates (1), on the tree this step leaves.
+Running it at this step's end too runs the same suite twice on the same tree.
 
-The full suite at every step is slow enough that it stops being run. The full
-suite only at the end means an hour of work discovers its problems all at once,
-which is when they are hardest to attribute to anything.
+The full suite at every step is slow enough that it stops being run; the nearby
+tests are what keeps a problem attributable to the edit that made it.
 
 ## What a run leaves
 

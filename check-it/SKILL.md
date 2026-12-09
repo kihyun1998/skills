@@ -27,12 +27,12 @@ person picks which findings are fixed (*One report, one question*).
 | 8 | What did it leave out or do differently from its siblings and the prior art | `lens`, a fresh agent given its skill's body | picked | picked |
 | 9 | Do the new comments and lint suppressions keep the repository's comment rule | `comment-it`, a fresh agent given its skill's body | picked | picked |
 | 10 | Will it get slower | `benchmark.md`, when it applies | the change adds state, loops, or I/O | — |
-| 11 | Which findings of 4, 6, 7 and 8 hold, and of 5 and 9 where they ran on Codex | the proving agent, a fresh agent | whenever 4, 6, 7 or 8 runs, or 5 or 9 on Codex | the same |
+| 11 | Which findings of 4, 6, 7 and 8 hold, and of 5 and 9 where they ran on Codex | the proving agent, a fresh agent | whenever one of those reports holds a finding | the same |
 | 12 | Which surfaces now describe it wrongly | `sweep` | always | always |
 
 Rows 4 to 9 and 11 are the reviews, and none of them is asked per change
-(*Choosing the reviews*). *Always* and *whenever 4, 6, 7 or 8 runs, or 5 or 9
-on Codex* are the floor; *picked* means it runs where the decision model picked it, or a person
+(*Choosing the reviews*). *Always* and *whenever one of those reports holds a
+finding* are the floor; *picked* means it runs where the decision model picked it, or a person
 added it in words. `sweep` (12) is not a review, since the surfaces a change
 leaves wrong are kept in line through it (ADR-0055), and the verify check is not
 one either, since it is part of (1). A review the person removed in words is
@@ -118,8 +118,12 @@ it. A pick with no marked answer asks nothing.
 
 **The floor is added after the pick, whatever the pick says**: the spec and
 rules reviewer (5) always runs, and the proving agent (11) runs whenever the
-refactoring, bug, security or `lens` reviewer runs, or the spec and rules
-reviewer or `comment-it` runs on Codex (#141). Only the person removes a
+report of a review it proves holds a finding: the refactoring, bug, security
+or `lens` reviewer's, or the spec and rules reviewer's or `comment-it`'s where
+it ran on Codex (#141). **Where every such report found nothing, the proving
+agent does not start**, since it has nothing to reproduce; the result names it
+as not needed, with the reports that found nothing, and it is not a skip
+(ADR-0102, amended on 2026-12-09). Only the person removes a
 floor review, in words (above). **The answer is read for gaps**, and a gap is
 never filled with a guess: a question left unanswered, an answer with neither a
 line nor a search grounding it, or a review the `pick:` list leaves out runs

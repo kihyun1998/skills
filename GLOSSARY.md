@@ -344,8 +344,10 @@ _Avoid_: default review, offered review (the per-change choice before #112)
 
 **Review floor** (thegraph):
 The reviews that run whatever the **Decision model** picks: the reviewer always,
-and the **Proving agent** whenever the refactoring, bug or security reviewer or
-`lens` runs. A person can still remove one in words at the confirm stop;
+and the **Proving agent** whenever the report of a review it proves holds a
+finding: the refactoring, bug or security reviewer's or `lens`'s, and the
+reviewer's or `comment-it`'s on Codex. With no finding to reproduce it does not
+start. A person can still remove one in words at the confirm stop;
 `check-it`'s start does not add it back, and reports it removed by the person
 (#112).
 
@@ -442,8 +444,8 @@ what a lens returns and a candidate is what reaches a human), Gap
 
 **Bar** (make-it):
 One of the three mechanical checks the test-trust gate runs on an assertion —
-discriminating power, right reason, mutate-the-predicate. Each is *run*, never
-reasoned about.
+discriminating power, right reason, mutate-the-predicate, the third only where
+the change adds or alters a condition. Each is *run*, never reasoned about.
 _Avoid_: this word as a threshold. thegraph's **two-trigger bar** and
 **anti-cascade bar** are counts something must exceed; a test Bar is an
 experiment you perform. Qualify whenever both are in play. Also avoid **Gate**
@@ -675,7 +677,7 @@ nothing else (ADR-0103).
   | Step | What it calls |
   |---|---|
   | [`read-it`](read-it/) | `firsthand` (`spine` absorbed, ADR-0090) |
-  | [`make-it`](make-it/) | `ki-tdd` (`redden` absorbed, ADR-0090); `design-it` for a new screen (ADR-0097); `encode-it` for a check-adding change (#80) |
+  | [`make-it`](make-it/) | `ki-tdd` (`redden` absorbed, ADR-0090); `design-it` for a new screen (ADR-0097); `encode-it` for a check-adding change (#80); `ki-writing-for-agents` for a skill, an agent definition or an instruction file |
   | [`check-it`](check-it/) | `lens`, `sweep`, `comment-it` (#75); its own refactoring, bug and security reviewers, each a fresh agent (ADR-0102, #105) (`bare` and `boundary` absorbed, ADR-0090; `assay` and `silt` absorbed, ADR-0092; the spec and rules reviewer and the proving agent, ADR-0095, ADR-0102) |
   | [`ask-it`](ask-it/) | — (`envelope` and `byartifact` were absorbed, ADR-0089) |
 

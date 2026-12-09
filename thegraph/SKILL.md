@@ -404,8 +404,9 @@ on that product's row (`check-it`'s *Briefing the fresh agents* and *Each
 review's runner and model*).
 
 The last two share a row because the conditions live inside the skills. `make-it`
-calls `design-it` first for a new screen and `encode-it` for a check-adding change, and skips its test section for a change
-that does not run; `check-it` runs fewer checks for prose than for code, and the
+calls `design-it` first for a new screen, `encode-it` for a check-adding change
+and `ki-writing-for-agents` for prose an agent reads, and writes tests only for a
+change that alters what code does; `check-it` runs fewer checks for prose than for code, and the
 reviews the decision model picks at `check-it`'s start, as the person's words
 change them.
 

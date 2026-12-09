@@ -47,7 +47,10 @@ was decided, on what, and what would reopen it.
   in words holds whatever the pick says.
 - **The floor** (#112): the spec and rules reviewer always runs, and the
   proving agent whenever a review it proves runs, which includes the spec and
-  rules reviewer and `comment-it` on Codex. A person may remove any
+  rules reviewer and `comment-it` on Codex. Amended on 2026-12-09: the proving
+  agent starts only where one of those reports holds a finding, since with none
+  it has nothing to reproduce and only adds a serial Opus run to the slowest
+  path of a small change. A person may remove any
   review in words, the floor included, and `check-it`'s start adds back nothing
   the person removed.
 - **Each review's model** (#86, #105, #158): fixed for its role and the

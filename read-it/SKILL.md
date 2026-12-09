@@ -153,7 +153,13 @@ Two statements, and both are here because nothing else catches them being wrong:
    of what was asked; repeating the wording back proves nothing. It is read by the
    person who holds the issue and did not write your sentence, which is what makes
    it worth asking.
-2. **What this change will do**, and what it deliberately leaves alone.
+2. **What this change will do**, and what it deliberately leaves alone. On the
+   code route, where the change alters what code does, it also names **the
+   seams its tests go at**, each with a line on what a test there catches and
+   misses, and marks a seam an existing test already tests through as such.
+   The answer to ② confirms them, which is the seam confirmation `ki-tdd` asks
+   for; `make-it` does not stop to ask it again. A change that alters no
+   behaviour names none, and says its existing tests are what covers it.
 
 **In a cluster run** (`thegraph` decides it), read every open child before
 stopping, as well as the anchor, and give each child its ① and ② in a line. One
