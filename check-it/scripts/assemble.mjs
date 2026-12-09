@@ -456,7 +456,7 @@ export function pathsOnly(files) {
 
 export function commitChange(repo, files, message, deps) {
   const paths = changePaths(files);
-  const asPath = relative(repo, message).split(sep).join('/');
+  const asPath = relative(deps.realPath(repo), deps.realPath(message)).split(sep).join('/');
   if (paths.includes(asPath)) fail(`the message file ${message} is ${shown(asPath)}, one of the change's paths, so it would be committed: write it outside the repository, in the run folder`);
   const literal = (args, list) => deps.git(repo, ['--literal-pathspecs', ...args, '--pathspec-from-file=-', '--pathspec-file-nul'], list.map((p) => `${p}\0`).join(''));
   if (files.untracked.length) literal(['add'], files.untracked);

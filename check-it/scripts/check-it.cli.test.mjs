@@ -534,7 +534,7 @@ test('commit where a hook refuses after changing a new file gives the hook\'s re
   const r = c.commit();
   assert.equal(r.status, 1);
   assert.equal(r.stdout, '');
-  assert.match(r.stderr, /^check-it: git --literal-pathspecs commit .* failed in .*:[\s\S]*\npre-commit: refusing\n$/);
+  assert.match(r.stderr, /^check-it: git --literal-pathspecs commit .* failed in [^\n]*?:[\s\S]*\bpre-commit: refusing\n$/);
   assert.equal(c.head(), before);
   assert.equal(git(c.tree, 'status', '--porcelain'), ' M a.c\n?? new.c\n');
 });
@@ -548,7 +548,7 @@ test('commit where git refuses makes no commit, gives git\'s reason, and leaves 
   const r = c.commit();
   assert.equal(r.status, 1);
   assert.equal(r.stdout, '');
-  assert.match(r.stderr, /^check-it: git --literal-pathspecs commit .* failed in .*:[\s\S]*\nAborting commit due to empty commit message\.\n$/);
+  assert.match(r.stderr, /^check-it: git --literal-pathspecs commit .* failed in [^\n]*?:[\s\S]*\bAborting commit due to empty commit message\.\n$/);
   assert.equal(c.head(), before);
   assert.equal(git(c.tree, 'status', '--porcelain'), ' M a.c\n?? new.c\n');
 });
