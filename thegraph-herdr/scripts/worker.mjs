@@ -112,6 +112,43 @@ const getTerminal = (name) => {
 
 const screen = (name, lines) => hc('read', '--lines', String(lines), name).stdout;
 
+const ADDRESS = /^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$/;
+
+function terminalsNamed(name) {
+  const r = hc('ls', '--all', '--json');
+  if (r.status !== 0) fail(`hc ls --all failed: ${hcError(r).message}`);
+  let listed;
+  try {
+    listed = JSON.parse(r.stdout).terminals;
+  } catch {}
+  if (!Array.isArray(listed)) fail('hc ls --all --json printed no terminal list this script can read');
+  const named = listed.filter((t) => t?.name === name);
+  const odd = named.find((t) => typeof t.address !== 'string' || !ADDRESS.test(t.address));
+  if (odd) fail(`hc ls --all lists a terminal named ${name} at ${JSON.stringify(odd.address)}, which is no address this script passes to hc; nothing was done`);
+  return named;
+}
+
+const lastLines = (text, count) => {
+  const lines = text.split(/\r?\n/);
+  while (lines.length && lines[lines.length - 1].trim() === '') lines.pop();
+  return lines.slice(-count);
+};
+
+function refuseHeldName(name, product) {
+  const held = terminalsNamed(name);
+  if (!held.length) return;
+  const live = held.filter((t) => t.state !== 'finished');
+  if (live.length) {
+    const which = live.map((t) => t.address).join(', ');
+    fail(`${name} is held by the live terminal${live.length > 1 ? 's' : ''} ${which}: worker.mjs send --product ${product} --name ${name} --text-file <file> reaches it, and worker.mjs end --name ${name} frees the name. Nothing was started`);
+  }
+  const each = held.map((t) => {
+    const end = lastLines(screen(t.address, 0) ?? '', 10).map((l) => `  ${l}`).join('\n');
+    return `${t.address} (${t.reason ?? 'no reason given'}), whose screen ends:\n${end || '  (nothing)'}`;
+  });
+  fail(`${name} is held by finished terminals only: ${each.join('\n')}\nworker.mjs end --name ${name} clears them. Nothing was started`);
+}
+
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 function modeOf(product, mode) {
@@ -165,6 +202,7 @@ function launch(argv) {
   if (!isAbsolute(o.brief) || !existsSync(o.brief)) fail(`the brief ${o.brief} is not an absolute path to a file`);
   if (!existsSync(o.tree) || !statSync(o.tree).isDirectory()) fail(`the tree ${o.tree} is not a folder`);
   modeOf(o.product, o.mode);
+  refuseHeldName(o.name, o.product);
   if (o.product === 'codex') {
     if (process.platform === 'win32') fail("a Codex worker's hooks are measured on macOS only (thegraph-herdr/codex.md), so a Codex worker on Windows is unsupported and was not started");
     checkCodexModel(o.model, o.effort);
@@ -302,13 +340,23 @@ function verify(argv) {
 function end(argv) {
   const o = options(argv, ['name']);
   need(o, 'name');
-  const killed = hc('kill', o.name);
-  if (killed.status !== 0 && killed.status !== HC.finished) fail(`hc kill ${o.name} failed: ${hcError(killed).message}`);
-  const removed = hc('rm', o.name);
-  if (removed.status !== 0) fail(`hc rm ${o.name} failed: ${hcError(removed).message}`);
-  const left = hc('get', o.name, '--json');
-  if (left.status !== HC.notFound) fail(`${o.name} is still listed after hc rm`);
-  print({ ended: o.name });
+  const named = terminalsNamed(o.name);
+  if (!named.length) fail(`no terminal is named ${o.name}, live or finished; nothing was ended`);
+  const failures = [];
+  for (const { address, state } of named) {
+    if (state !== 'finished') {
+      const killed = hc('kill', address);
+      if (![0, HC.finished, HC.notFound].includes(killed.status)) failures.push(`hc kill ${address} failed: ${hcError(killed).message}`);
+    }
+    const removed = hc('rm', address);
+    if (![0, HC.notFound].includes(removed.status)) failures.push(`hc rm ${address} failed: ${hcError(removed).message}`);
+  }
+  const left = terminalsNamed(o.name);
+  if (left.length) {
+    const which = left.map((t) => `${t.address} (${t.state})`).join(', ');
+    fail(`hc still lists ${which} under ${o.name}${failures.length ? `; ${failures.join('; ')}` : ''}`);
+  }
+  print({ ended: o.name, removed: named.map((t) => t.address) });
 }
 
 const COMMANDS = { launch, send, note, verify, end };

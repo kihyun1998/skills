@@ -60,6 +60,7 @@ const err = (kind, message, code) => { process.stderr.write(JSON.stringify({ err
 const s = load();
 const find = (t) => Object.values(s.terminals).find((x) => x.name === t || x.address === t);
 const args = process.argv.slice(2);
+fs.appendFileSync(path.join(dir, 'calls.log'), args.join(' ') + '\\n');
 const cmd = args.shift();
 const flag = (name) => { const i = args.indexOf(name); if (i === -1) return undefined; const v = args[i + 1]; args.splice(i, 2); return v; };
 const bare = (name) => { const i = args.indexOf(name); if (i !== -1) args.splice(i, 1); };
@@ -115,6 +116,11 @@ if (cmd === 'run') {
     fs.appendFileSync(path.join(dir, 'to-' + to + '.log'), '<hc from="' + process.env.HC_TERMINAL_ID + ' ' + (me?.name ?? '') + '">' + text + '</hc>\\n');
   }
   console.log(JSON.stringify({ started: true }));
+} else if (cmd === 'ls') {
+  const all = args.includes('--all');
+  const terminals = Object.values(s.terminals).filter((t) => all || t.state === 'live')
+    .map(({ address, name, state, reason, exit_code }) => ({ address, name, state, reason, exit_code }));
+  console.log(JSON.stringify({ hidden_finished: 0, terminals }));
 } else if (cmd === 'kill') {
   const t = find(args[0]);
   if (!t) err('not_found', 'no terminal', 3);
@@ -126,7 +132,7 @@ if (cmd === 'run') {
   const t = find(args[0]);
   if (!t) err('not_found', 'no terminal', 3);
   if (t.state === 'live') err('live', 'still live', 1);
-  delete s.terminals[t.address];
+  if (!t.stays) delete s.terminals[t.address];
   save(s);
   console.log(JSON.stringify({ removed: t.address }));
 } else {
@@ -331,7 +337,7 @@ for (const product of Object.keys(PRODUCTS)) {
     assert.deepEqual(w.hcState().terminals, {});
     const again = w.call(['end', '--name', NAME]);
     assert.equal(again.status, 1);
-    assert.match(again.stderr, /hc kill tg-0123abcd-7 failed/);
+    assert.match(again.stderr, /no terminal is named tg-0123abcd-7, live or finished; nothing was ended/);
   });
 
   test(`a ${PRODUCTS[product].name} worker that exits at startup, or waits at a startup dialog, is never reported as working, and Claude Code's folder-trust dialog is reported as the prompt hc says it is (test double for hc and ${product})`, { skip: PRODUCTS[product].skip }, () => {
@@ -516,6 +522,72 @@ test('the Claude route runs through the same script: the hooks file is the one S
   assert.deepEqual(w.hcState().terminals.t1.inbox, []);
   assert.equal(w.call(['end', '--name', NAME]).status, 0);
 });
+
+const held = (w, ...terminals) => {
+  const s = w.hcState();
+  s.next = 50;
+  for (const t of terminals) s.terminals[t.address] = { name: NAME, argv: [], cwd: w.tree, status: null, turn: 1, exit_code: null, screen: '', inbox: [], ...t };
+  writeFileSync(join(w.state, 'state.json'), JSON.stringify(s));
+};
+
+test('end kills and removes by address every terminal under the worker\'s name, finished and live, and leaves other names alone (test double for hc)', { skip }, () => {
+  const w = world();
+  held(w,
+    { address: 't6c', state: 'finished', reason: 'stopped_by_restart' },
+    { address: 't6d', state: 'live', status: { app: 'claude', state: 'done' } },
+    { address: 't6e', name: 'tg-0123abcd-8', state: 'live' });
+  const e = w.call(['end', '--name', NAME]);
+  assert.equal(e.status, 0, e.stderr);
+  assert.deepEqual(json(e), { ended: NAME, removed: ['t6c', 't6d'] });
+  const calls = readFileSync(join(w.state, 'calls.log'), 'utf8').trim().split('\n');
+  assert.deepEqual(calls.filter((c) => /^(kill|rm) /.test(c)), ['rm t6c', 'kill t6d', 'rm t6d']);
+  assert.deepEqual(Object.keys(w.hcState().terminals), ['t6e']);
+  assert.equal(w.hcState().terminals.t6e.state, 'live');
+});
+
+test('end exits 1 naming the address and state of a terminal hc still lists under the name after its removal (test double for hc)', { skip }, () => {
+  const w = world();
+  held(w,
+    { address: 't1m7', state: 'finished', reason: 'stopped_by_restart', stays: true },
+    { address: 't1mj', state: 'live' });
+  const e = w.call(['end', '--name', NAME]);
+  assert.equal(e.status, 1);
+  assert.match(e.stderr, /still lists t1m7 \(finished\) under tg-0123abcd-7/);
+  assert.doesNotMatch(e.stderr, /t1mj/);
+  assert.deepEqual(Object.keys(w.hcState().terminals), ['t1m7']);
+});
+
+test('launch refuses a name a live terminal holds, names its address and what reaches it, and starts and writes nothing (test double for hc)', { skip }, () => {
+  const w = world();
+  held(w,
+    { address: 't6c', state: 'finished', reason: 'stopped_by_restart' },
+    { address: 't1p3', state: 'live', status: { app: 'claude', state: 'done' } });
+  const r = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' });
+  assert.equal(r.status, 1);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /tg-0123abcd-7 is held by the live terminal t1p3: worker\.mjs send --product claude --name tg-0123abcd-7 --text-file <file> reaches it, and worker\.mjs end --name tg-0123abcd-7 frees the name\. Nothing was started/);
+  assert.deepEqual(Object.keys(w.hcState().terminals), ['t6c', 't1p3']);
+  assert.equal(existsSync(join(w.root, 'run.stop-hook.json')), false);
+  assert.deepEqual(w.inbox(), []);
+});
+
+for (const reason of ['host_shutdown', 'stopped_by_restart']) {
+  test(`launch refuses a name only a finished terminal holds (${reason}), with its reason and the end of its screen, and end clears it for a new launch (test double for hc and claude)`, { skip }, () => {
+    const w = world();
+    held(w, { address: 't1ny', state: 'finished', reason, exit_code: 1, screen: `claude starting\nSettings file not found: ${join(w.root, 'run.stop-hook.json')}\n\n\n` });
+    const refused = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' });
+    assert.equal(refused.status, 1);
+    assert.equal(refused.stdout, '');
+    assert.match(refused.stderr, new RegExp(`tg-0123abcd-7 is held by finished terminals only: t1ny \\(${reason}\\), whose screen ends:\n {2}claude starting\n {2}Settings file not found: `));
+    assert.match(refused.stderr, /worker\.mjs end --name tg-0123abcd-7 clears them\. Nothing was started/);
+    assert.equal(existsSync(join(w.root, 'run.stop-hook.json')), false);
+    assert.equal(w.call(['end', '--name', NAME]).status, 0);
+    const started = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' });
+    assert.equal(started.status, 0, started.stderr);
+    assert.equal(json(started).state, 'working');
+    assert.equal(existsSync(join(w.root, 'run.stop-hook.json')), true);
+  });
+}
 
 test("the Codex worker's PreToolUse hook refuses a kill by image name with Codex's deny answer and lets an ordinary command through", () => {
   const hook = (command) => spawnSync(process.execPath, [join(here, 'codex-hook.mjs')], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd: scratch }), encoding: 'utf8', windowsHide: true });
