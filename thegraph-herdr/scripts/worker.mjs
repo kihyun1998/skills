@@ -319,12 +319,13 @@ function verify(argv) {
   }
   const base = git(o.tree, 'rev-parse', '--verify', '--quiet', `${o.base}^{commit}`).stdout.trim();
   if (!base) fail(`${o.base} is no commit in ${o.tree}`);
-  const commit = (result.match(/\b[0-9a-f]{7,40}\b/g) ?? [])
-    .map((c) => git(o.tree, 'rev-parse', '--verify', '--quiet', `${c}^{commit}`).stdout.trim())
-    .find(Boolean);
+  const marked = result.match(/^[ \t]*(?:[-*][ \t]+)?Commit:[ \t]*`?([0-9a-f]{7,40})(?![0-9A-Za-z])/m)?.[1];
+  const commit = marked && git(o.tree, 'rev-parse', '--verify', '--quiet', `${marked}^{commit}`).stdout.trim();
   let files = [];
-  if (!commit) {
-    problems.push('its ## Result names no commit this repository has');
+  if (!marked) {
+    problems.push('its ## Result has no line of its own `Commit: <hash>`');
+  } else if (!commit) {
+    problems.push(`its ## Result line \`Commit: ${marked}\` names no commit this repository has`);
   } else {
     if (git(o.tree, 'merge-base', '--is-ancestor', commit, 'HEAD').status !== 0) problems.push(`${commit.slice(0, 7)} is not on the run's branch`);
     if (commit === base || git(o.tree, 'merge-base', '--is-ancestor', base, commit).status !== 0) problems.push(`${commit.slice(0, 7)} does not come after ${base.slice(0, 7)}, where this worker started, so it is not this worker's`);
@@ -333,7 +334,7 @@ function verify(argv) {
   const dirty = dirtyFiles(o.tree, o['run-folder']);
   if (dirty.error) problems.push(dirty.error);
   else if (dirty.files.length) problems.push(`the tree is not clean: ${dirty.files.join(', ')}`);
-  print({ ok: problems.length === 0, commit: commit ?? null, files, problems });
+  print({ ok: problems.length === 0, commit: commit || null, files, problems });
   if (problems.length) fail(`the report and the tree disagree: ${problems.join('; ')}`);
 }
 

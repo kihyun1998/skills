@@ -163,11 +163,12 @@ if (scenario === 'question') {
   fs.writeFileSync(report, '## Carried\\n\\n## Question\\nWhich name?\\n\\n## Result\\n');
   spawnSync('hc', ['send', conductor, 'question ' + report], { windowsHide: true });
 } else if (scenario === 'done') {
+  const started = git('rev-parse', 'HEAD').stdout.trim();
   fs.writeFileSync('feature.txt', 'made by the worker\\n');
   git('add', 'feature.txt');
   git('commit', '-q', '-m', 'the change');
   const hash = git('rev-parse', 'HEAD').stdout.trim();
-  fs.writeFileSync(report, '## Carried\\n\\n## Question\\n\\n## Result\\nCommitted ' + hash.slice(0, 9) + '; check-it passed.\\n');
+  fs.writeFileSync(report, '## Carried\\n\\n## Question\\n\\n## Result\\nOn main ' + started.slice(0, 9) + ', check-it passed.\\nCommit: ' + hash.slice(0, 9) + '\\n');
   spawnSync('hc', ['send', conductor, 'done ' + report], { windowsHide: true });
 } else if (scenario === 'dialog' && '${cli}' === 'claude') {
   console.log('Accessing workspace: ' + process.cwd() + '\\n Yes, I trust this folder');
@@ -464,8 +465,16 @@ test('a worker that exits mid-run, and a report that is missing, empty, names no
   assert.equal(verify().status, 1);
   assert.match(verify().stderr, /no ## Result to check/);
   writeFileSync(w.report, '## Result\nI committed it, honest.\n');
-  assert.deepEqual(json(verify()).problems, ['its ## Result names no commit this repository has']);
-  writeFileSync(w.report, `## Result\nCommitted ${w.base.slice(0, 7)}.\n`);
+  assert.deepEqual(json(verify()).problems, ['its ## Result has no line of its own `Commit: <hash>`']);
+  writeFileSync(w.report, `## Result\nCommitted ${w.base}.\n`);
+  assert.deepEqual(json(verify()).problems, ['its ## Result has no line of its own `Commit: <hash>`']);
+  writeFileSync(w.report, `## Result\nBase Commit: ${w.base}\n`);
+  assert.deepEqual(json(verify()).problems, ['its ## Result has no line of its own `Commit: <hash>`']);
+  writeFileSync(w.report, '## Result\nCommit: 0123456789abcdef\n');
+  const unknown = json(verify());
+  assert.deepEqual(unknown.problems, ['its ## Result line `Commit: 0123456789abcdef` names no commit this repository has']);
+  assert.equal(unknown.commit, null);
+  writeFileSync(w.report, `## Result\nCommit: ${w.base.slice(0, 7)}\n`);
   const earlier = verify();
   assert.equal(earlier.status, 1);
   assert.match(json(earlier).problems[0], /does not come after .*, where this worker started, so it is not this worker's/);
@@ -475,7 +484,7 @@ test('a worker that exits mid-run, and a report that is missing, empty, names no
   git(w.tree, 'commit', '-q', '-m', 'side');
   const side = git(w.tree, 'rev-parse', 'HEAD');
   git(w.tree, 'checkout', '-q', '-');
-  writeFileSync(w.report, `## Result\nCommitted ${side}.\n`);
+  writeFileSync(w.report, `## Result\nCommit: ${side}\n`);
   assert.match(json(verify()).problems[0], /is not on the run's branch/);
 });
 
@@ -665,13 +674,23 @@ test('verify refuses a commit made before the worker started that came in throug
   git(w.tree, 'commit', '-q', '-m', 'where the worker starts');
   const base = git(w.tree, 'rev-parse', 'HEAD');
   git(w.tree, 'merge', '-q', '--no-edit', 'older');
-  writeFileSync(w.report, `## Result\nCommitted ${older}.\n`);
+  writeFileSync(w.report, `## Result\nCommit: ${older}\n`);
   const v = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', base, '--run-folder', w.runFolder]);
   assert.equal(v.status, 1);
   assert.deepEqual(json(v).problems, [`${older.slice(0, 7)} does not come after ${base.slice(0, 7)}, where this worker started, so it is not this worker's`]);
   const merge = git(w.tree, 'rev-parse', 'HEAD');
-  writeFileSync(w.report, `## Result\nCommitted ${merge}.\n`);
-  assert.equal(w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', base, '--run-folder', w.runFolder]).status, 0);
+  const marked = (line) => {
+    writeFileSync(w.report, `## Result\nOn main ${base.slice(0, 9)}, after ${older.slice(0, 9)}.\n${line}\n- check-it passed.\n`);
+    return w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', base, '--run-folder', w.runFolder]);
+  };
+  for (const line of [`Commit: \`${merge.slice(0, 9)}\``, `- Commit: ${merge.slice(0, 9)} (merge older)`, `* Commit: \`${merge.slice(0, 9)}\`.`]) {
+    const v = marked(line);
+    assert.equal(v.status, 0, `${line}: ${v.stderr}`);
+    assert.equal(json(v).commit, merge);
+  }
+  for (const line of [`Commit: ${merge.slice(0, 9)}zz`, `+ Commit: ${merge.slice(0, 9)}`]) {
+    assert.deepEqual(json(marked(line)).problems, ['its ## Result has no line of its own `Commit: <hash>`'], line);
+  }
 });
 
 test("the Codex worker's hook reads apply_patch's file paths through the ledger rule", () => {
