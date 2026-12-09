@@ -707,3 +707,138 @@ test("the Codex worker's hook reads apply_patch's file paths through the ledger 
   const empty = spawnSync(process.execPath, [join(here, 'codex-hook.mjs')], { input: JSON.stringify({ tool_name: 'apply_patch', tool_input: {}, cwd: scratch }), encoding: 'utf8', windowsHide: true });
   assert.equal(JSON.parse(empty.stdout).hookSpecificOutput.permissionDecision, 'deny');
 });
+
+let fetched = 0;
+function remoteWorld() {
+  fetched += 1;
+  const root = join(scratch, `f${fetched}`);
+  mkdirSync(root);
+  const repo = (name, ...files) => {
+    const bare = join(root, `${name}.git`);
+    git(root, 'init', '-q', '--bare', '-b', 'main', bare);
+    const seed = join(root, `${name}-seed`);
+    git(root, '-c', 'protocol.file.allow=always', 'clone', '-q', bare, seed);
+    for (const f of files) writeFileSync(join(seed, f), `${f}\n`);
+    git(seed, 'add', '.');
+    git(seed, 'commit', '-q', '-m', `${name} base`);
+    git(seed, 'push', '-q', 'origin', 'HEAD:main');
+    return { bare, seed };
+  };
+  const push = (seed, count) => {
+    for (let i = 0; i < count; i += 1) git(seed, 'commit', '-q', '--allow-empty', '-m', `upstream ${i}`);
+    git(seed, 'push', '-q', 'origin', 'HEAD:main');
+  };
+  const clone = (bare, name) => {
+    const dir = join(root, name);
+    git(root, 'clone', '-q', bare, dir);
+    return dir;
+  };
+  const call = (args) => spawnSync(process.execPath, [script, 'fetch', ...args], { encoding: 'utf8', windowsHide: true });
+  return { root, repo, push, clone, call };
+}
+
+const top = (path) => git(path, 'rev-parse', '--show-toplevel');
+const entry = (r, path) => json(r).repositories.find((e) => e.path === top(path));
+
+test('fetch reports a branch behind its remote with the count and exits 2, and one up to date or ahead with exit 0, pulling nothing (local bare remotes)', { skip: !gitDir && 'no git on PATH' }, () => {
+  const f = remoteWorld();
+  const main = f.repo('main', 'a.txt');
+  const tree = f.clone(main.bare, 'tree');
+  const head = git(tree, 'rev-parse', 'HEAD');
+  const even = f.call(['--tree', tree]);
+  assert.equal(even.status, 0, even.stderr);
+  assert.deepEqual(entry(even, tree), { path: top(tree), branch: 'main', upstream: 'origin/main', behind: 0, ahead: 0 });
+  f.push(main.seed, 3);
+  git(tree, 'commit', '-q', '--allow-empty', '-m', 'local');
+  const behind = f.call(['--tree', tree]);
+  assert.equal(behind.status, 2, behind.stderr);
+  assert.deepEqual(entry(behind, tree), { path: top(tree), branch: 'main', upstream: 'origin/main', behind: 3, ahead: 1 });
+  assert.equal(json(behind).repositories.length, 1);
+  assert.match(behind.stderr, /main is 3 behind origin\/main/);
+  assert.equal(git(tree, 'rev-list', '--count', `${head}..HEAD`), '1');
+  git(tree, 'reset', '-q', '--hard', 'origin/main');
+  git(tree, 'commit', '-q', '--allow-empty', '-m', 'ahead');
+  const ahead = f.call(['--tree', tree]);
+  assert.equal(ahead.status, 0, ahead.stderr);
+  assert.deepEqual(entry(ahead, tree), { path: top(tree), branch: 'main', upstream: 'origin/main', behind: 0, ahead: 1 });
+});
+
+test('fetch fetches a branch with no upstream or a detached HEAD and says it has none, says a fetch that fails and an upstream it cannot compare with, with git\'s message, and none makes it fail (local bare remotes)', { skip: !gitDir && 'no git on PATH' }, () => {
+  const f = remoteWorld();
+  const main = f.repo('main', 'a.txt');
+  const tree = f.clone(main.bare, 'tree');
+  git(tree, 'checkout', '-q', '-b', 'local-only');
+  f.push(main.seed, 1);
+  const none = f.call(['--tree', tree]);
+  assert.equal(none.status, 0, none.stderr);
+  assert.deepEqual(entry(none, tree), { path: top(tree), branch: 'local-only', upstream: null });
+  assert.equal(git(tree, 'rev-parse', 'origin/main'), git(main.seed, 'rev-parse', 'HEAD'));
+  git(tree, 'checkout', '-q', '--detach');
+  f.push(main.seed, 1);
+  assert.deepEqual(entry(f.call(['--tree', tree]), tree), { path: top(tree), branch: null, upstream: null });
+  assert.equal(git(tree, 'rev-parse', 'origin/main'), git(main.seed, 'rev-parse', 'HEAD'));
+  git(tree, 'checkout', '-q', 'main');
+  git(tree, 'remote', 'set-url', 'origin', join(f.root, 'gone.git'));
+  const offline = f.call(['--tree', tree]);
+  assert.equal(offline.status, 0, offline.stderr);
+  const e = entry(offline, tree);
+  assert.equal(e.branch, 'main');
+  assert.equal(e.upstream, 'origin/main');
+  assert.match(e.fetch_failed, /gone\.git/);
+  assert.equal(e.behind, undefined);
+  git(tree, 'remote', 'set-url', 'origin', main.bare);
+  git(tree, 'config', 'branch.main.merge', 'refs/heads/nowhere');
+  const gone = f.call(['--tree', tree]);
+  assert.equal(gone.status, 0, gone.stderr);
+  const g = entry(gone, tree);
+  assert.equal(g.upstream, 'origin/nowhere');
+  assert.match(g.compare_failed, /could not compare main with origin\/nowhere/);
+  assert.equal(g.fetch_failed, undefined);
+});
+
+test('fetch fetches each git submodule of the tree and each --repo, and reports a submodule behind its remote with exit 2 (local bare remotes)', { skip: !gitDir && 'no git on PATH' }, () => {
+  const f = remoteWorld();
+  const sub = f.repo('sub', 's.txt');
+  const other = f.repo('other', 'o.txt');
+  const main = f.repo('main', 'a.txt');
+  git(main.seed, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', '-b', 'main', sub.bare, 'deps/sub');
+  git(main.seed, 'commit', '-q', '-m', 'add sub');
+  git(main.seed, 'push', '-q', 'origin', 'HEAD:main');
+  const tree = f.clone(main.bare, 'tree');
+  git(tree, '-c', 'protocol.file.allow=always', 'submodule', 'update', '-q', '--init');
+  const inTree = join(tree, 'deps', 'sub');
+  git(inTree, 'checkout', '-q', 'main');
+  const otherTree = f.clone(other.bare, 'other');
+  const even = f.call(['--tree', tree, '--repo', otherTree]);
+  assert.equal(even.status, 0, even.stderr);
+  assert.equal(json(even).repositories.length, 3);
+  f.push(sub.seed, 11);
+  f.push(other.seed, 2);
+  const behind = f.call(['--tree', tree, '--repo', otherTree, '--repo', inTree]);
+  assert.equal(behind.status, 2, behind.stderr);
+  assert.equal(json(behind).repositories.length, 3);
+  assert.deepEqual(entry(behind, inTree), { path: top(inTree), branch: 'main', upstream: 'origin/main', behind: 11, ahead: 0 });
+  assert.equal(entry(behind, otherTree).behind, 2);
+  assert.equal(entry(behind, tree).behind, 0);
+  assert.equal(git(inTree, 'rev-list', '--count', 'HEAD'), '1');
+});
+
+test('fetch exits 1 naming what is wrong where the tree or a --repo is missing or no git repository, and fetches nothing (local bare remotes)', { skip: !gitDir && 'no git on PATH' }, () => {
+  const f = remoteWorld();
+  const main = f.repo('main', 'a.txt');
+  const tree = f.clone(main.bare, 'tree');
+  const plain = join(f.root, 'plain');
+  mkdirSync(plain);
+  for (const [args, message] of [
+    [[], /--tree is required/],
+    [['--tree', join(f.root, 'nowhere')], /is not a folder/],
+    [['--tree', plain], /is not in a git repository/],
+    [['--tree', tree, '--repo', plain], /is not in a git repository/],
+    [['--tree', tree, '--repo', join(f.root, 'nowhere')], /is not a folder/],
+  ]) {
+    const r = f.call(args);
+    assert.equal(r.status, 1, `${args.join(' ')}: ${r.stderr}`);
+    assert.match(r.stderr, message);
+    assert.equal(r.stdout, '');
+  }
+});

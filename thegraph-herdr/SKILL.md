@@ -40,11 +40,14 @@ does, with `cannot open core lock` ([codex.md](codex.md)): under `--yolo` they
 run as they are, and otherwise each one asks for escalated permissions.
 
 **[scripts/worker.mjs](scripts/worker.mjs) does the mechanical part** for both
-products: it builds a worker's launch and its hooks, starts it with its brief,
+products: it fetches and compares the run's branches with their remotes before
+the first worker, builds a worker's launch and its hooks, starts it with its brief,
 reads a note that arrives, sends a worker an answer, checks a `done` report's
 commit and the tree, and ends the worker. Run it with `node` from this skill's
 folder; each subcommand exits 0 only where what it checked holds, and says what
-differs otherwise. A non-zero exit is never reported as success.
+differs otherwise, except that `fetch` also exits 0 where a fetch or a comparison
+failed or a branch has no upstream, which it reports and which does not hold the
+run. A non-zero exit is never reported as success.
 
 ## What this reads from `thegraph`
 
@@ -249,6 +252,33 @@ One worker at a time, in the order step 2 confirmed, each starting from the
 commit the last one left, on the run's tree: the main tree, or the run's
 worktree where it runs alongside another run (`thegraph`'s *A run alongside
 another*).
+
+**Once, before the first worker's 4.1, fetch and compare with the remote**, so
+nothing is built on a branch behind it:
+
+```sh
+node <this skill>/scripts/worker.mjs fetch --tree <the main tree> [--repo <another repository ② names> ...]
+```
+
+`--tree` is the main tree, also in a worktree run, since the worktree was taken
+from its branch. It runs `git fetch` in that tree, in each git submodule of it,
+and in each `--repo`, branch or none, and compares each one's current branch
+with its upstream.
+It pulls and rebases nothing. It prints one JSON line, `repositories`, one entry
+per repository with its `path`, `branch` and `upstream`, and `behind` and
+`ahead` where it compared them; `upstream: null` where the branch has none or
+`HEAD` is detached, `fetch_failed` with git's message where the fetch failed or
+gave no answer within 120 s, and `compare_failed` where the upstream it names
+cannot be compared with. It exits 2 where any one is behind, naming each, 0
+where none is, and 1 on bad input: a `--tree` or `--repo` that is not a folder
+in a git repository. On exit 2, put each behind branch to the person with its
+count: pull first, which the person does or tells this session to do, then run
+it again, and in a worktree run rebase the worktree's branch onto the pulled
+branch with `git -C <worktree> rebase <branch>` before the first worker, since
+the worktree was made before this step and a pull in the main tree leaves it
+where it was; go on as it is, with the run sheet carrying that it did; or stop the
+run. No upstream, a failed fetch and a failed comparison are said in the line
+that starts the first worker, and do not hold the run.
 
 For each issue:
 

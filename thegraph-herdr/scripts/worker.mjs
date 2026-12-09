@@ -65,13 +65,15 @@ const fail = (message, code = 1) => {
 
 const print = (value) => process.stdout.write(`${JSON.stringify(value)}\n`);
 
-function options(argv, known) {
-  const out = {};
+function options(argv, single, many = []) {
+  const known = [...single, ...many];
+  const out = Object.fromEntries(many.map((k) => [k, []]));
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i].startsWith('--') ? argv[i].slice(2) : undefined;
     if (key === undefined || !known.includes(key)) fail(`unknown argument ${argv[i]}; this command takes ${known.map((k) => `--${k}`).join(', ')}`);
     if (i + 1 >= argv.length) fail(`--${key} needs a value`);
-    out[key] = argv[i + 1];
+    if (many.includes(key)) out[key].push(argv[i + 1]);
+    else out[key] = argv[i + 1];
     i += 1;
   }
   return out;
@@ -360,7 +362,54 @@ function end(argv) {
   print({ ended: o.name, removed: named.map((t) => t.address) });
 }
 
-const COMMANDS = { launch, send, note, verify, end };
+const FETCH_SECONDS = 120;
+
+function topLevel(path) {
+  if (!existsSync(path) || !statSync(path).isDirectory()) fail(`${path} is not a folder`);
+  const r = git(path, 'rev-parse', '--show-toplevel');
+  if (r.status !== 0 || !r.stdout.trim()) fail(`${path} is not in a git repository: ${(r.stderr || '').trim()}`);
+  return r.stdout.trim();
+}
+
+function submodules(top) {
+  const r = git(top, 'submodule', '--quiet', 'foreach', '--recursive', 'git rev-parse --show-toplevel');
+  if (r.status !== 0) fail(`git submodule foreach failed in ${top}: ${(r.stderr || r.stdout).trim()}`);
+  return r.stdout.split(/\r?\n/).filter(Boolean);
+}
+
+function compare(path) {
+  const ref = git(path, 'symbolic-ref', '--quiet', 'HEAD').stdout.trim();
+  const branch = ref ? ref.replace(/^refs\/heads\//, '') : null;
+  const upstream = (ref ? git(path, 'for-each-ref', '--format=%(upstream:short)', ref).stdout.trim() : '') || null;
+  const fetched = run('git', ['fetch', '--quiet', '--no-recurse-submodules'], {
+    cwd: path,
+    timeout: FETCH_SECONDS * 1000,
+    env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
+  });
+  if (fetched.error || fetched.status !== 0) {
+    const why = fetched.error?.code === 'ETIMEDOUT' ? `no answer within ${FETCH_SECONDS} s` : (fetched.stderr || fetched.error?.message || `exit ${fetched.status}`).trim();
+    return { path, branch, upstream, fetch_failed: why };
+  }
+  if (!upstream) return { path, branch, upstream };
+  const counted = git(path, 'rev-list', '--left-right', '--count', 'HEAD...@{upstream}');
+  const counts = counted.stdout.trim().match(/^(\d+)\s+(\d+)$/);
+  if (counted.status !== 0 || !counts) return { path, branch, upstream, compare_failed: `git rev-list could not compare ${branch} with ${upstream}, which the fetch may not have brought: ${counted.stderr.trim()}` };
+  return { path, branch, upstream, behind: Number(counts[2]), ahead: Number(counts[1]) };
+}
+
+function fetchAndCompare(argv) {
+  const o = options(argv, ['tree'], ['repo']);
+  need(o, 'tree');
+  const tree = topLevel(o.tree);
+  const repos = o.repo.map(topLevel);
+  const paths = [...new Set([tree, ...submodules(tree), ...repos])];
+  const repositories = paths.map(compare);
+  print({ repositories });
+  const behind = repositories.filter((r) => r.behind > 0);
+  if (behind.length) fail(behind.map((r) => `${r.path}: ${r.branch} is ${r.behind} behind ${r.upstream}`).join('; '), 2);
+}
+
+const COMMANDS = { launch, send, note, verify, end, fetch: fetchAndCompare };
 
 const [command, ...rest] = process.argv.slice(2);
 try {
