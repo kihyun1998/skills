@@ -58,7 +58,11 @@ const load = () => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8
 const save = (s) => fs.writeFileSync(file, JSON.stringify(s, null, 2));
 const err = (kind, message, code) => { process.stderr.write(JSON.stringify({ error: { kind, message, hint: '' } })); process.exit(code); };
 const s = load();
-const find = (t) => Object.values(s.terminals).find((x) => x.name === t || x.address === t);
+const find = (t) => {
+  const all = Object.values(s.terminals);
+  const named = all.filter((x) => x.name === t);
+  return all.find((x) => x.address === t) ?? named.find((x) => x.state === 'live') ?? named.at(-1);
+};
 const args = process.argv.slice(2);
 fs.appendFileSync(path.join(dir, 'calls.log'), args.join(' ') + '\\n');
 const cmd = args.shift();
@@ -68,7 +72,7 @@ if (cmd === 'run') {
   bare('--bg'); bare('--json');
   const name = flag('--name');
   const cwd = flag('--cwd');
-  if (find(name)) err('name_taken', 'name taken', 1);
+  if (Object.values(s.terminals).some((x) => x.name === name && x.state === 'live')) err('name_taken', 'name taken', 1);
   const dirs = (process.env.FAKE_HC_PATH ?? process.env.PATH).split(path.delimiter);
   const program = process.platform === 'win32' ? args[0] + '.exe' : args[0];
   if (!dirs.some((d) => fs.existsSync(path.join(d, program)))) err('spawn_failed', 'cannot start "' + args[0] + '": No such file or directory (os error 2)', 1);
@@ -578,6 +582,17 @@ test('launch refuses a name a live terminal holds, names its address and what re
   assert.deepEqual(Object.keys(w.hcState().terminals), ['t6c', 't1p3']);
   assert.equal(existsSync(join(w.root, 'run.stop-hook.json')), false);
   assert.deepEqual(w.inbox(), []);
+});
+
+test('send reaches the live terminal a restored worker left beside its finished one, as hc 0.1.23 resolves a shared name (test double for hc)', { skip }, () => {
+  const w = world();
+  held(w,
+    { address: 't8w', state: 'finished', reason: 'exited', exit_code: 0 },
+    { address: 't8x', state: 'live', status: { app: 'claude', state: 'done' } });
+  const r = w.send('claude', 'go on');
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(w.hcState().terminals.t8x.inbox, ['go on']);
+  assert.deepEqual(w.hcState().terminals.t8w.inbox, []);
 });
 
 for (const reason of ['host_shutdown', 'stopped_by_restart']) {
