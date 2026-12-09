@@ -124,10 +124,10 @@ const realDeps = {
   copyEntry,
   makeFolder,
   removeTree,
-  git: (dir, args) => {
+  git: (dir, args, input) => {
     try {
       return execFileSync('git', args, {
-        cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true, maxBuffer: 64 * 1024 * 1024,
+        cwd: dir, encoding: 'utf8', input, stdio: [input === undefined ? 'ignore' : 'pipe', 'pipe', 'pipe'], windowsHide: true, maxBuffer: 64 * 1024 * 1024,
       });
     } catch (err) {
       const said = (err.stderr || err.message || '').toString().trim();

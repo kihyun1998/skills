@@ -413,6 +413,18 @@ test('commit commits a tracked and an untracked file, exactly those two, with th
   assert.equal(git(c.tree, 'status', '--porcelain'), '');
 });
 
+test('commit takes a change of 700 paths, past what a Windows command line holds', () => {
+  const c = commitTree('many', { 'a.c': 'int a;\n' });
+  writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');
+  const names = Array.from({ length: 700 }, (_, i) => `generated/a-long-file-name-for-the-command-line-${String(i).padStart(4, '0')}.c`);
+  mkdirSync(join(c.tree, 'generated'));
+  for (const n of names) writeFileSync(join(c.tree, n), 'x\n');
+  const r = c.commit();
+  assert.equal(r.status, 0, r.stderr.slice(0, 2000));
+  assert.deepEqual(c.committed(), ['a.c', ...names].sort());
+  assert.equal(git(c.tree, 'status', '--porcelain'), '');
+});
+
 test('commit passes a path with [ ], a space, * or ? whole, and a move and a deletion with it', () => {
   const route = 'src/app/x/[family]/page.tsx';
   const c = commitTree('glob', { [route]: 'one\n', 'src/app/x/f/page.tsx': 'other\n', 'old.c': 'int o;\n', 'gone.c': 'int g;\n' });

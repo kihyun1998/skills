@@ -85,9 +85,10 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 shell or a git pathspec would not pass whole
   commit --run-folder <dir> -F <file>
                                 commits the change, the paths range --paths selects and only those:
-                                adds its untracked files, then commits its paths, each passed to git as
-                                its own argument with literal pathspecs, so a name with a space, [, ],
-                                * or ? goes through, and anything else already staged stays staged and
+                                adds its untracked files, then commits its paths, handed to git on its
+                                standard input, NUL-separated, with literal pathspecs, so a name with a
+                                space, [, ], * or ? goes through, a change of any number of paths fits
+                                no command-line limit, and anything else already staged stays staged and
                                 out of the commit; the message is read from <file>, as git commit -F
                                 reads it, and a message file that is one of the change's paths stops it.
                                 Prints the commit's hash, then each path it committed on a line of its
@@ -457,14 +458,14 @@ export function commitChange(repo, files, message, deps) {
   const paths = changePaths(files);
   const asPath = relative(repo, message).split(sep).join('/');
   if (paths.includes(asPath)) fail(`the message file ${message} is ${shown(asPath)}, one of the change's paths, so it would be committed: write it outside the repository, in the run folder`);
-  const literal = (args) => deps.git(repo, ['--literal-pathspecs', ...args]);
-  if (files.untracked.length) literal(['add', '--', ...files.untracked]);
+  const literal = (args, list) => deps.git(repo, ['--literal-pathspecs', ...args, '--pathspec-from-file=-', '--pathspec-file-nul'], list.map((p) => `${p}\0`).join(''));
+  if (files.untracked.length) literal(['add'], files.untracked);
   try {
-    literal(['commit', '--quiet', '-F', message, '--only', '--', ...paths]);
+    literal(['commit', '--quiet', '-F', message, '--only'], paths);
   } catch (err) {
     if (!files.untracked.length) throw err;
     try {
-      literal(['rm', '--cached', '--force', '--quiet', '--', ...files.untracked]);
+      literal(['rm', '--cached', '--force', '--quiet'], files.untracked);
     } catch (undo) {
       throw new CheckItError(`${err.message}\nand the files it added stay staged: ${undo.message}`);
     }

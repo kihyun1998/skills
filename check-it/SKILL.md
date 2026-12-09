@@ -679,8 +679,9 @@ it prints only the change's paths, one per line, for reading, and stops on an
 empty change and on a path the shell's word splitting or a git pathspec would
 not pass whole, naming it. `commit --run-folder <run folder> -F <message file>`
 commits those same paths and no other: it adds the untracked ones and commits
-them all, each handed to git as one argument with literal pathspecs, so any
-name goes through and what else is staged stays staged and out of the commit;
+them all, the paths handed to git on its standard input, NUL-separated, with
+literal pathspecs, so any name goes through, no command-line limit stops a large
+change, and what else is staged stays staged and out of the commit;
 it prints the commit's hash and then each path it committed, one per line, the
 paths `release` (below) takes. A message file that is one of the change's
 paths stops it before anything is staged, since it would be committed; on an

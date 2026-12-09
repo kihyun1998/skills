@@ -814,15 +814,18 @@ test('range --paths on an empty change stops, so git commit -- with no path neve
 test('commit whose rollback fails too gives the commit\'s reason first and then why the files it added stay staged', () => {
   const { deps, calls } = fakeDeps({ tracked: ['a.js'], untracked: ['new.js'], onDisk: ['m.txt'] });
   const git = deps.git;
-  deps.git = (dir, args) => {
+  deps.git = (dir, args, input) => {
     if (args[0] !== '--literal-pathspecs') return git(dir, args);
-    calls.push({ dir, args });
+    calls.push({ dir, args, input });
     if (args[1] === 'add') return '';
     if (args[1] === 'commit') throw new CheckItError('git commit failed: HOOK SAID NO');
     throw new CheckItError('git rm failed: INDEX LOCKED');
   };
   throwsCheck(() => run(['commit', '--run-folder', '/work/run', '-F', join(REPO, 'm.txt')], deps), /^git commit failed: HOOK SAID NO\nand the files it added stay staged: git rm failed: INDEX LOCKED$/);
-  assert.deepEqual(calls.filter((c) => c.args[0] === '--literal-pathspecs').map((c) => c.args.slice(1, 3)), [['add', '--'], ['commit', '--quiet'], ['rm', '--cached']]);
+  const literal = calls.filter((c) => c.args[0] === '--literal-pathspecs');
+  assert.deepEqual(literal.map((c) => c.args[1]), ['add', 'commit', 'rm']);
+  for (const c of literal) assert.deepEqual(c.args.slice(-2), ['--pathspec-from-file=-', '--pathspec-file-nul']);
+  assert.deepEqual(literal.map((c) => c.input), ['new.js\0', 'a.js\0new.js\0', 'new.js\0']);
 });
 
 test('commit takes its message file as -F or --file, and no other command takes one', () => {
