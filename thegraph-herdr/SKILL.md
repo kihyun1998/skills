@@ -551,8 +551,10 @@ commits: <the short hash of each commit no `## Children` line names, as it lands
 
 **An unfinished sheet with this `repo` and this issue is a run to continue.** Show
 its children, answers and carried items and ask whether to continue or start over.
-Either way, first find this run's live workers with `hc ls`, by the name prefix
-`tg-<run id>-`: show them to the person, then `hc kill` and `hc rm` each. Then,
+Either way, first find this run's workers with `hc ls --all`, by the name prefix
+`tg-<run id>-`, finished ones included, since a restart or a shutdown leaves a
+finished terminal under a worker's name and `launch` refuses a name one holds:
+show them to the person, then end each name with `worker.mjs end`. Then,
 after the look for another live run, check the tree as in step 4.1, in the
 worktree the sheet's `tree` line names where it names one. To continue, read `git log` and resume at the first
 child without a commit, its brief carrying what the earlier attempt left in its
