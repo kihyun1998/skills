@@ -8,3 +8,5 @@
 - Naming a value and a test helper written twice are style, and are not changed on their own, unless this change re-made the helper (#148, #149).
 - A rule two skills share is written in one, and the other points to it: two copies drift apart, and a fix lands in only one (#153).
 - What a change writes states a fact once: a sentence restating one already in the same file, or an item repeating the shape and exception of the item before it, is merged into it; two copies drift apart (#173).
+- A new test whose setup repeats the test before it, differing in one input, is not folded into it: each test reads whole on its own (#214).
+- A proposal that changes what code accepts or how it runs, such as merging two checks that accept different values or running sequential work concurrently, is not a refactoring and is not proposed as one (#198, #207).
