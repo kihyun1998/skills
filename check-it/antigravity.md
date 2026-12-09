@@ -15,10 +15,9 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
   is the row's Antigravity slug. Whether the script starts a pairing with
   another calling product, `--unverified` included, is *Each review's runner
   and model* in SKILL.md. It takes no `--effort`: an `agy` slug
-  carries its effort (`gemini-4-neon-high`). `proving` takes `--findings` and
-  `pick-confirm` takes `--change`, and `lens` on `thegraph`'s open-decision
-  route, as their `prompt` does, and in a cluster
-  `pick-confirm` takes `--child` with `--sheet`, as `name` does.
+  carries its effort (`gemini-4-neon-high`). `proving` takes `--findings`, and
+  `lens` on `thegraph`'s open-decision route takes `--change`, as their
+  `prompt` does.
 - **The model is checked before anything starts.** The script reads `agy
   models`, Antigravity's own listing, and stops with exit 1, starting nothing,
   where the slug is not in it or an effort is given. No other model is put in
@@ -147,7 +146,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
 
 Where [SKILL.md](SKILL.md) says to start a review or the decision model with
 `Agent`, an Antigravity caller runs it with `run --caller antigravity` above,
-the decision model as `pick` or `pick-confirm`; it waits for each, reads the
+the decision model as `pick`; it waits for each, reads the
 report the script saved, and puts the cost line it printed in the result. A
 row the person changed to Claude or Codex runs with `--runner claude` or
 `--runner codex` ([claude-runner.md](claude-runner.md), [codex.md](codex.md))

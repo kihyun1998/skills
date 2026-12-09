@@ -16,7 +16,7 @@ function fakeDeps({ files = {}, tracked = [], untracked = [], diffs = {}, dirs =
     [join(CHECK_IT, 'reviewers/lens.md')]: 'LENS ARG from {{skill_dir}}',
     [join(CHECK_IT, 'reviewers/comment-it.md')]: 'COMMENT ARG root {{repo}} dir {{skill_dir}}',
     [join(CHECK_IT, 'reviewers/proving.md')]: 'PROVING PART',
-    [join(CHECK_IT, 'reviewers/decision-model.md')]: 'QUESTIONS\n\n## At the confirm stop\n\nCONFIRM PARAGRAPH',
+    [join(CHECK_IT, 'reviewers/decision-model.md')]: 'QUESTIONS',
     [join(CHECK_IT, 'SKILL.md')]: '---\nname: check-it\n---\n\n## Before\n\nx\n\n## Whose is it — the question\n\nWHOSE BODY\n\n## After\n\ny\n',
     [join(SKILLS, 'lens', 'SKILL.md')]: '---\nname: lens\n---\n\n1. **First step.** kept\n\n2. **A second reader, by stance.** dropped\n   dropped too\n\nLENS BODY\n',
     [join(SKILLS, 'comment-it', 'SKILL.md')]: '---\r\nname: comment-it\r\n---\r\n\r\nCOMMENT BODY\r\n',
@@ -131,7 +131,6 @@ test("a prompt names its report's path, where name puts it, and the review's own
   assert.equal(briefReport(bug), join(resolve('/work/run'), 'check-it.bug.md'));
   assert.match(bug, new RegExp(`^folder: ${join(resolve('/work/run'), 'bug.0000000000000001').replace(/[\\\\.]/g, '\\$&')}$`, 'm'));
   assert.equal(briefReport(prompt('proving', deps, ['--sheet', '/s/run.114.md', '--findings', 'c.md'])), `${resolve('/s/run.114')}.proving.md`);
-  assert.equal(briefReport(prompt('pick-confirm', deps, ['--change', 'c.md', '--sheet', '/s/run.md', '--child', '#12'])), `${resolve('/s/run')}.12.pick-confirm.md`);
   assert.equal(briefReport(prompt('pick', deps, ['--sheet', '/s/run.md'])), `${resolve('/s/run')}.pick.md`);
   throwsCheck(() => prompt('bug', deps, ['--sheet', '/s/run.md', '--child', '3']), /--child applies only to/);
   throwsCheck(() => prompt('bug', deps, ['--sheet', '/s/a\`b.md']), /report's path .* a backtick or a line break/);
@@ -161,13 +160,13 @@ test("saved passes the report a review wrote at its prompt's report path only wh
 
 test('two prompt files of one run end with different end lines, each its last line, and are never written over', () => {
   const { deps, written } = fakeDeps({ tracked: ['a.js'], files: { [resolve('/work/c.md')]: 'ISSUE AND STATEMENTS' } });
-  const paths = [run(['prompt', 'bug', ...base], deps), run(['prompt', 'bug', ...base], deps), run(['prompt', 'pick-confirm', ...base, '--change', 'c.md'], deps)].map((o) => o.trimEnd());
+  const paths = [run(['prompt', 'bug', ...base], deps), run(['prompt', 'bug', ...base], deps), run(['prompt', 'pick', ...base], deps)].map((o) => o.trimEnd());
   assert.equal(new Set(paths).size, 3);
   const ends = paths.map((p) => written[p].trimEnd().split('\n').at(-1));
   assert.deepEqual(ends, [
     'End of this brief: check-it.bug.0000000000000001',
     'End of this brief: check-it.bug.0000000000000002',
-    'End of this brief: check-it.pick-confirm.0000000000000003',
+    'End of this brief: check-it.pick.0000000000000003',
   ]);
   for (const p of paths) assert.ok(written[p].endsWith(`${written[p].trimEnd().split('\n').at(-1)}\n`), p);
   const again = fakeDeps({ tracked: ['a.js'] });
@@ -289,14 +288,11 @@ test('section stops where the next level-two heading starts, and a missing one s
   throwsCheck(() => section('## B\n', 'A', 'f'), /no section "## A"/);
 });
 
-test('the decision model at the start reads the diff; at the confirm stop the planned change instead', () => {
-  const { deps, calls } = fakeDeps({ tracked: ['a.js'], files: { [resolve('/work/c.md')]: 'ISSUE AND STATEMENTS' } });
+test('the decision model reads the diff, and takes no planned change in its place', () => {
+  const { deps } = fakeDeps({ tracked: ['a.js'], files: { [resolve('/work/c.md')]: 'ISSUE AND STATEMENTS' } });
   assert.match(prompt('pick', deps), /- `a\.js`\n\nQUESTIONS\n$/);
-  calls.length = 0;
-  const confirm = prompt('pick-confirm', deps, ['--change', 'c.md']);
-  assert.match(confirm, /\nchange: the planned change, at the end of this prompt\n\nQUESTIONS\n\n## At the confirm stop\n\nCONFIRM PARAGRAPH\n\n# The planned change\n\nISSUE AND STATEMENTS\n$/);
-  assert.ok(!calls.some((c) => c.args[0] === 'diff'), 'the confirm stop reads no diff');
-  throwsCheck(() => prompt('pick-confirm', deps), /needs --change/);
+  throwsCheck(() => prompt('pick', deps, ['--change', 'c.md']), /--change applies only to lens/);
+  throwsCheck(() => prompt('pick-confirm', deps), /no review named pick-confirm/);
 });
 
 test('lens on an open decision weighs the options in --change and reads no diff; without it, the diff as before', () => {
@@ -306,23 +302,14 @@ test('lens on an open decision weighs the options in --change and reads no diff;
   assert.match(out, /LENS ARG from .*lens\n\n# The options\n\nISSUE AND OPTIONS\n\n# The issue's text\n\nISSUE TEXT\n$/);
   assert.ok(!calls.some((c) => c.args[0] === 'diff'), 'an open decision reads no diff');
   throwsCheck(() => prompt('lens', deps), /the diff is empty/);
-  throwsCheck(() => prompt('bug', deps, ['--change', 'o.md']), /--change applies only to pick-confirm and lens/);
+  throwsCheck(() => prompt('bug', deps, ['--change', 'o.md']), /--change applies only to lens/);
   throwsCheck(() => prompt('lens', deps, ['--change', 'missing.md']), /could not be read/);
 });
 
-test('the confirm-stop section of the decision model\'s part reaches only the confirm stop, and its absence stops both', () => {
-  const { deps } = fakeDeps({ tracked: ['a.js'], files: { [resolve('/work/c.md')]: 'ISSUE AND STATEMENTS' } });
-  assert.doesNotMatch(prompt('pick', deps), /At the confirm stop|CONFIRM PARAGRAPH|# The planned change/);
-  throwsCheck(() => prompt('pick', deps, ['--change', 'c.md']), /--change applies only to pick-confirm/);
-  const bare = fakeDeps({ tracked: ['a.js'], files: { [join(CHECK_IT, 'reviewers/decision-model.md')]: 'QUESTIONS', [resolve('/work/c.md')]: 'ISSUE AND STATEMENTS' } }).deps;
-  throwsCheck(() => prompt('pick', bare), /has no section "## At the confirm stop"/);
-  throwsCheck(() => prompt('pick-confirm', bare, ['--change', 'c.md']), /has no section "## At the confirm stop"/);
-});
-
-test('a report is named after the run sheet, the child before the name at a cluster confirm stop', () => {
+test('a report is named after the run sheet, the child before the name in a cluster', () => {
   const deps = { cwd: resolve('/work'), isDir: (p) => p === resolve('/work/run') };
   assert.equal(reportPath('bug', { sheet: 'run.114.md' }, deps), `${resolve('/work/run.114')}.bug.md`);
-  assert.equal(reportPath('pick-confirm', { sheet: '/s/run.md', child: '#38' }, deps), `${resolve('/s/run')}.38.pick-confirm.md`);
+  assert.equal(reportPath('issue', { sheet: '/s/run.md', child: '#38' }, deps), `${resolve('/s/run')}.38.issue.md`);
   assert.equal(reportPath('change', { sheet: '/s/run.md', child: '0003-foo.md' }, deps), `${resolve('/s/run')}.0003-foo.change.md`);
   assert.equal(reportPath('pick', { 'run-folder': 'run' }, deps), join(resolve('/work/run'), 'check-it.pick.md'));
 });
@@ -335,8 +322,8 @@ test('a report name, a run sheet or a child that cannot be one stops the naming'
   throwsCheck(() => reportPath('bug', { 'run-folder': '/r' }, deps), /the run folder .* is not a folder/);
   throwsCheck(() => reportPath('bug', { sheet: 's.txt' }, deps), /does not end in \.md/);
   throwsCheck(() => reportPath('bug', { sheet: 's.md', child: '3' }, deps), /--child applies only to/);
-  throwsCheck(() => reportPath('pick-confirm', { sheet: 's.md', child: '../x' }, deps), /not an issue number/);
-  throwsCheck(() => reportPath('pick-confirm', { 'run-folder': '/r', child: '3' }, deps), /--child needs --sheet/);
+  throwsCheck(() => reportPath('change', { sheet: 's.md', child: '../x' }, deps), /not an issue number/);
+  throwsCheck(() => reportPath('change', { 'run-folder': '/r', child: '3' }, deps), /--child needs --sheet/);
 });
 
 test('every report name is one the naming accepts', () => {

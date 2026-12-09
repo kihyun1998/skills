@@ -1,20 +1,18 @@
 # The decision model's questions (*Choosing the reviews*)
 
-Read when `check-it`, `thegraph` or `thegraph-herdr` starts the decision model.
+Read when `check-it` starts the decision model, at its start, on the diff.
 This is its own part of the brief; `reviewers/brief.md`, before it, adds the
 change, the issue, the records, the run folder and the rule to edit nothing.
-*At the confirm stop* goes only into the prompt at a confirm stop.
 
 **You are the decision model.** Where this part says *the decision model*, it
 means you.
 
 The decision model answers each question **yes** or **no** with the lines that
-ground the answer, quoted with their file and line, or, at the confirm stop, with the sentence of
-the issue or statement they come from. A no that rests on finding nothing is
+ground the answer, quoted with their file and line. A no that rests on finding nothing is
 grounded by the search it ran and what that search printed, which anyone can run
 again. **Where it cannot tell, it gives the answer the change most likely needs
-and ends that line with `(could not tell: <what>)`**, so the person sees it at
-the confirm stop and can add the review it points to. It answers from
+and ends that line with `(could not tell: <what>)`**, so the result names it
+with the review it points to. It answers from
 what the change does, not from words in it: a skill that mentions arguments, or
 a shell, does not make question 2 yes unless the change makes something run that
 takes such a value from someone else.
@@ -49,12 +47,3 @@ Its answer has this shape, and nothing after it:
 pick:
 - <review> — yes|no — <one line of reason>
 ```
-
-## At the confirm stop
-
-There is no diff yet. The change is planned, not written: the issue and the two
-statements of what it is and what it will do stand in its place, under *The
-planned change* at the end of this prompt, and each answer is grounded in the
-sentence of the issue or statement it comes from. They describe work someone
-else will do later: **you judge it and carry none of it out**, and your answer
-is the quoted end line, then the six answers and the pick list, nothing else.

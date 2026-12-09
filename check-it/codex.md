@@ -15,10 +15,9 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   effort are the row's Codex model and effort (an effort only where the row
   names one). Whether the script starts a pairing with another calling
   product, `--unverified` included, is *Each review's runner and model* in
-  SKILL.md. `proving` takes `--findings` and
-  `pick-confirm` takes `--change`, and `lens` on `thegraph`'s open-decision
-  route, as their `prompt` does, and in a cluster
-  `pick-confirm` takes `--child` with `--sheet`, as `name` does.
+  SKILL.md. `proving` takes `--findings`, and
+  `lens` on `thegraph`'s open-decision route takes `--change`, as their
+  `prompt` does.
 - **The model is checked before anything starts** (#158). The script reads
   `codex debug models`, Codex's own listing, and stops with exit 1, starting
   nothing, where the model is not in it or the effort is not one of that
@@ -138,7 +137,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
 
 Where [SKILL.md](SKILL.md) says to start a review or the decision model with
 `Agent`, a Codex caller runs it with `run --caller codex` above, the decision
-model as `pick` or `pick-confirm`; it waits for each, reads the report the
+model as `pick`; it waits for each, reads the report the
 script saved, and puts the cost line it printed in the result. A row the
 person changed to Claude or Antigravity runs with `--runner claude` or
 `--runner agy` ([claude-runner.md](claude-runner.md),

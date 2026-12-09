@@ -57,7 +57,7 @@ function fakeDeps({ located = { command: 'codex', args: [] }, locatedBy, outcome
     [join(CHECK_IT, 'reviewers/brief.md')]: 'BRIEF repo={{repo}} issue={{issue}}\nchange: {{change}}',
     [join(CHECK_IT, 'reviewers/bug.md')]: 'BUG PART',
     [join(CHECK_IT, 'reviewers/spec-rules.md')]: 'SPEC PART',
-    [join(CHECK_IT, 'reviewers/decision-model.md')]: 'PICK PART\n\n## At the confirm stop\n\nCONFIRM PART',
+    [join(CHECK_IT, 'reviewers/decision-model.md')]: 'PICK PART',
     [join(CHECK_IT, 'reviewers/proving.md')]: 'PROVING PART',
     [join(CHECK_IT, 'reviewers/proving-copy.md')]: 'COPY PART tree={{copy_tree}} folder={{copy_folder}}',
     [join(CHECK_IT, 'SKILL.md')]: '# check-it\n\n## Whose is it\n\nWHOSE\n\n## Next\n',
@@ -314,7 +314,7 @@ test('a run that exits 0 with an empty report, or no completed turn, is not a re
 
 test('a review that reproduces or picks does not run on another runner', () => {
   const { deps, spawned } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
-  for (const review of ['proving', 'pick', 'pick-confirm']) {
+  for (const review of ['proving', 'pick']) {
     throwsCheck(() => run(['run', review, '--caller', 'claude', '--runner', 'codex', '--model', 'm', ...base], deps), /runs only on Claude/);
   }
   assert.equal(spawned.length, 0);
@@ -383,13 +383,11 @@ setTimeout(() => {}, 600000);`);
 });
 
 const FINDINGS = resolve('/work/run.bug.md');
-const CHANGE = resolve('/work/run.change.md');
 const COPY = join(RUN, 'proving');
-const NEEDS = { proving: ['--findings', FINDINGS], 'pick-confirm': ['--change', CHANGE] };
+const NEEDS = { proving: ['--findings', FINDINGS] };
 const fromCodex = (deps, review, extra = []) => run(['run', review, '--caller', 'codex', '--runner', 'codex', '--model', 'gpt-6.1-sol', '--effort', 'high', ...base, ...(NEEDS[review] ?? []), ...extra], deps);
 const withInputs = (f) => {
   f.files[FINDINGS] = 'BUG FINDING ONE';
-  f.files[CHANGE] = 'THE ISSUE AND TWO STATEMENTS';
   return f;
 };
 const CLAUDE_WORDS = /Agent|Skill|Claude|opus|sonnet|haiku|fable|~\/\.claude/i;
@@ -522,13 +520,10 @@ test('readModels reads each slug with its efforts, and anything that is not a ca
   for (const text of ['', 'not json', 'null', '{"models":{}}', '[]']) assert.equal(readModels(text), undefined, text);
 });
 
-test('from Codex, the decision model at a cluster\'s confirm stop saves each child\'s answer under its own name, as name --child puts it (test double for codex)', () => {
-  const f = withInputs(fakeDeps({ outcome: writes('PICKED', completed(1, 0, 1)) }));
-  const out = fromCodex(f.deps, 'pick-confirm', ['--sheet', '/work/sheet.md', '--child', '#12']);
-  assert.equal(f.files[resolve('/work/sheet.12.pick-confirm.md')], 'End of this brief: check-it.pick-confirm.0000000000000001\nPICKED');
-  assert.match(out, /^report: .*sheet\.12\.pick-confirm\.md\n/);
+test('from Codex, a review takes no --child, which names only a cluster child\'s change and issue files (test double for codex)', () => {
+  const f = withInputs(fakeDeps({ outcome: writes('R', completed(1, 0, 1)) }));
   throwsCheck(() => fromCodex(f.deps, 'bug', ['--sheet', '/work/sheet.md', '--child', '#12']), /--child applies only to/);
-  throwsCheck(() => fromCodex(f.deps, 'pick-confirm', ['--child', '#12']), /--child needs --sheet/);
+  throwsCheck(() => fromCodex(f.deps, 'pick', ['--sheet', '/work/sheet.md', '--child', '#12']), /--child applies only to/);
 });
 
 test('a proving folder another run makes between the look and the make is not shared: making it is the check, and the run stops (test double for codex)', () => {

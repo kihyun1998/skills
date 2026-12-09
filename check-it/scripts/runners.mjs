@@ -88,7 +88,7 @@ export const CALLERS = {
     name: 'Claude Code',
     own: 'claude',
     ownByAgent: true,
-    ownOnly: ['proving', 'pick', 'pick-confirm'],
+    ownOnly: ['proving', 'pick'],
     onOwn: 'with Agent as check-it-reviewer on its Claude model',
   },
   codex: {

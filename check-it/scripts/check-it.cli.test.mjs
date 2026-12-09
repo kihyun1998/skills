@@ -5,7 +5,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSyn
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { REVIEWS, section } from './assemble.mjs';
+import { REVIEWS } from './assemble.mjs';
 import { briefReport } from './model-run-check.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -37,7 +37,6 @@ const top = resolve(git(repo, 'rev-parse', '--show-toplevel').trim());
 const runFolder = join(scratch, 'run');
 mkdirSync(runFolder);
 writeFileSync(join(scratch, 'run.bug.md'), 'BUG FINDING ONE\n');
-writeFileSync(join(scratch, 'run.change.md'), 'THE ISSUE AND TWO STATEMENTS\n');
 
 const call = (entry, args, cwd = repo, env = process.env) =>
   spawnSync(process.execPath, [join(entry, 'check-it.mjs'), ...args], { cwd, encoding: 'utf8', windowsHide: true, env });
@@ -66,8 +65,7 @@ for (const [name, entry] of [['directly', here], ['through a link', linked]]) {
 
   test(`every review's prompt assembles from the real skill files when run ${name}`, () => {
     for (const review of Object.keys(REVIEWS)) {
-      const extra = review === 'proving' ? ['--findings', join(scratch, 'run.bug.md')]
-        : review === 'pick-confirm' ? ['--change', join(scratch, 'run.change.md')] : [];
+      const extra = review === 'proving' ? ['--findings', join(scratch, 'run.bug.md')] : [];
       const text = promptOf(call(entry, ['prompt', review, ...brief, ...extra]), review);
       assert.match(text, /^# How you work\n/, review);
       assert.doesNotMatch(text, /Read when `check-it`|`check-it`'s script puts this first/, review);
@@ -85,23 +83,9 @@ for (const [name, entry] of [['directly', here], ['through a link', linked]]) {
     assert.doesNotMatch(text, /^name: lens$/m);
   });
 
-  test(`the decision model's prompt names its role, at the start and at the confirm stop, when run ${name}`, () => {
-    for (const [review, extra] of [['pick', []], ['pick-confirm', ['--change', join(scratch, 'run.change.md')]]]) {
-      const text = promptOf(call(entry, ['prompt', review, ...brief, ...extra]), review);
-      assert.match(text, /^\*\*You are the decision model\.\*\*/m, review);
-    }
-  });
-
-  test(`the confirm stop's wording comes from decision-model.md, and the script holds none of it, when run ${name}`, () => {
-    const path = join(here, '..', 'reviewers', 'decision-model.md');
-    const confirmPart = section(readFileSync(path, 'utf8').replaceAll('\r\n', '\n'), 'At the confirm stop', path).trim();
-    assert.match(confirmPart, /carry none of it out/);
-    assert.match(confirmPart, /six answers and the pick list, nothing else/);
-    const confirm = promptOf(call(entry, ['prompt', 'pick-confirm', ...brief, '--change', join(scratch, 'run.change.md')]), 'pick-confirm');
-    assert.match(confirm, new RegExp(`${confirmPart.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\n\n# The planned change\n\nTHE ISSUE AND TWO STATEMENTS\nEnd of this brief: check-it\\.pick-confirm\\.[0-9a-f]{16}\n$`));
-    const start = promptOf(call(entry, ['prompt', 'pick', ...brief]), 'pick');
-    assert.doesNotMatch(start, /At the confirm stop|carry none of it out|# The planned change/);
-    assert.doesNotMatch(readFileSync(join(here, 'assemble.mjs'), 'utf8'), /carry none of it out|six answers|not written yet/);
+  test(`the decision model's prompt names its role when run ${name}`, () => {
+    const text = promptOf(call(entry, ['prompt', 'pick', ...brief]), 'pick');
+    assert.match(text, /^\*\*You are the decision model\.\*\*/m);
   });
 
   test(`two prompts of one run, through the real script, are two files whose end lines differ, when run ${name}`, () => {

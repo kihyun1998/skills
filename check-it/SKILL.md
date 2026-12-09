@@ -85,64 +85,45 @@ found, run and read.
 
 **No review is asked per change.** A fresh agent, **the decision model**,
 answers six fixed questions about the change and picks the reviews from them;
-the floor is added to its pick (ADR-0102, amended for #112). It runs twice:
+the floor is added to its pick (ADR-0102, amended for #112). It runs once, at
+this skill's start, before (1), on the real diff: `git diff HEAD` plus every
+untracked file, less those the run folder's record or a claim leaves out
+(*Briefing the fresh agents*). It does not run at a confirm stop: a pick made
+there, from the planned change, picked reviews the diff then did not need, and
+the start could only add to it (ADR-0102, amended on 2026-12-09).
 
-- **At the confirm stop**, from the planned change. `thegraph` and
-  `thegraph-herdr` start it for each issue once ② is written, with the issue
-  and the two statements as its change (`pick-confirm` and `change` in
-  *Briefing the fresh agents*), and wait for its answer as for any check
-  started in the background. Where `read-it`
-  asks ① alone first, the pick waits for ②; a correction to ① that rewinds the
-  reading runs it again on the new statements. The pick is shown as one line
-  inside the question that carries ②, and the person can change it there in
-  words. Nothing else about the reviews is asked. The pick as the person left
-  it reaches this step on the run sheet or in the worker's brief.
-- **At this skill's start**, before (1), on the real diff: `git diff HEAD` plus
-  every untracked file, less those the run folder's record or a claim leaves out
-  (*Briefing the fresh agents*). A review it picks that is not already chosen
-  is added without asking, and the result names it with the decision model's reason.
-  **Nothing chosen is removed**, the person's additions and a review whose
-  question now answers no included. A review the person removed at the confirm
-  stop is not added back; the result names it with the reason it was picked
-  again. **What it adds is written where the confirm stop's pick is kept**: on
-  the run sheet's `confirm` or `## Reviews` line, or, in a `thegraph-herdr`
-  worker, in its result, which the conductor writes under `## Answers` and puts
-  in any later brief for the issue. A later start on the same issue begins from
-  that set, so nothing added is lost. A direct `/check-it`, with no confirm stop
-  before it, runs on this pick alone, and asks nothing about the reviews.
+**A person's words come before the pick.** At `thegraph`'s or
+`thegraph-herdr`'s confirm stop the person may name reviews to add or remove,
+in words; nothing about the reviews is asked there. What they named reaches this
+step on the run sheet or in the worker's brief, and a direct `/check-it` takes
+it from the request that started it. A review they added runs, and one they
+removed does not, whatever the pick says; words that name no review change
+nothing. Each start on an issue picks again
+from the diff as it then stands, the person's words still holding.
 
 **Its questions, the reviews' descriptions and its answer's shape are
 [reviewers/decision-model.md](reviewers/decision-model.md)**, which the script
-puts in its prompt (its *At the confirm stop* section in `pick-confirm`'s
-only). It holds six questions, each answered yes or no with the lines that
+puts in its prompt. It holds six questions, each answered yes or no with the lines that
 ground it, or the search that found nothing, an answer it could not settle
 marked `(could not tell: …)`, then a `pick:` list with one line of reason for
-each review, picked or not. At this skill's start no person sees the pick
-before the reviews run, so the result names each marked answer.
+each review, picked or not. No person sees the pick before the reviews run,
+so the result names each marked answer with the review it points to.
 
 **The floor is added after the pick, whatever the pick says**: the spec and
 rules reviewer (5) always runs, and the proving agent (11) runs whenever the
 refactoring, bug, security or `lens` reviewer runs, or the spec and rules
 reviewer or `comment-it` runs on Codex (#141). Only the person removes a
-floor review, in words at the confirm stop, and this skill's start does not add
-it back. **The answer is read for gaps**: a question left unanswered, or answered
+floor review, in words (above). **The answer is read for gaps**: a question left unanswered, or answered
 no with neither a line nor a search grounding it, is read as yes, and the review it points to is added with that as its reason; a
 review the `pick:` list leaves out is read as picked. A call that returns no
 answer, or fails, picks every review, and the result says so.
 
 **The decision model writes its answer** where *Save each report* names it,
 as a review writes its report, and the caller reads it through `saved`. Its cost line goes in
-the result with the reviews', the confirm stop's from the run sheet or the
-brief.
+the result with the reviews'.
 
-**The line in the reading question** names the reviews that will run, the floor
-included, each answer marked *could not tell* with the review it points to, and
-the path of the saved answer, for example: *reviews: the reviewer,
-the bug reviewer, `lens`, the proving agent (the decision model; answers in
-`….pick-confirm.md`); say which to add or remove*. **How the person's words
-read**: a review they name to add runs, one they name to remove is removed by
-the person, the floor's included, and words that name no review leave the pick
-as it is. A removed proving agent leaves the findings of 4 and 6 to 8, and of
+**A review the person removed is removed by the person**, the floor's
+included. A removed proving agent leaves the findings of 4 and 6 to 8, and of
 5 and 9 run on Codex, unreproduced: each goes into the report as *unproven* with what would show it,
 and none is pre-ticked.
 
@@ -223,12 +204,12 @@ check has no row: it is part of (1), runs the project's own command in this
 session, and its reading follows that project's skill.
 
 `thegraph` and `thegraph-herdr` show this table at their confirm stop, before
-the reading question that carries the pick. A direct `/check-it` shows it with
+the reading question. A direct `/check-it` shows it with
 the pick, as lines before its reviews start, asking nothing, and again in its
 result. **A row changes only where the person asks**, its runner as its model:
 at a confirm stop in
-the same words that change the pick, and in a direct run where the request that
-started it says so. The changed row reaches this step the way the pick does. A
+the same words that add or remove a review, and in a direct run where the request that
+started it says so. The changed row reaches this step the way those words do. A
 changed row takes effect for that run, except
 that an `Agent` call takes only a model alias (`sonnet`, `opus`, `haiku`,
 `fable`), so a Claude model with none cannot go on a row, and a session on another
@@ -630,11 +611,9 @@ node <check-it>/scripts/check-it.mjs prompt <review> --issue <issue> [--issue-fi
 ```
 
 - `<review>` is one of the names the script's usage lists (run it with no
-  command): each review's own, `pick` for the decision model at this skill's
-  start, and `pick-confirm` for it at a confirm stop.
+  command): each review's own, and `pick` for the decision model.
 - `proving` adds `--findings <report>` for each saved report of 4, 6, 7 and 8
-  that ran, and of 5 and 9 where they ran on Codex; `pick-confirm` adds `--change <file>`, the issue and the two
-  statements. `lens` takes `--change <file>` only on `thegraph`'s open-decision
+  that ran, and of 5 and 9 where they ran on Codex. `lens` takes `--change <file>` only on `thegraph`'s open-decision
   route, where it holds the issue and the options, read in place of the diff,
   since nothing is written yet.
 - `<issue file>` is the issue's body and its decision comments as the caller
@@ -764,13 +743,13 @@ agent in its place is not that check either.
 or with `--run-folder <run folder>` in place of `--sheet` where there is no
 run sheet, so a compaction does not lose it. The names are the script's, its
 usage the one list: the review's, `verify` for the verify check of (1),
-`findings` for the gathered report, and at a confirm stop `change` for the
-planned change the decision model reads. In
+`findings` for the gathered report, and on `thegraph`'s open-decision route
+`change` for the options `lens` reads. In
 `thegraph-herdr` the run sheet is the per-issue one; in a `thegraph` cluster
 the name takes `--child <child>`, the child's issue number as its `## Children`
 line names it, or its issue file's name. **A review, or the decision model,
 started with `Agent` writes its own report there** (#199), since its prompt
-names that path when `prompt` is given the same `--sheet` and `--child`:
+names that path when `prompt` is given the same `--sheet`:
 the caller writes none of it, from the agent's message or from its
 notification, since three runs saved a review's report condensed that way,
 citations kept, not verbatim. Once the agent's notification has come,
@@ -792,8 +771,7 @@ once with `status: "async_launched"` and an `outputFile`. That file stays
 empty: measured on 2026-11-19 on Claude Code 2.1.328 (#92), it was still 0
 bytes after the agent had finished. The report arrives only in the task
 notification naming that agent, as its `<result>`. Any other check whose call returns
-before its report is the same case, the decision model's call at a confirm stop
-included. Wait for each one's notification, then read
+before its report is the same case. Wait for each one's notification, then read
 its report from the file the review wrote, through `saved`, never the launch
 receipt. The
 run does not move past the reviews, to the proving agent, the report, `sweep`

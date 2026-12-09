@@ -3,7 +3,8 @@
 **Status:** accepted. Implements #91; amended for #86, #95, #97, #102, #105,
 #112 and #114, folded for #125 on 2026-11-23 into this one current record, and
 amended since for #140, #141, #146, #138, #149, #150, #158, #162, #164 and #178,
-and on 2026-12-09 after a prompt audit (the decision model's unsettled answer).
+and on 2026-12-09 after a prompt audit (the decision model's unsettled answer,
+and its pick made once).
 The amendment history is in git:
 `git log -p -- docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md`
 shows the record before the fold.
@@ -40,10 +41,9 @@ was decided, on what, and what would reopen it.
   A Haiku 5.5 agent at `medium` answers six fixed questions about the change,
   each with the lines that ground the answer or the search that found nothing,
   an answer it could not settle marked so, and picks the reviews with one line of reason
-  each. It runs at the confirm stop on the planned change, its pick one line in
-  the reading question that the person changes in words, and again at
-  `check-it`'s start on the diff, where a review it adds is added unasked and
-  nothing chosen is removed.
+  each. It runs once, at `check-it`'s start, on the diff. At the confirm stop
+  nothing about the reviews is asked; a review the person adds or removes there
+  in words holds whatever the pick says.
 - **The floor** (#112): the spec and rules reviewer always runs, and the
   proving agent whenever a review it proves runs, which includes the spec and
   rules reviewer and `comment-it` on Codex. A person may remove any
@@ -202,7 +202,13 @@ maintainer was shown:
   thegraph skills: an instruction to default to yes makes a current model pick
   more than the change needs, and in that day's four-issue run five to seven of
   the seven reviews ran on each issue. An unsettled answer is now marked and
-  shown to the person at the confirm stop, who adds the review there.
+  named in the result with the review it points to. The same day the
+  maintainer dropped the pick at the confirm stop, which ran on the planned
+  change before anything was written: the start, on the diff, could only add
+  to it, so a review the plan suggested and the diff did not need still ran.
+  One pick, on the diff, is the one that sees what is reviewed; what is lost is
+  seeing the pick before the worker starts, and the person's words at the
+  confirm stop still add or remove a review.
 - **For the runner** (#141): one trial of the bug prompt on `codex exec`
   (codex-cli 0.171.0, 2026-11-23, on the issue's decision comment): 60 s,
   136,205 input tokens (95,104 cached), 1,994 output, no bug reported; writes

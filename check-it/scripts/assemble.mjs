@@ -28,14 +28,11 @@ export const REVIEWS = {
   lens: { skill: 'lens', file: 'reviewers/lens.md', drop: 'A second reader', options: true },
   'comment-it': { skill: 'comment-it', file: 'reviewers/comment-it.md' },
   proving: { file: 'reviewers/proving.md', findings: true, copy: 'reviewers/proving-copy.md' },
-  pick: { file: 'reviewers/decision-model.md', confirm: false },
-  'pick-confirm': { file: 'reviewers/decision-model.md', confirm: true },
+  pick: { file: 'reviewers/decision-model.md' },
 };
 
-const CONFIRM_SECTION = 'At the confirm stop';
-
 export const REPORTS = [...Object.keys(REVIEWS), 'verify', 'findings', 'change', 'issue'];
-const PER_CHILD = new Set(['pick-confirm', 'change', 'issue']);
+const PER_CHILD = new Set(['change', 'issue']);
 
 const PROMPT_OPTIONS = ['repo', 'issue', 'issue-file', 'run-folder', 'ledger', 'findings', 'change'];
 
@@ -108,8 +105,8 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 writes its report at, where name puts it (beside --sheet where given),
                                 and its own folder, <dir>/<review>.<16 hex>, the two places the
                                 check-it-reviewer hook lets its Write and Edit reach; the change read as range reads it,
-                                or from --change: pick-confirm's planned change, or lens's options for
-                                an open decision, which has no diff yet; and the issue's text from
+                                or from --change: lens's options for an open decision, which has no
+                                diff yet; and the issue's text from
                                 --issue-file at its end where given;
                                 <review> is one of
                                 ${Object.keys(REVIEWS).join(', ')}
@@ -608,18 +605,15 @@ export function assemblePrompt(review, opts, deps, { token, copy, saves }) {
   for (const key of ['issue', 'run-folder', 'ledger']) if (!opts[key]) fail(`prompt ${review} needs --${key}`);
   if (spec.findings && !opts.findings?.length) fail(`prompt ${review} needs --findings <report> for each report whose findings it proves`);
   if (!spec.findings && opts.findings) fail(`--findings applies only to proving`);
-  if (spec.confirm && !opts.change) fail(`prompt ${review} needs --change <file> holding the issue and the two statements`);
-  if (!spec.confirm && !spec.options && opts.change) fail(`--change applies only to pick-confirm and lens`);
+  if (!spec.options && opts.change) fail(`--change applies only to lens`);
   const options = spec.options && opts.change;
 
   const repo = repoRoot(opts, deps);
   const runFolder = runFolderOf(opts, deps);
   const checkIt = join(deps.skills, 'check-it');
-  const change = spec.confirm
-    ? 'the planned change, at the end of this prompt'
-    : options
-      ? 'the options of an open decision, at the end of this prompt: nothing is written yet, so there is no diff'
-      : changeLine(changedFiles(repo, deps, runFolder));
+  const change = options
+    ? 'the options of an open decision, at the end of this prompt: nothing is written yet, so there is no diff'
+    : changeLine(changedFiles(repo, deps, runFolder));
   const skillDir = spec.skill ? join(deps.skills, spec.skill) : undefined;
   const issueFile = opts['issue-file'] && resolve(deps.cwd, opts['issue-file']);
   const issueText = issueFile && read(deps, issueFile, `the issue file ${issueFile}`).trim();
@@ -642,12 +636,7 @@ export function assemblePrompt(review, opts, deps, { token, copy, saves }) {
   };
   const part = (rel) => {
     const path = join(checkIt, rel);
-    let text = ownPart(read(deps, path, path).trim());
-    if (rel === spec.file && spec.confirm !== undefined) {
-      const confirmPart = section(text, CONFIRM_SECTION, path);
-      if (!spec.confirm) text = text.replace(confirmPart, '');
-    }
-    return fill(piece(text.trim(), path), values, path);
+    return fill(piece(ownPart(read(deps, path, path).trim()), path), values, path);
   };
 
   const parts = [part('reviewers/brief.md')];
@@ -670,8 +659,7 @@ export function assemblePrompt(review, opts, deps, { token, copy, saves }) {
   }
   if (opts.change) {
     const p = resolve(deps.cwd, opts.change);
-    const heading = spec.confirm ? 'The planned change' : 'The options';
-    parts.push(`# ${heading}\n\n${read(deps, p, `${heading.toLowerCase()} ${p}`).trim()}`);
+    parts.push(`# The options\n\n${read(deps, p, `the options ${p}`).trim()}`);
   }
   if (issueFile) parts.push(`# The issue's text\n\n${issueText}`);
   return `${parts.join('\n\n')}\n`;

@@ -334,10 +334,9 @@ answers six fixed questions about the change, each with the lines that ground th
 answer and an answer it could not settle marked so, then picks the reviews with one line of
 reason each, from
 [`check-it/reviewers/decision-model.md`](check-it/reviewers/decision-model.md).
-It runs at the confirm stop on the planned change, its pick shown as
-one line in the reading question for the person to change in words, and again at
-`check-it`'s start on the real diff, where a review it adds is added without
-asking and nothing chosen is removed. The **Review floor** is added to its pick
+It runs once, at `check-it`'s start, on the real diff; a review the person
+added or removed in words at the confirm stop holds whatever it picks. The
+**Review floor** is added to its pick
 ([ADR-0102](docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md),
 #112).
 _Avoid_: default review, offered review (the per-change choice before #112)
