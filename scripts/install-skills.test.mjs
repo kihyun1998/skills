@@ -44,6 +44,37 @@ test('links check-it-reviewer into ~/.claude/agents, and a second run leaves it'
   assert.equal(readlinkSync(link), reviewer);
 });
 
+test('records the node it runs on in ~/.claude/check-it-node', (t) => {
+  const home = scratch();
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const recorded = join(home, '.claude', 'check-it-node');
+  const dry = install(home, ['--dry-run']);
+  assert.match(dry, /write check-it-node - /);
+  assert.ok(!existsSync(recorded));
+  const node = spawnSync('node', ['-p', 'process.execPath'], { encoding: 'utf8', windowsHide: true }).stdout.trim().replaceAll('\\', '/');
+  const first = install(home);
+  assert.equal(readFileSync(recorded, 'utf8'), node + '\n');
+  assert.match(first, /write check-it-node - /);
+  const second = install(home);
+  assert.match(second, /ok {4}check-it-node - /);
+  assert.equal(readFileSync(recorded, 'utf8'), node + '\n');
+});
+
+test('with no node on PATH it writes no check-it-node and says so', (t) => {
+  const home = scratch();
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const bin = join(home, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'node'), '#!/bin/sh\nexit 127\n');
+  chmodSync(join(bin, 'node'), 0o755);
+  const r = spawnSync('bash', ['-c', 'PATH="$(cygpath -u "$BIN" 2>/dev/null || echo "$BIN"):$PATH" exec bash "$0" "$@"', script.replace(/\\/g, '/'), '--claude'], {
+    encoding: 'utf8', windowsHide: true, env: { ...process.env, HOME: home, BIN: bin.replace(/\\/g, '/') },
+  });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+  assert.match(r.stderr, /skip  check-it-node - /);
+  assert.ok(!existsSync(join(home, '.claude', 'check-it-node')));
+});
+
 test('prunes a link into this repo that is no longer an agent, and keeps one from elsewhere', (t) => {
   const home = scratch();
   t.after(() => rmSync(home, { recursive: true, force: true }));

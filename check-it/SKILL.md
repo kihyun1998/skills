@@ -578,9 +578,13 @@ kinds of call:
   does not hold this rule, and a shell write outside the repository is not
   this rule's (#196).
 
-The hook is set to block the call when it fails or times out, so a missing or
-broken script refuses rather than lets through, and so does a missing `node`
-where `node` is not on the hook shell's `PATH` (#173). A review whose shell
+The hook runs the `node` whose absolute path `scripts/install-skills.sh` writes
+to `~/.claude/check-it-node` on each run that installs `check-it` for Claude
+Code, and `node` from the hook shell's `PATH` only where that file names none
+that runs, since that `PATH` may hold no `node` (#206). The hook is set to
+block the call when it fails or times out, so a missing or broken script
+refuses rather than lets through, and so does a missing `node` where neither
+finds one (#173). A review whose shell
 calls were refused that way still writes a report that reads as a full one, so
 its report says so (*How you work* in [reviewers/brief.md](reviewers/brief.md)),
 and the result names each review whose report says so as run without a shell:

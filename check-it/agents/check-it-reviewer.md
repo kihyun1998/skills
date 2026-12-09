@@ -7,7 +7,7 @@ hooks:
     - matcher: "Bash|PowerShell|Write|Edit|NotebookEdit"
       hooks:
         - type: command
-          command: 'node "$HOME/.claude/skills/check-it/scripts/no-model-run.mjs"'
+          command: 'n=; read -r n 2>/dev/null < "$HOME/.claude/check-it-node"; [ -x "$n" ] || n=node; "$n" "$HOME/.claude/skills/check-it/scripts/no-model-run.mjs"'
           onFailure: block
 ---
 

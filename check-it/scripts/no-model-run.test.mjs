@@ -1,9 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WORKER_RULES, decide } from './model-run-check.mjs';
 
@@ -61,4 +61,56 @@ test('both hooks refuse a Write, an Edit or a shell rewrite of the run ledger, a
     const appended = run(script(file), input(`echo x >> "${ledger}"`, tmpdir()));
     assert.equal(appended.status, 0, file + ' ' + appended.stderr);
   }
+});
+
+const reviewerAgent = readFileSync(fileURLToPath(new URL('../agents/check-it-reviewer.md', import.meta.url)), 'utf8');
+const reviewerHook = reviewerAgent.match(/^ +command: '((?:[^']|'')*)'\r?$/m)[1].replaceAll("''", "'");
+const shell = process.platform === 'win32' ? 'bash' : 'sh';
+const forward = (path) => path.replaceAll('\\', '/');
+
+function reviewerHome(t, { node = forward(process.execPath), checkIt = fileURLToPath(new URL('..', import.meta.url)) } = {}) {
+  const home = mkdtempSync(join(tmpdir(), 'reviewer-hook-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  mkdirSync(join(home, '.claude', 'skills'), { recursive: true });
+  symlinkSync(checkIt, join(home, '.claude', 'skills', 'check-it'), 'junction');
+  if (node !== null) writeFileSync(join(home, '.claude', 'check-it-node'), node + '\n');
+  return home;
+}
+
+const withoutNode = (home, script, stdin = '', nodeDir) => spawnSync(shell, ['-c', 'PATH="/no-node-here${NODE_DIR:+:$(cygpath -u "$NODE_DIR" 2>/dev/null || echo "$NODE_DIR")}"; ' + script], {
+  input: stdin, encoding: 'utf8', windowsHide: true, env: { ...env, HOME: home, ...(nodeDir === undefined ? {} : { NODE_DIR: nodeDir }) },
+});
+const reviewerRun = (home, command, nodeDir) => withoutNode(home, reviewerHook, input(command), nodeDir);
+
+test('the reviewer hook reaches no-model-run.mjs through the node the install recorded, where PATH holds no node', (t) => {
+  const home = reviewerHome(t);
+  assert.notEqual(withoutNode(home, 'command -v node').status, 0, 'node is still on the PATH the hook is run with');
+  const allowed = reviewerRun(home, 'git status');
+  assert.equal(allowed.status, 0, allowed.stderr);
+  assert.equal(allowed.stderr, '');
+  const refused = reviewerRun(home, 'claude -p x');
+  assert.equal(refused.status, 2, refused.stderr);
+  assert.equal(refused.stderr.trim(), decide(input('claude -p x'), { env }).message);
+});
+
+test('where the recorded node is gone, the reviewer hook takes node from PATH', (t) => {
+  const home = reviewerHome(t, { node: '/gone/bin/node' });
+  const nodeDir = dirname(process.execPath);
+  assert.equal(reviewerRun(home, 'git status', nodeDir).status, 0);
+  const refused = reviewerRun(home, 'claude -p x', nodeDir);
+  assert.equal(refused.status, 2, refused.stderr);
+  assert.equal(refused.stderr.trim(), decide(input('claude -p x'), { env }).message);
+});
+
+test('the reviewer hook blocks on failure, and fails where it finds no node or no-model-run.mjs cannot load', (t) => {
+  assert.match(reviewerAgent, /^ +onFailure: block\r?$/m);
+  const noNode = reviewerRun(reviewerHome(t, { node: null }), 'git status');
+  assert.notEqual(noNode.status, 0, noNode.stderr);
+  const broken = mkdtempSync(join(tmpdir(), 'reviewer-hook-broken-'));
+  t.after(() => rmSync(broken, { recursive: true, force: true }));
+  mkdirSync(join(broken, 'scripts'));
+  copyFileSync(script('no-model-run.mjs'), join(broken, 'scripts', 'no-model-run.mjs'));
+  const unloadable = reviewerRun(reviewerHome(t, { checkIt: broken }), 'git status');
+  assert.notEqual(unloadable.status, 0, unloadable.stderr);
+  assert.match(unloadable.stderr, /model-run-check\.mjs/);
 });

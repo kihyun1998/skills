@@ -63,6 +63,15 @@ sync_agents() {
     done
     for target in ${live[@]+"${live[@]}"}; do sync_file "$target" "$agents_home/$(basename "$target")" "$backup_home"; done
 }
+record_node() {
+    local recorded="$1/check-it-node" node
+    # Git Bash rewrites the "/" in node's -e argument into its own install path unless told not to.
+    node="$(MSYS2_ARG_CONV_EXCL='*' node -e 'process.stdout.write(process.execPath.replace(/\\/g, "/"))' 2>/dev/null)" || node=''
+    if [ -z "$node" ]; then echo "  skip  check-it-node - no node on PATH, so check-it-reviewer's hook looks for node on its own PATH" >&2; return 0; fi
+    if [ "$(cat "$recorded" 2>/dev/null)" = "$node" ]; then echo "  ok    check-it-node - $node"; return 0; fi
+    echo "  write check-it-node - $node"
+    [ "$dry_run" -eq 1 ] || printf '%s\n' "$node" > "$recorded"
+}
 for agent in "${targets[@]}"; do
     case "$agent" in
         claude) agent_home="$HOME/.claude"; skills_home="$agent_home/skills" ;;
@@ -74,7 +83,8 @@ for agent in "${targets[@]}"; do
     case "$agent" in
         claude)
             sync_instructions "$agent_home/CLAUDE.md" "$agent_home/skills-replaced"
-            sync_agents "$agent_home" ;;
+            sync_agents "$agent_home"
+            ! should_install_skill "$repo_root/check-it" claude || record_node "$agent_home" ;;
         codex)
             retire_codex_skills_home "$agent_home/skills" "$skills_home"
             sync_instructions "$agent_home/AGENTS.md" "$agent_home/skills-replaced"

@@ -104,6 +104,12 @@ real file is reported, `--replace-copies` moves it aside), and on Windows they
 are file symlinks too. Skill folders' other `agents/` files, such as
 `install-targets` and Codex's `openai.yaml`, are not linked.
 
+With `check-it` installed for Claude Code, it also writes the absolute path of
+the `node` it finds on `PATH` to `~/.claude/check-it-node`, which
+`check-it-reviewer`'s hook runs ([check-it/SKILL.md](check-it/SKILL.md),
+*Briefing the fresh agents*). Run the script again after removing the `node` it
+recorded.
+
 Skills install into every agent by default. Put `claude`, `codex` or
 `antigravity` on separate lines in `agents/install-targets` to restrict a skill
 to those targets; the next sync removes any repo-owned link from the others.
