@@ -25,11 +25,13 @@ function fakeDeps({ files = {}, tracked = [], untracked = [], diffs = {}, dirs =
   const calls = [];
   const hashed = [];
   const written = {};
+  const warned = [];
   let tokens = 0;
   return {
     calls,
     hashed,
     written,
+    warned,
     deps: {
       cwd: resolve('/work'),
       skills: SKILLS,
@@ -55,6 +57,7 @@ function fakeDeps({ files = {}, tracked = [], untracked = [], diffs = {}, dirs =
         written[p] = text;
         all[p] = text;
       },
+      warn: (text) => warned.push(text),
       listDir: (p) => dirs.map((d) => resolve(d)).filter((d) => dirname(d) === p).map((d) => basename(d)),
       git: (dir, args) => {
         calls.push({ dir, args });
@@ -737,15 +740,44 @@ test('release takes committed paths out of this run\'s claim, so another run bes
   assert.deepEqual(JSON.parse(written[OTHER_CLAIMED]).files, ['a.c']);
 });
 
-test('release refuses a path still changed in the tree, one this run has not claimed, and a run folder with no claim, and writes nothing', () => {
-  for (const [opts, path, why] of [
-    [{ tracked: ['a.c'] }, 'a.c', /`a\.c` is still changed in the tree: release a path once its commit has landed/],
-    [{ untracked: ['a.c'] }, 'a.c', /`a\.c` is still changed in the tree/],
-    [{}, 'z.c', /`z\.c` is not claimed by this run/],
+test('release frees the claimed paths it is given and names each unclaimed one without stopping, so the paths commit printed can be passed as they are', () => {
+  const { deps, written, warned } = fakeDeps({ files: { [CLAIMED]: claimOf(['a.c', 'b.c']) } });
+  const out = run(['release', '--run-folder', '/work/run', 'z.c', 'a.c', 'y.c'], deps);
+  assert.equal(out, `released 1 file from ${CLAIMED}: \`a.c\`\n`);
+  assert.deepEqual(JSON.parse(written[CLAIMED]), { repo: REPO, files: ['b.c'] });
+  assert.deepEqual(warned, [
+    `\`z.c\` is not claimed by this run, in ${CLAIMED}, so release left it alone`,
+    `\`y.c\` is not claimed by this run, in ${CLAIMED}, so release left it alone`,
+  ]);
+});
+
+test('release given only unclaimed paths names each one and leaves the claim as it is', () => {
+  const { deps, written, warned } = fakeDeps({ files: { [CLAIMED]: claimOf(['a.c']) } });
+  assert.equal(run(['release', '--run-folder', '/work/run', 'z.c', 'y.c'], deps), `released 0 files from ${CLAIMED}\n`);
+  assert.deepEqual(written, {});
+  assert.deepEqual(warned, [
+    `\`z.c\` is not claimed by this run, in ${CLAIMED}, so release left it alone`,
+    `\`y.c\` is not claimed by this run, in ${CLAIMED}, so release left it alone`,
+  ]);
+});
+
+test('release names a path it does not hold and skips it even while it is still changed, so another run editing that file stops nothing', () => {
+  const { deps, written, warned } = fakeDeps({ tracked: ['z.c'], files: { [CLAIMED]: claimOf(['a.c']) } });
+  assert.equal(run(['release', '--run-folder', '/work/run', 'a.c', 'z.c'], deps), `released 1 file from ${CLAIMED}: \`a.c\`\n`);
+  assert.deepEqual(JSON.parse(written[CLAIMED]), { repo: REPO, files: [] });
+  assert.deepEqual(warned, [`\`z.c\` is not claimed by this run, in ${CLAIMED}, so release left it alone`]);
+});
+
+test('release refuses a claimed path still changed in the tree, and a run folder with no claim, and writes nothing', () => {
+  for (const [opts, paths, why] of [
+    [{ tracked: ['a.c'] }, ['a.c'], /`a\.c` is still changed in the tree: release a path once its commit has landed/],
+    [{ untracked: ['a.c'] }, ['a.c'], /`a\.c` is still changed in the tree/],
+    [{ tracked: ['a.c'] }, ['z.c', 'a.c'], /`a\.c` is still changed in the tree/],
   ]) {
-    const { deps, written } = fakeDeps({ ...opts, files: { [CLAIMED]: claimOf(['a.c']) } });
-    throwsCheck(() => run(['release', '--run-folder', '/work/run', path], deps), why);
+    const { deps, written, warned } = fakeDeps({ ...opts, files: { [CLAIMED]: claimOf(['a.c']) } });
+    throwsCheck(() => run(['release', '--run-folder', '/work/run', ...paths], deps), why);
     assert.deepEqual(written, {});
+    assert.deepEqual(warned, []);
   }
   const none = fakeDeps();
   throwsCheck(() => run(['release', '--run-folder', '/work/run', 'a.c'], none.deps), /holds no claim/);

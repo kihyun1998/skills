@@ -460,6 +460,24 @@ test('commit prints each path it committed after the hash, one per line, and rel
   assert.deepEqual(JSON.parse(readFileSync(join(c.folder, 'check-it.claimed.json'), 'utf8')).files, []);
 });
 
+test('release frees the claimed paths among those commit printed and names on stderr one the run wrote without a claim, exiting 0', () => {
+  const c = commitTree('release-unclaimed', { 'a.c': 'int a;\n', 'b.c': 'int b;\n' });
+  assert.equal(call(here, ['record', '--run-folder', c.folder], c.tree).status, 0);
+  assert.equal(call(here, ['claim', '--run-folder', c.folder, 'a.c'], c.tree).status, 0);
+  writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');
+  writeFileSync(join(c.tree, 'b.c'), 'int b = 1;\n');
+  const r = c.commit();
+  assert.equal(r.status, 0, r.stderr);
+  const [, ...paths] = r.stdout.trimEnd().split('\n');
+  assert.deepEqual(paths, ['a.c', 'b.c']);
+  const claimed = join(c.folder, 'check-it.claimed.json');
+  const released = call(here, ['release', '--run-folder', c.folder, ...paths], c.tree);
+  assert.equal(released.status, 0, released.stderr);
+  assert.equal(released.stdout, `released 1 file from ${claimed}: \`a.c\`\n`);
+  assert.equal(released.stderr, `check-it: \`b.c\` is not claimed by this run, in ${claimed}, so release left it alone\n`);
+  assert.deepEqual(JSON.parse(readFileSync(claimed, 'utf8')).files, []);
+});
+
 test('commit stops before staging when the message file is one of the change\'s paths', () => {
   const c = commitTree('inside', { 'a.c': 'int a;\n' });
   const before = c.head();

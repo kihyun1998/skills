@@ -729,8 +729,10 @@ that file alone, or stop the run. Where the person takes it, `claim
 change from then on; `--take` on a path the record does not list stops. A
 path changed during the run that no other run folder claims is taken. `release --run-folder <run folder> <path> ...` takes
 paths out of that claim once their commit has landed, so another run can claim
-them; it refuses a path still changed in the tree, one the claim does not name,
-and a run folder that holds no claim. `range`, `verify` and `prompt` leave
+them; it refuses a claimed path still changed in the tree and a run folder
+that holds no claim, and names on stderr each path the claim does not hold,
+changed or not, leaving it alone without stopping the others, since `commit`
+prints every path it took, one written without a claim included. `range`, `verify` and `prompt` leave
 out the changed files a claim in another run folder beside this one names for
 this repository; a changed file this run did not claim stays in its change. Only folders named `*.made` are read for that, as `thegraph`'s
 run folders are, and a claim there that does not parse is passed over. Either way the files left out are

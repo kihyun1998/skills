@@ -124,6 +124,7 @@ const realDeps = {
   copyEntry,
   makeFolder,
   removeTree,
+  warn: (text) => process.stderr.write(`check-it: ${text}\n`),
   git: (dir, args, input) => {
     try {
       return execFileSync('git', args, {
@@ -142,7 +143,7 @@ function main() {
     out = run(process.argv.slice(2), realDeps);
   } catch (err) {
     if (!(err instanceof CheckItError)) throw err;
-    process.stderr.write(`check-it: ${err.message}\n`);
+    realDeps.warn(err.message);
     process.exit(err.exitCode ?? 1);
   }
   process.stdout.write(out);

@@ -74,8 +74,9 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 while it is still changed, which is the person's call; --take claims such a path once the person
                                 has chosen to take its earlier change as this run's
   release --run-folder <dir> <path> ...
-                                takes each path out of the claim in <dir> once its commit has landed;
-                                it stops on a path still changed in the tree or not claimed there
+                                takes each path out of the claim in <dir> once its commit has landed,
+                                and names on stderr each one the claim does not hold, which it leaves
+                                alone, changed or not; it stops on a claimed path still changed in the tree
   range [--run-folder <dir>] [--paths]
                                 the files the diff touches: git diff HEAD plus every untracked file,
                                 less those the run folder's record shows unchanged since it was made
@@ -355,14 +356,14 @@ export function releaseFiles(repo, runFolder, paths, deps) {
   const claim = ownClaim(runFolder, repo, deps);
   if (!claim) fail(`the run folder ${runFolder} holds no claim, so there is nothing to release`);
   const changed = changedNow(repo, deps);
-  const gone = new Set(paths.map((p) => {
-    const n = repoPath(repo, p);
-    if (!claim.files.has(n)) fail(`${shown(n)} is not claimed by this run, in ${claim.path}`);
-    if (changed.has(n)) fail(`${shown(n)} is still changed in the tree: release a path once its commit has landed`);
-    return n;
-  }));
-  deps.saveFile(claim.path, claimText(repo, [...claim.files].filter((f) => !gone.has(f)).sort()));
-  const released = [...gone].sort();
+  const given = [...new Set(paths.map((p) => repoPath(repo, p)))];
+  const held = new Set(given.filter((g) => claim.files.has(g)));
+  const still = [...held].find((n) => changed.has(n));
+  if (still !== undefined) fail(`${shown(still)} is still changed in the tree: release a path once its commit has landed`);
+  for (const n of given.filter((g) => !held.has(g))) deps.warn(`${shown(n)} is not claimed by this run, in ${claim.path}, so release left it alone`);
+  const released = [...held].sort();
+  if (!released.length) return `released 0 files from ${claim.path}\n`;
+  deps.saveFile(claim.path, claimText(repo, [...claim.files].filter((f) => !held.has(f)).sort()));
   return `released ${fileCount(released.length)} from ${claim.path}: ${released.map(shown).join(', ')}\n`;
 }
 
