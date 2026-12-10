@@ -28,10 +28,11 @@ holds one per package; run this once per publishable one.
 
 ## The line this never crosses
 
-`dart pub publish` and `flutter pub publish` are **the maintainer's**. pub.dev
-keeps every version forever and the only undo is a retraction, so this ends with
-the command written out for them to run. Tagging waits for the same go-ahead:
-the tag lands after the docs, on the commit that is published.
+**The publish is the maintainer's**: `dart pub publish` or `flutter pub publish`,
+or, where a workflow publishes on a tag push, that tag push. pub.dev keeps every
+version forever and the only undo is a retraction, so this ends with the
+command written out for them to run. Tagging waits for the same go-ahead: the
+tag lands after the docs, on the commit that is published.
 
 ## What is published, read first
 
@@ -86,19 +87,33 @@ the maintainer instead.
 ## Handing over
 
 Report the version, each check with its result, and the dry-run's warning count
-and archive size. Then the commands, in order, for the maintainer to run:
+and archive size. Then the commands, in order, for the maintainer to run.
+
+**Read `.github/workflows/` first: a tag-push publish** is a workflow whose `on:`
+has `push: tags` and whose job publishes — it calls
+`dart-lang/setup-dart/.github/workflows/publish.yml` with `test-run` false for
+that push, or runs `pub publish` without `--dry-run`.
+
+| The repo has | The commands |
+|---|---|
+| no tag-push publish | `dart pub publish` (`flutter pub publish` for a Flutter package), then the tag line |
+| a tag-push publish | the tag line alone: its push is the publish. Where the job names a GitHub environment, add that the run waits there for the maintainer's approval in Actions |
 
 ```sh
-dart pub publish          # flutter pub publish for a Flutter package
 git tag v<version> <release commit> && git push origin v<version>
 ```
+
+With a tag-push publish, two more checks end on a stated result: the tag
+matches the workflow's tag filter, and its version equals `pubspec.yaml`'s,
+which pub.dev requires of an automated publish.
 
 **The tag push sends every commit the tag reaches that `origin` does not
 have**, not only the release commit. Before handing over, run `git fetch
 origin` and list them, `git log --format='%h %s' <release commit> --not
 --remotes=origin`, show each with its hash and subject, and ask, as
 `ask-it`'s *Before the push* does: *push them with the tag*, or *tag without
-pushing*, which leaves `git push` out of the commands. The tag names the
+pushing*, which leaves `git push` out of the commands — with a tag-push
+publish that publishes nothing, so say so beside it. The tag names the
 release commit by its hash, never `HEAD`, so a commit made after the list is
 not sent unseen.
 
