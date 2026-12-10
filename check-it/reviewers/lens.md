@@ -14,7 +14,10 @@ reference has no vote at all — and reports it as urgent, because from inside t
 brief it is:
 
 - **this repo's siblings** — the features that already solve the adjacent problem
-- **the named prior art** — read as sources, in full, never sampled
+- **the named prior art** — the sources the build's References table names
+  (the brief's *The repository's build*), read as sources, in full, never
+  sampled, where its *Reached by* column lets them be read; one it says is not
+  read stays unread, whatever else names it
 - **what this project diverges from on purpose** — read from the **decision
   records**, where the record that decided each one already lives. Where the code
   plainly diverges and no record says why, that absence is itself a finding.

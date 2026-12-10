@@ -79,6 +79,12 @@ prompt is all you get.
 - The repository's records: its guidance files, read as
   `{{skills}}/read-it/guidance.md` says, its decision records and the
   conventions it writes down.
+- The repository's build, `docs/agents/thegraph.md`, where it has one. Its
+  References table names the outside sources the project is built against,
+  and its *Reached by* column says how each may be reached. Reach a source
+  only that way: one it says is not read, such as a source a clean-room
+  project may run but not read, is not fetched, copied or read here by any
+  means, and a finding that would need it says so instead (#212).
 - The run folder: `{{run_folder}}`
 - The ledger: `{{ledger}}`
 - The change: {{change}}
