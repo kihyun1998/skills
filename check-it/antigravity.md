@@ -48,7 +48,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
   a search, a web search or page read, and a background task's status;
   `auto_approve` is needed because headless `agy` soft-denies a tool its
   policy would ask about, and the run goes on without it. A shell command goes
-  through `check-it-reviewer`'s decision script, as on Codex, with the
+  through the review rules' decision script, as on Codex, with the
   repository named to it and the hook folder held like the repository, each
   under the path the script gave and under its real path, so a command that
   names either through a link (macOS's `/private/var/…` for `/var/…`) is
@@ -92,8 +92,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
   own folder in the run folder and run there, so a review makes the copy the
   brief offers, and the spec and rules reviewer's and `comment-it`'s findings
   carry their own evidence, as on Claude, unlike on Codex, whose sandbox
-  refuses that copy. Its report's first line, on `Agent` and `Skill`, says
-  nothing about `check-it-reviewer` and is not read for it.
+  refuses that copy.
 - **The proving agent on Antigravity writes only in a copy**, made, named in
   its prompt and deleted as on Codex ([codex.md](codex.md)). The copy's folder
   is a second workspace folder (`--add-dir`), and the hook lets a file tool
@@ -144,9 +143,10 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
 
 ## From Antigravity
 
-Where [SKILL.md](SKILL.md) says to start a review or the decision model with
-`Agent`, an Antigravity caller runs it with `run --caller antigravity` above,
-the decision model as `pick`; it waits for each, reads the
+An Antigravity caller starts the reviews with `review --caller antigravity`
+and the decision model with `run pick --caller antigravity` (*Briefing the
+fresh agents* in [SKILL.md](SKILL.md)), each on its row; it waits for each,
+reads the
 report the script saved, and puts the cost line it printed in the result. A
 row the person changed to Claude or Codex runs with `--runner claude` or
 `--runner codex` ([claude-runner.md](claude-runner.md), [codex.md](codex.md))
@@ -154,6 +154,4 @@ where *Each review's runner and model* in SKILL.md lets that pairing run, and
 on Antigravity where it does not. Where SKILL.md
 says to call `make-it` or `check-it` again with `Skill`, an Antigravity caller
 opens that skill's `SKILL.md`, in the folder that holds this skill's folder,
-and follows it. What SKILL.md says about `check-it-reviewer`, the agent list
-and an `Agent` call started in the background is Claude Code's, and does not
-apply.
+and follows it.

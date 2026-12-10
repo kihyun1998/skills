@@ -4,9 +4,10 @@
 // argv[1] and import.meta.url name different paths.
 
 import { appendFileSync, chmodSync, closeSync, copyFileSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, readlinkSync, realpathSync, renameSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { delimiter, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { CheckItError, SKILLS, run } from './assemble.mjs';
 import { RUNNERS, spawnRunner } from './runners.mjs';
 
@@ -114,6 +115,15 @@ const realDeps = {
     env: process.env,
   }),
   spawn: spawnRunner,
+  runChildren: (jobs) => Promise.all(jobs.map((argv) => new Promise((done) => {
+    const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...argv], { cwd: process.cwd(), windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.setEncoding('utf8').on('data', (d) => { stdout += d; });
+    child.stderr.setEncoding('utf8').on('data', (d) => { stderr += d; });
+    child.on('error', (err) => done({ status: null, stdout, stderr: `${stderr}${err.message}` }));
+    child.on('close', (status) => done({ status, stdout, stderr }));
+  }))),
   node: process.execPath,
   platform: process.platform,
   now: () => Date.now(),
@@ -137,10 +147,10 @@ const realDeps = {
   },
 };
 
-function main() {
+async function main() {
   let out;
   try {
-    out = run(process.argv.slice(2), realDeps);
+    out = await run(process.argv.slice(2), realDeps);
   } catch (err) {
     if (!(err instanceof CheckItError)) throw err;
     realDeps.warn(err.message);

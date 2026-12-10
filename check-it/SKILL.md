@@ -50,12 +50,10 @@ picks are fixed, and `sweep` (12) runs on the change as it then stands.
 
 **What each review cost goes in the result**, one line per review that ran,
 and one per call of the decision model: the runner and the model it ran on,
-its wall-clock time and its tokens. A review or a pick on Claude from Claude
-Code is an `Agent` call, whose completion reports `subagent_tokens` and
-`duration_ms`; one through this skill's script has the cost line it prints,
-which names the runner and the model, and on Claude also the model the CLI
-says it ran (*A review on Codex*, *A review on Antigravity*, *A review on
-Claude from Codex or Antigravity*). A review that fell back says so in its
+its wall-clock time and its tokens. Each runs through this skill's script,
+which prints its cost line, naming the runner and the model, and on Claude
+also the model the CLI says it ran (*A review on Codex*, *A review on
+Antigravity*, *A review on Claude*). A review that fell back says so in its
 line, with the runner it was meant for. A person weighs the pick against these
 numbers, so a line left out is a call whose cost nobody can weigh.
 
@@ -131,9 +129,9 @@ the decision model once more, started as before. Where a gap is still there, or 
 is asked, as for an answer it could not settle, which reviews run: each gap
 with the review it points to, and the call's failure as it was reported.
 
-**The decision model writes its answer** where *Save each report* names it,
-as a review writes its report, and the caller reads it through `saved`. Its cost line goes in
-the result with the reviews'.
+**The decision model runs with `run pick`** (*Briefing the fresh agents*),
+and the script saves its answer where *Save each report* names it. Its cost
+line goes in the result with the reviews'.
 
 **A review the person removed is removed by the person**, the floor's
 included. A removed proving agent leaves the findings of 4 and 6 to 8, and of
@@ -147,9 +145,8 @@ product calling this skill, whatever model the session runs on** (ADR-0102,
 amended for #86, #141, #158, #162 and #164): a session on a smaller model would otherwise
 hand its reviews that model too. The calling product is the CLI this skill
 runs in, Claude Code, Codex or Antigravity, and it picks the column; the runner
-is the CLI a review runs in: Claude, through `Agent` from Claude Code and
-through this skill's script from the other two, or Codex or Antigravity,
-through the script. Each product completes the check with only its
+is the CLI a review runs in, Claude, Codex or Antigravity, each started by
+this skill's script from every product (#218). Each product completes the check with only its
 own CLI installed, so from Codex every row is Codex and from Antigravity every
 row is Antigravity.
 
@@ -163,6 +160,11 @@ row is Antigravity.
 | `comment-it` (9) | Codex, `gpt-6-luna`; falls back to Claude, Sonnet 5.5, `medium` | Codex, `gpt-6-luna`, `medium` | Antigravity, `gemini-4-hydrogen-medium` |
 | the proving agent (11) | Claude, Opus 5.5, `medium` | Codex, `gpt-6.1-sol`, `medium` | Antigravity, `gemini-4-neon-medium` |
 | the decision model (*Choosing the reviews*) | Claude, Haiku 5.5, `medium` | Codex, `gpt-6-luna`, `medium` | Antigravity, `gemini-4-hydrogen-medium` |
+
+**The script holds this table** as `ROWS` in
+[scripts/runners.mjs](scripts/runners.mjs), and `check-it.mjs rows --caller
+<product>` prints a column of it; `review` and `run` take a review's row from
+it where the call names no runner and model.
 
 **The Codex column is a proposal, to be confirmed** from the real Codex runs
 (#169): each model is one `codex debug models` listed on 2026-11-28
@@ -184,18 +186,17 @@ the Claude Code column's effort. An `agy` slug carries its effort
 is on Google AI Pro and Ultra only; on another plan the listing does not name
 it, and those rows are refused until the person changes them.
 
-**From Claude Code, a Claude row is set on its `Agent` call**, as `model` and `effort`: `model:
-"opus"`, `model: "sonnet"` or `model: "haiku"`, and the effort as the row says. `lens`'s and
-`comment-it`'s frontmatter also names a model, for a caller that runs them with
-`Skill`; here the `Agent` call sets it. From Codex or Antigravity a Claude row
-is the same alias and effort, passed to `claude -p` by the script.
+**A Claude row is a model alias and an effort**, `model: "opus"`,
+`"sonnet"` or `"haiku"`, passed to `claude -p` by the script from every
+product (#218). `lens`'s and `comment-it`'s frontmatter also names a model,
+for a caller that runs them with `Skill`; here the row sets it.
 
 **A row may name another product's runner** (#164): the Claude Code column's
 Codex rows do, and any row changes to another product's runner where the person
 asks. **A review on another product's runner falls back to the calling
 product** when that runner is missing or its run fails, unasked, and the result
 names it as fallen back, with what the script said: from Claude Code to the
-row's Claude model with `Agent` (*A review on Codex*), from Codex to the row's
+row's Claude model, from Codex to the row's
 Codex model, and from Antigravity to its Antigravity model, each through the
 script. A review on the calling product's own runner has nothing to fall back
 to, so a failed run is reported as not run, never as passed.
@@ -223,13 +224,11 @@ result. **A row changes only where the person asks**, its runner as its model:
 at a confirm stop in
 the same words that add or remove a review, and in a direct run where the request that
 started it says so. The changed row reaches this step the way those words do. A
-changed row takes effect for that run, except
-that an `Agent` call takes only a model alias (`sonnet`, `opus`, `haiku`,
-`fable`), so a Claude model with none cannot go on a row, and a session on another
-Opus version runs the Opus rows on its own version. A Codex model and effort
+changed row takes effect for that run, given to `review` as `--row
+<review>=<runner>:<model>[:<effort>]`. A Codex model and effort
 are what `codex debug models` lists for that model, an Antigravity model
 one `agy models` lists, with no effort apart from its slug, and a Claude model
-through the script one of those four aliases, with an effort `claude --effort`
+one of the aliases `opus`, `sonnet`, `haiku` and `fable`, with an effort `claude --effort`
 takes (`low`, `medium`, `high`, `xhigh`, `max`): the script refuses
 any other before the runner starts and puts no other in its place, so that
 review is not run. The confirm stop says so
@@ -243,22 +242,21 @@ calling product's runner it will run on instead.
 **Read [codex.md](codex.md) where a review's row names Codex as its runner**,
 which from Codex is every row: how that review is started, held, reported and
 costed, when it falls back to the calling product, and what a Codex caller
-does where this file says `Agent` or `Skill`.
+does where this file says `Skill`.
 
 ### A review on Antigravity
 
 **Read [antigravity.md](antigravity.md) where a review's row names Antigravity
 as its runner**, which from Antigravity is every row: how that review is
 started, held by its deny hook, reported and costed, and what an Antigravity
-caller does where this file says `Agent` or `Skill`.
+caller does where this file says `Skill`.
 
-### A review on Claude from Codex or Antigravity
+### A review on Claude
 
-**Read [claude-runner.md](claude-runner.md) where a review's row names Claude as its runner
-and the calling product is Codex or Antigravity**: how that review is started
-as `claude -p`, what its tools are cut to, how its hook holds it, and how it is
-reported, costed and fallen back from. From Claude Code a Claude row is an
-`Agent` call, as this file says.
+**Read [claude-runner.md](claude-runner.md) where a review's row names Claude
+as its runner**, which from Claude Code is every row but those that name
+Codex: how that review is started as `claude -p`, what its tools are cut to,
+how its hook holds it, and how it is reported, costed and fallen back from.
 
 ### Each review's own brief
 
@@ -473,20 +471,14 @@ does not fire. Anything genuinely ambiguous goes out as a question, not a verdic
 
 **Every review runs in a fresh agent** that never saw this session (ADR-0091,
 ADR-0095, ADR-0102), 4 to 9 and 11, and so does the decision model that picks
-them. That is the point: the hand that shaped the change is the worst judge of it. So the brief
-is all it gets: the prompt of a newly started agent (not a fork of this
-conversation, which inherits it), started with `Agent` as `check-it-reviewer`
-on its row's model and effort, or, on a Codex or Antigravity row and on a
-Claude row from Codex or Antigravity, by the script (*A review on Codex*, *A
-review on Antigravity*, *A review on Claude from Codex or Antigravity*). **No
-review starts a model run** (#123, #131), and none writes to a tracker (#146);
-a review the script starts is held to both by the same decision script, as its
-hook.
-That type, [agents/check-it-reviewer.md](agents/check-it-reviewer.md), has no
-`Agent` and no `Skill` tool, and a `PreToolUse` hook on its `Bash`,
-`PowerShell`, `Write`, `Edit` and `NotebookEdit` ([scripts/no-model-run.mjs](scripts/no-model-run.mjs), deciding
-in [scripts/model-run-check.mjs](scripts/model-run-check.mjs)) refuses six
-kinds of call:
+them. That is the point: the hand that shaped the change is the worst judge of
+it. So the brief is all it gets: the prompt of a new process this skill's
+script starts on its row's runner, model and effort, from every product (*A
+review on Codex*, *A review on Antigravity*, *A review on Claude*; ADR-0102,
+amended for #218). **No review starts a model run** (#123, #131), and none
+writes to a tracker (#146): each runner's hook holds it to both, deciding a
+shell call with [scripts/model-run-check.mjs](scripts/model-run-check.mjs),
+which refuses five kinds of call:
 
 - one that starts an AI CLI: `claude`, `codex`, `agy` or `gemini` (#131,
   #143);
@@ -550,38 +542,13 @@ kinds of call:
   worker's hook ([scripts/no-image-kill.mjs](scripts/no-image-kill.mjs) on
   Claude Code, [`codex-hook.mjs`](../thegraph-herdr/scripts/codex-hook.mjs) on
   Codex, which reads an `apply_patch` call's files as a `Write`) holds this
-  rule and the kill rule, and no other;
-- a `Write`, `Edit` or `NotebookEdit` anywhere but the review's report path
-  and its own folder (#199). Which review makes the call is read from the subagent's own
-  transcript, whose first message is the `Agent` call's one line naming its
-  prompt file: the hook takes the call's `agent_id` and `transcript_path`,
-  reads `<transcript_path without .jsonl>/subagents/agent-<agent_id>.jsonl`
-  from its start, 64 KB and then four times as much each time, up to 4 MiB,
-  until its first user entry is whole
-  (where Claude Code 2.1.339 keeps a subagent's transcript; its hooks
-  documentation names `agent_id` and that folder, not the file's first line),
-  takes the first prompt file named in that message that is there, and only
-  where its last line is its end line. That file's *Your report's path* line
-  names the report, and the own folder is `<run folder>/<review>.<16 hex
-  digits>`, its end line's value. A path is judged where it lands, through
-  every link on the way, the report path and the own folder through their
-  parent folder's, so a link a review makes in its own folder, or makes its
-  folder or its report path, reaches nothing outside them; a relative path, one
-  with `..` in it and one through a link to nowhere are refused. Everything
-  else is refused, another
-  review's report, the run folder's own files, the reviewed repository and the
-  rest of the OS temp folder included, and so is every write whose agent,
-  transcript or prompt file cannot be read. A `thegraph-herdr` worker's hook
-  does not hold this rule, and a shell write outside the repository is not
-  this rule's (#196).
+  rule and the kill rule, and no other.
 
-The hook runs the `node` whose absolute path `scripts/install-skills.sh` writes
-to `~/.claude/check-it-node` on each run that installs `check-it` for Claude
-Code, and `node` from the hook shell's `PATH` only where that file names none
-that runs, since that `PATH` may hold no `node` (#206). The hook is set to
-block the call when it fails or times out, so a missing or broken script
-refuses rather than lets through, and so does a missing `node` where neither
-finds one (#173). A review whose shell
+The hook runs the `node` the script itself runs on, named by its absolute path
+in the hook the script writes for the run, so it needs no `node` on the hook
+shell's `PATH` (#206). The hook is set to block the call when it fails or
+times out, so a missing or broken script refuses rather than lets through
+(#173). A review whose shell
 calls were refused that way still writes a report that reads as a full one, so
 its report says so (*How you work* in [reviewers/brief.md](reviewers/brief.md)),
 and the result names each review whose report says so as run without a shell:
@@ -600,72 +567,92 @@ renamed copy, nor a repository path written another way (escaped, globbed,
 braced, drive-relative, `file:///`, `\\?\`, or built from pieces), reached
 through a symbolic link, or deleted as the source of a move-like copy option
 (`rsync --remove-source-files`, `tar --remove-files`, `robocopy /MOVE`): limits
-of reading text, accepted with #131's renamed copy (#147). **From Claude Code, where the session's agent list lacks the type**
-(a session started before the install), no review and no decision model starts
-until the person is asked, as `thegraph`'s *What holds everywhere* says a
-question is put: *open the session
-again* (recommended, since the default agent holds `Agent` and `Skill` and only
-its brief stops it using them, ADR-0053), or *run on the default agent this
-once*, which starts each review and the decision model as the default agent
-with the same prompt. The result names each one run that way. A review on Codex or Antigravity needs no type and
-starts; where it falls back to Claude, it waits with the Claude reviews. **A Claude Code session started before the definition
-changed** still starts the type, on the grant it had then. So each review's
-report opens by saying whether `Agent` or `Skill` is in its tool list, and the
-result names each review that had one as run on an older definition or the
-default agent.
+of reading text, accepted with #131's renamed copy (#147).
 
-**The prompt is the file this skill's script writes, and the `Agent` call
-hands it by its path** (#178), or, on a row the script runs, the script hands
-that file's text to that CLI itself (ADR-0102, amended for #114 and #164). Run it in the repository, `<check-it>` being this
-skill's folder:
+**The reviews start with one command** (#218), run in the repository,
+`<check-it>` being this skill's folder:
 
 ```
-node <check-it>/scripts/check-it.mjs prompt <review> --issue <issue> [--issue-file <issue file>] --run-folder <run folder> --ledger <ledger> [--sheet <run sheet> [--child <child>]]
+node <check-it>/scripts/check-it.mjs review <review> ... --caller <product> --issue <issue> [--issue-file <issue file>] --run-folder <run folder> --ledger <ledger> [--sheet <run sheet> [--child <child>]] [--row <review>=<runner>:<model>[:<effort>] ...] [--without-proving]
 ```
 
-- `<review>` is one of the names the script's usage lists (run it with no
-  command): each review's own, and `pick` for the decision model.
-- `proving` adds `--findings <report>` for each saved report of 4, 6, 7 and 8
-  that ran, and of 5 and 9 where they ran on Codex. `lens` takes `--change <file>` only on `thegraph`'s open-decision
-  route, where it holds the issue and the options, read in place of the diff,
-  since nothing is written yet.
+- `<review> ...` is each of 4 to 9 that the pick and the person's words leave
+  to run. The proving agent is not named: `review` starts it itself. The
+  decision model runs before, with `run pick` (below).
+- `<product>` is the product running this skill: `claude`, `codex` or
+  `antigravity`.
+- `--row` is a row the person changed (*Each review's runner and model*).
+- `--without-proving` is given where the person removed the proving agent in
+  words (*Choosing the reviews*); it prints `proving: not run, removed by the
+  person`.
 - `<issue file>` is the issue's body and its decision comments as the caller
   read them from the tracker, written to the path `name issue --sheet <run
   sheet>` prints (`thegraph` writes it at its confirm stop, with `--child` in
-  a cluster). The script puts it at the end of every review's prompt, Claude's,
-  Codex's and Antigravity's, and the brief says it is there, so every review judges
-  against the text the caller confirmed, whether or not it can reach the
-  tracker (#146). Pass it wherever it exists; without it the brief tells the
-  review to read the tracker.
+  a cluster). The script puts it at the end of every review's prompt, and the
+  brief says it is there, so every review judges against the text the caller
+  confirmed, whether or not it can reach the tracker (#146). Pass it wherever
+  it exists; without it the brief tells the review to read the tracker.
 - `--sheet`, and `--child` in a cluster, are the ones *Save each report*
-  gives `name`: the prompt names the path the review writes its report at,
-  where `name <review>` puts it, in the run folder where no run sheet is given,
-  and its own folder.
+  gives `name`: each report is saved where `name <review>` puts it, in the
+  run folder where no run sheet is given.
 - `<issue>` is the issue's reference, or the request where there is none; the
   run folder and the ledger are [`clean-it`'s](../clean-it/RULES.md), the run
   folder made before the first call (a direct `/check-it` makes its own).
 
-It writes the whole prompt to `<run folder>/check-it.<review>.<16 hex
-digits>.prompt.md`, a new file each call, and prints that path and nothing
-else. **The `Agent` call's prompt is one line**, the path put in:
-`Your whole brief is the file <path>. Read it whole, to its last line, and follow it.`
-Nothing of the file is pasted, in whole or in part, and nothing is put in
-place of a part of it: re-typing a prompt is how a review got a wrong skill
-folder (#158) and a condensed method (#181), and pasting it writes 9 to 70 KB
-into the caller's own output, paid for again on every later turn.
+It starts every review named at once, each as `run` starts it (below), on its
+row, and each review that falls back starts again as soon as it fails, not
+once the others end. A row on a pairing no real run has verified, or one that
+puts a review the calling product keeps on its own on another product, runs
+on the calling product's own row from the start. A review whose runner is
+another product's and failed or is out of usage (exit 4 or 3) runs again on the
+calling product's own row; both are printed as `fell back: <review> from
+<runner>: <what the script said>`. A review whose call the script refused
+(exit 1, a model or effort the runner does not list among them), or that
+failed on the calling product's own runner, is printed as `not run: <review>:
+<what the script said>`, and nothing runs in its place. Then it reads each
+report's `Findings:` line and starts the proving agent on the reports that
+hold a finding, a report without the line counted as holding one (*Choosing
+the reviews*), or prints `proving: not needed, no finding to reproduce in
+<reports>`. It prints each report's path as `report: <review> <path>`, and
+each cost line. **A run that fails once started keeps its brief and its
+output** in `<run folder>/failed/<review>.<16 hex digits>/`, as `prompt.md`
+and `output.txt`, with `report.part` where the runner wrote a report the
+script did not save, and its message names that folder, so a person can read
+why. Its line in the ledger says it goes at the run's end, the person asked
+first, as [`clean-it`'s rules](../clean-it/RULES.md) say.
+
+**One review on its own, the decision model, and `lens` on `thegraph`'s
+open-decision route** run with `run`, as each runner's file says, on the
+review's row where the call names no `--runner` and `--model`:
+
+```
+node <check-it>/scripts/check-it.mjs run <review> --caller <product> --issue <issue> [--issue-file <issue file>] --run-folder <run folder> --ledger <ledger> [--findings <report> ...] [--change <file>] [--sheet <run sheet> [--child <child>]]
+```
+
+`<review>` is one of the names the script's usage lists (run it with no
+command), `pick` for the decision model. `proving` takes `--findings <report>`
+for each report it proves. `lens` takes `--change <file>` only on the
+open-decision route, where it holds the issue and the options, read in place
+of the diff, since nothing is written yet.
+
+**The prompt is a file the script writes**, `<run folder>/check-it.<review>.<16
+hex digits>.prompt.md`, a new one each run, whose text it hands the runner's
+CLI on stdin (ADR-0102, amended for #114 and #164). `prompt <review>`, with
+the options of `run` that shape the prompt (`--issue`, `--issue-file`,
+`--run-folder`, `--ledger`, `--findings`, `--change`), writes that file and prints its path without starting anything,
+for reading what a review is given. Nothing of it is re-typed: re-typing a
+prompt is how a review got a wrong skill folder (#158) and a condensed method
+(#181).
 
 **The file's last line is its end line**, `End of this brief:
 check-it.<review>.<16 hex digits>`, the value drawn fresh for each file, so two
 files never end alike and no reviewer can write the line without reading to
 the end. The brief asks every report to quote it among its opening lines, the
 decision model's answer first of all. **A report that does not quote its
-prompt's end line is a review that did not read its brief**: it is run again
-from a new prompt file, and reported as not run where it cannot be, never as a
-pass. On a row the script runs, `run` checks this itself and saves no report
-without the line: it exits 4, as a run that did not finish, and the review
-falls back as that run would. For a review started with `Agent`, `saved <prompt file>` checks
-the report the review wrote (*Save each report*), before the report goes to
-the proving agent or into the findings report.
+prompt's end line is a review that did not read its brief**: `run` saves no
+report without the line and exits 4, as a run that did not finish, and the
+review falls back as that run would, or is reported as not run, never as a
+pass.
 
 The prompt is [reviewers/brief.md](reviewers/brief.md) filled in, the change
 named as `git diff HEAD` plus every untracked file not left out (below), each
@@ -760,17 +747,10 @@ usage the one list: the review's, `verify` for the verify check of (1),
 `change` for the options `lens` reads. In
 `thegraph-herdr` the run sheet is the per-issue one; in a `thegraph` cluster
 the name takes `--child <child>`, the child's issue number as its `## Children`
-line names it, or its issue file's name. **A review, or the decision model,
-started with `Agent` writes its own report there** (#199), since its prompt
-names that path when `prompt` is given the same `--sheet`:
-the caller writes none of it, from the agent's message or from its
-notification, since three runs saved a review's report condensed that way,
-citations kept, not verbatim. Once the agent's notification has come,
-`node <check-it>/scripts/check-it.mjs saved <prompt file>` prints the report's
-path where the file is there and quotes its prompt's end line, and stops
-otherwise. **A missing file is a review that did not report**, run again or
-reported as not run as a report without its end line is (above). On a row the script runs, `run` saves the report from the
-run's own output. The caller writes `verify`, `findings`, `change` and
+line names it, or its issue file's name. **The script saves each review's report there**, and the
+decision model's answer, from the run's own output; the caller writes none of
+it, since three runs whose caller saved a review's report kept it condensed,
+citations kept, not verbatim (#199). The caller writes `verify`, `findings`, `change` and
 `issue` itself. Then **re-run each command the
 reviewer's kept findings carry, and each passed finding's reproduction, before
 it goes into the report's first group**: a finding is a candidate until it was
@@ -778,20 +758,18 @@ reproduced here. An *unproven* finding is carried to a person with what would
 show it. A skip, such as a two-sentence change with nothing for the reviewer to
 read, is reported with its reason, never silent.
 
-**A check started in the background is waited for, and its report read, before
-the run moves on** (#92). An `Agent` call made from a script can come back at
-once with `status: "async_launched"` and an `outputFile`. That file stays
-empty: measured on 2026-11-19 on Claude Code 2.1.328 (#92), it was still 0
-bytes after the agent had finished. The report arrives only in the task
-notification naming that agent, as its `<result>`. Any other check whose call returns
-before its report is the same case. Wait for each one's notification, then read
-its report from the file the review wrote, through `saved`, never the launch
-receipt. The
-run does not move past the reviews, to the proving agent, the report, `sweep`
-or the result, until every check it started has its report read or is reported
-not run. **A check whose report never came back is reported as not run**: the
-notification says it failed or was stopped, or the agent ended with no report.
-The result names what was waited on and where, and it is never a pass.
+**`review` is started in the background and waited for, and what it printed
+read, before the run moves on** (#92). Its reviews run for minutes, past a
+shell call's time limit, so from Claude Code it is a `Bash` call with
+`run_in_background` and `timeout: 7200000`, read once its completion
+notification has come. A background call with no `timeout` is stopped at 600
+s with nothing printed (measured in #218's review), and `review` can take up
+to 90 minutes: each runner is stopped at 30, and a review that falls back and
+then the proving agent run one after another; another
+product waits on it as its shell allows. The run does not move past the
+reviews, to the report, `sweep` or the result, until `review` has ended. **A
+review it printed as `not run:`, or one named with no `report:` line, is
+reported as not run**, with what the script said, and it is never a pass.
 
 ## Going back, and stopping
 

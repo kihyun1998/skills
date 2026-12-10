@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = dirname(here);
 const script = join(here, 'install-skills.sh');
-const reviewer = join(repo, 'check-it', 'agents', 'check-it-reviewer.md');
 
 function scratch() {
   const home = mkdtempSync(join(tmpdir(), 'install-skills-'));
@@ -29,50 +28,29 @@ function install(home, args = []) {
   return r.stdout + r.stderr;
 }
 
-test('links check-it-reviewer into ~/.claude/agents, and a second run leaves it', (t) => {
+test('links no file of docs/agents into ~/.claude/agents, and prunes the check-it-reviewer link an earlier install made', (t) => {
   const home = scratch();
   t.after(() => rmSync(home, { recursive: true, force: true }));
-  const link = join(home, '.claude', 'agents', 'check-it-reviewer.md');
-  const first = install(home);
-  assert.ok(lstatSync(link).isSymbolicLink());
-  assert.equal(readlinkSync(link), reviewer);
-  assert.match(first, /link {2}check-it-reviewer\.md -> /);
+  const old = join(home, '.claude', 'agents', 'check-it-reviewer.md');
+  symlinkSync(join(repo, 'check-it', 'agents', 'check-it-reviewer.md'), old);
   assert.ok(readdirSync(join(repo, 'docs', 'agents')).some((f) => f.endsWith('.md')));
-  assert.deepEqual(readdirSync(join(home, '.claude', 'agents')), ['check-it-reviewer.md']);
-  const second = install(home);
-  assert.match(second, /ok {4}check-it-reviewer\.md - already linked/);
-  assert.equal(readlinkSync(link), reviewer);
+  const out = install(home);
+  assert.match(out, /prune check-it-reviewer\.md/);
+  assert.deepEqual(readdirSync(join(home, '.claude', 'agents')), []);
 });
 
-test('records the node it runs on in ~/.claude/check-it-node', (t) => {
+test('removes the check-it-node an earlier install wrote, and says nothing of it where there is none', (t) => {
   const home = scratch();
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const recorded = join(home, '.claude', 'check-it-node');
+  writeFileSync(recorded, '/usr/bin/node\n');
   const dry = install(home, ['--dry-run']);
-  assert.match(dry, /write check-it-node - /);
-  assert.ok(!existsSync(recorded));
-  const node = spawnSync('node', ['-p', 'process.execPath'], { encoding: 'utf8', windowsHide: true }).stdout.trim().replaceAll('\\', '/');
+  assert.match(dry, /prune check-it-node - /);
+  assert.ok(existsSync(recorded));
   const first = install(home);
-  assert.equal(readFileSync(recorded, 'utf8'), node + '\n');
-  assert.match(first, /write check-it-node - /);
-  const second = install(home);
-  assert.match(second, /ok {4}check-it-node - /);
-  assert.equal(readFileSync(recorded, 'utf8'), node + '\n');
-});
-
-test('with no node on PATH it writes no check-it-node and says so', (t) => {
-  const home = scratch();
-  t.after(() => rmSync(home, { recursive: true, force: true }));
-  const bin = join(home, 'bin');
-  mkdirSync(bin);
-  writeFileSync(join(bin, 'node'), '#!/bin/sh\nexit 127\n');
-  chmodSync(join(bin, 'node'), 0o755);
-  const r = spawnSync('bash', ['-c', 'PATH="$(cygpath -u "$BIN" 2>/dev/null || echo "$BIN"):$PATH" exec bash "$0" "$@"', script.replace(/\\/g, '/'), '--claude'], {
-    encoding: 'utf8', windowsHide: true, env: { ...process.env, HOME: home, BIN: bin.replace(/\\/g, '/') },
-  });
-  assert.equal(r.status, 0, r.stdout + r.stderr);
-  assert.match(r.stderr, /skip  check-it-node - /);
-  assert.ok(!existsSync(join(home, '.claude', 'check-it-node')));
+  assert.match(first, /prune check-it-node - /);
+  assert.ok(!existsSync(recorded));
+  assert.doesNotMatch(install(home), /check-it-node/);
 });
 
 test('prunes a link into this repo that is no longer an agent, and keeps one from elsewhere', (t) => {
@@ -92,18 +70,6 @@ test('prunes a link into this repo that is no longer an agent, and keeps one fro
   assert.ok(!lstatSafe(notAnAgent));
   assert.match(out, /prune gone\.md/);
   assert.ok(lstatSync(foreign).isSymbolicLink());
-  assert.ok(lstatSync(join(agents, 'check-it-reviewer.md')).isSymbolicLink());
-});
-
-test('a real file where the link belongs is reported and left alone', (t) => {
-  const home = scratch();
-  t.after(() => rmSync(home, { recursive: true, force: true }));
-  const path = join(home, '.claude', 'agents', 'check-it-reviewer.md');
-  writeFileSync(path, 'mine');
-  const out = install(home);
-  assert.match(out, /shadow check-it-reviewer\.md/);
-  assert.ok(!lstatSync(path).isSymbolicLink());
-  assert.equal(readFileSync(path, 'utf8'), 'mine');
 });
 
 test('--codex makes no agents folder', (t) => {

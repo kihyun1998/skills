@@ -117,8 +117,8 @@ as they are.
   `PreToolUse` hook refuses a shell command that kills processes by image name
   (#144), and a write other than an append on the run's ledger, which every
   worker and reviewer of the run shares (#138); the repository, model-run and
-  tracker rules of `check-it-reviewer`'s hook are not a worker's, since a
-  worker edits the tree and runs what it needs.
+  tracker rules of a review's hook are not a worker's, since a worker edits
+  the tree and runs what it needs.
   - **On Claude Code** they are a file, the run sheet's path without `.md`,
     then `.stop-hook.json`, passed with `--settings`; its `PreToolUse` hook
     runs `check-it`'s `scripts/no-image-kill.mjs` at its installed link, on
@@ -456,8 +456,8 @@ Read these sections of thegraph and hold them for this work: The signals that do
 not wait for their turn, What holds everywhere, Habits.
 
 Call make-it, then check-it. The reading is confirmed: read-it and its stop are
-done. Each review check-it starts, and its decision model, is handed its prompt
-by path, as check-it's *Briefing the fresh agents* says. Commit locally when check-it passes, as thegraph's
+done. check-it starts its reviews and its decision model through its script,
+as its *Briefing the fresh agents* says. Commit locally when check-it passes, as thegraph's
 *Every commit names its paths* says: write the message to a file in the run folder and run
 `node <check-it>/scripts/check-it.mjs commit --run-folder <run folder> -F <message file>`.
 Never `git add -A` or `git commit -a`. The message closes the issue: for a

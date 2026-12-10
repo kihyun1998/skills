@@ -87,9 +87,8 @@ export const CALLERS = {
   claude: {
     name: 'Claude Code',
     own: 'claude',
-    ownByAgent: true,
     ownOnly: ['proving', 'pick'],
-    onOwn: 'with Agent as check-it-reviewer on its Claude model',
+    onOwn: 'with --runner claude on its Claude model',
   },
   codex: {
     name: 'Codex',
@@ -107,10 +106,44 @@ export const CALLERS = {
 
 export const VERIFIED = { claude: ['codex'] };
 
+const row = (runner, model, effort, fallback) => ({ runner, model, ...(effort && { effort }), ...(fallback && { fallback }) });
+
+export const ROWS = {
+  claude: {
+    refactoring: row('claude', 'opus', 'medium'),
+    'spec-rules': row('codex', 'gpt-6.1-sol', undefined, { model: 'opus', effort: 'high' }),
+    bug: row('codex', 'gpt-6.1-sol', undefined, { model: 'opus', effort: 'high' }),
+    security: row('claude', 'opus', 'high'),
+    lens: row('claude', 'opus', 'high'),
+    'comment-it': row('codex', 'gpt-6-luna', undefined, { model: 'sonnet', effort: 'medium' }),
+    proving: row('claude', 'opus', 'medium'),
+    pick: row('claude', 'haiku', 'medium'),
+  },
+  codex: {
+    refactoring: row('codex', 'gpt-6.1-sol', 'medium'),
+    'spec-rules': row('codex', 'gpt-6.1-sol', 'high'),
+    bug: row('codex', 'gpt-6.1-sol', 'high'),
+    security: row('codex', 'gpt-6.1-sol', 'high'),
+    lens: row('codex', 'gpt-6.1-sol', 'high'),
+    'comment-it': row('codex', 'gpt-6-luna', 'medium'),
+    proving: row('codex', 'gpt-6.1-sol', 'medium'),
+    pick: row('codex', 'gpt-6-luna', 'medium'),
+  },
+  antigravity: {
+    refactoring: row('agy', 'gemini-4-neon-medium'),
+    'spec-rules': row('agy', 'gemini-4-neon-high'),
+    bug: row('agy', 'gemini-4-neon-high'),
+    security: row('agy', 'gemini-4-neon-high'),
+    lens: row('agy', 'gemini-4-neon-high'),
+    'comment-it': row('agy', 'gemini-4-hydrogen-medium'),
+    proving: row('agy', 'gemini-4-neon-medium'),
+    pick: row('agy', 'gemini-4-hydrogen-medium'),
+  },
+};
+
 export function route(review, callerName, runnerName, { unverified = false } = {}) {
   const caller = CALLERS[callerName];
   if (!caller) return { refused: `no calling product named ${callerName}; one of ${Object.keys(CALLERS).join(', ')}` };
-  if (runnerName === caller.own && caller.ownByAgent) return { refused: `from ${caller.name}, a review on ${caller.name} itself is started with Agent, not by this script` };
   if (caller.ownOnly.includes(review) && runnerName !== caller.own) return { refused: `from ${caller.name}, ${review} runs only on ${caller.name} itself` };
   const runner = RUNNERS[runnerName];
   if (!runner) return { refused: `no runner named ${runnerName}; one of ${Object.keys(RUNNERS).join(', ')}` };
@@ -253,6 +286,7 @@ export function claudeVerdict(stdin, { writable, env = {}, realPath = realpathSy
   } catch {
     input = undefined;
   }
+  if (input?.tool_name === 'NotebookEdit') return { code: 2, message: `${who}: a review is given no NotebookEdit, so this one on ${input.tool_input?.notebook_path} is refused (#218). Write in your report what the change would be instead` };
   if (!CLAUDE_FILE_WRITES.has(input?.tool_name)) return decide(stdin, { who, env });
   const target = input.tool_input?.file_path;
   if (writable === undefined || !realUnder(target, writable, realPath, isLink)) return { code: 2, message: `${who}: ${writeRefused(input.tool_name, target, writable)}` };
@@ -305,7 +339,13 @@ export function locateAgy(where) {
 }
 
 export function locateClaude(where) {
-  return locateOnPath('claude', (env) => env.USERPROFILE && join(env.USERPROFILE, '.local', 'bin'), where);
+  const found = locateOnPath('claude', (env) => env.USERPROFILE && join(env.USERPROFILE, '.local', 'bin'), where);
+  if (found || where.platform !== 'win32') return found;
+  for (const dir of where.pathDirs) {
+    const exe = join(dir, 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe');
+    if (where.isFile(join(dir, 'claude.cmd')) && where.isFile(exe)) return { command: exe, args: [] };
+  }
+  return undefined;
 }
 
 const finite = (n) => (Number.isFinite(n) ? n : 0);
@@ -371,6 +411,11 @@ export function locateCodex({ platform, pathDirs, isFile, execPath }) {
   return undefined;
 }
 
+const runnerEnv = () => {
+  const { ANTHROPIC_API_KEY, ...env } = process.env;
+  return env;
+};
+
 export const spawnRunner = (command, args, { cwd, input, timeout }) => spawnSync(command, args, {
-  cwd, input, timeout, encoding: 'utf8', windowsHide: true, maxBuffer: 256 * 1024 * 1024,
+  cwd, input, timeout, env: runnerEnv(), encoding: 'utf8', windowsHide: true, maxBuffer: 256 * 1024 * 1024,
 });

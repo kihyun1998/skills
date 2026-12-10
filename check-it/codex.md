@@ -44,10 +44,10 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   and `glab`'s config file. `--disable multi_agent` and `--disable apps`
   take away Codex's own sub-agent tool and its connectors, which no shell hook
   sees and whose traffic is outside the sandbox's network rules.
-- **`check-it-reviewer`'s decision script runs as its hook** (#146): a
+- **The review rules run as its hook** (#146): a
   `PreToolUse` hook on every shell command, through
-  [scripts/codex-hook.mjs](scripts/codex-hook.mjs), refuses what that agent
-  type's hook refuses in a shell: an AI CLI, a kill by image name, a non-read inside the
+  [scripts/codex-hook.mjs](scripts/codex-hook.mjs), refuses what every
+  runner's hook refuses in a shell: an AI CLI, a kill by image name, a non-read inside the
   repository or naming a path inside it from anywhere (#147), any `gh` or `glab` command but a tracker read, and a rewrite of
   the run's ledger
   ([SKILL.md](SKILL.md), *Briefing the fresh agents*). On
@@ -76,8 +76,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
 - **It is a static review.** It cannot make the copy the brief offers for a
   probe, so every finding of a review run on Codex goes to the proving agent
   (11), the spec and rules reviewer's and `comment-it`'s included, which on
-  Claude carry their own evidence (#141). Its report's first line, on `Agent`
-  and `Skill`, says nothing about `check-it-reviewer` and is not read for it.
+  Claude carry their own evidence (#141).
 - **The proving agent on Codex is the one review that writes, and only in a
   copy** (#158). Before Codex starts, the script copies the files `git
   ls-files -co --exclude-standard` lists to `<run folder>/proving/tree`, with
@@ -113,7 +112,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   command that would need quoting, a non-zero exit, the time limit, no report,
   no `turn.completed`. Either way the review runs again on the calling
   product, as the script's message names: from Claude Code on its row's Claude
-  model, with `Agent` as any Claude review, and from Antigravity on its row's
+  model ([claude-runner.md](claude-runner.md)), and from Antigravity on its row's
   Antigravity model through the script; the result names it as fallen back,
   with what the script said, so the floor review still runs (#141, #164).
   **From Codex there is no other product to fall back to**: the same exits
@@ -135,23 +134,21 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
 
 ## From Codex
 
-Where [SKILL.md](SKILL.md) says to start a review or the decision model with
-`Agent`, a Codex caller runs it with `run --caller codex` above, the decision
-model as `pick`; it waits for each, reads the report the
-script saved, and puts the cost line it printed in the result. A row the
+A Codex caller starts the reviews with `review --caller codex` and the
+decision model with `run pick --caller codex` (*Briefing the fresh agents* in
+[SKILL.md](SKILL.md)), each on its row; it waits for each, reads the report
+the script saved, and puts the cost line it printed in the result. A row the
 person changed to Claude or Antigravity runs with `--runner claude` or
 `--runner agy` ([claude-runner.md](claude-runner.md),
 [antigravity.md](antigravity.md)) where *Each review's runner and model* in
 SKILL.md lets that pairing run, and on Codex where it does not. Where SKILL.md says to call
 `make-it` or `check-it` again with `Skill`, a Codex caller opens that skill's
-`SKILL.md`, in the folder that holds this skill's folder, and follows it. What
-SKILL.md says about `check-it-reviewer`, the agent list and an `Agent` call
-started in the background is Claude Code's, and does not apply.
+`SKILL.md`, in the folder that holds this skill's folder, and follows it.
 
 Another CLI is one more runner: an entry in the script's runner table, with how
 it is found, started and read, a calling product in its product table, and a
 column this table can name (#141, #158); Antigravity is the second
-([antigravity.md](antigravity.md), #162), and Claude through `claude -p`, for
-a Codex or Antigravity caller, the third ([claude-runner.md](claude-runner.md), #164). A
+([antigravity.md](antigravity.md), #162), and Claude through `claude -p` the third ([claude-runner.md](claude-runner.md), #164),
+from Claude Code too since #218. A
 pairing of a calling product with another product's runner is used once a
 real run has verified it, by adding it to `VERIFIED` in the script.

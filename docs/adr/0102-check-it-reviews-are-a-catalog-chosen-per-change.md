@@ -3,8 +3,9 @@
 **Status:** accepted. Implements #91; amended for #86, #95, #97, #102, #105,
 #112 and #114, folded for #125 on 2026-11-23 into this one current record, and
 amended since for #140, #141, #146, #138, #149, #150, #158, #162, #164 and #178,
-and on 2026-12-09 after a prompt audit (the decision model's unsettled answer,
-and its pick made once).
+on 2026-12-09 after a prompt audit (the decision model's unsettled answer,
+and its pick made once), and on 2026-12-10 for #218 (every review through the
+script, from Claude Code too).
 The amendment history is in git:
 `git log -p -- docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md`
 shows the record before the fold.
@@ -24,9 +25,9 @@ was decided, on what, and what would reopen it.
 
 - **The catalog** (#91, #105). `check-it`'s reviews are its own refactoring
   reviewer, spec and rules reviewer, bug reviewer and security reviewer,
-  `lens`, `comment-it` and the proving agent. Each is a fresh agent started
-  with `Agent`, or on another CLI from the same prompt where its row's runner
-  says so (#141), briefed by its prompt alone, and none edits. Claude Code's
+  `lens`, `comment-it` and the proving agent. Each is a fresh agent the
+  script starts as a headless process on its row's runner, from every product
+  (#141, #218), briefed by its prompt alone, and none edits. Claude Code's
   bundled `/review`, `/security-review` and `/simplify` are not run. `lens`
   and `comment-it` get their skill's body in the prompt and are not started
   through `Skill`.
@@ -54,8 +55,8 @@ was decided, on what, and what would reopen it.
   review in words, the floor included, and `check-it`'s start adds back nothing
   the person removed.
 - **Each review's model** (#86, #105, #158): fixed for its role and the
-  calling product whatever model the calling session runs on, set on the
-  `Agent` call or, for a Codex row, passed to `codex exec`, shown at the
+  calling product whatever model the calling session runs on, passed by the
+  script to the row's CLI, `claude -p` for a Claude row, shown at the
   confirm stop, and changed only where the person asks. The table is
   `check-it`'s. A Codex model or effort that `codex debug models` does not list
   is refused before Codex starts and never replaced by another (#158).
@@ -87,18 +88,18 @@ was decided, on what, and what would reopen it.
   Codex. `agy` has no read-only sandbox to hold it, so a `PreToolUse` hook is
   the boundary: written for the run into a folder the script makes and starts
   `agy` in, matching every tool, it approves reads, searches and the shell
-  commands `check-it-reviewer`'s decision script lets through, with that
+  commands the review rules' decision script lets through, with that
   folder held as the repository is, and hard-denies every other tool and
   every file write but the proving agent's in its copy. The Antigravity
   column's slugs, which carry their effort, are proposals until the real runs
   confirm them (#169).
 - **Any product's runner, falling back to the calling product** (#164,
   amending the two items above). A row may name another product's runner: from
-  Codex or Antigravity a Claude row runs as a fresh headless `claude -p`
-  through `check-it.mjs run`, never through `Agent`, its tools cut by the CLI
+  every product a Claude row runs as a fresh headless `claude -p`
+  through `check-it.mjs run`, never through `Agent` (#218), its tools cut by the CLI
   to reading, searching, the shell and the web (`--tools`, no MCP tool or
   server, `--permission-mode dontAsk`), a hook given through `--settings`
-  holding every shell call to `check-it-reviewer`'s rules and approving the
+  holding every shell call to the review rules and approving the
   proving agent's `Write` and `Edit` only under its copy by real path, as
   Antigravity's does, and only the person's user settings read. A review on another
   product's runner falls back to the calling product when that runner is
@@ -117,7 +118,7 @@ was decided, on what, and what would reopen it.
   its tracker with the person's own login; only the core environment, so no
   token variable reaches a command; and Codex's sub-agent tool and connectors
   off.
-  `check-it-reviewer`'s decision script runs as a Codex `PreToolUse` hook on
+  The review rules' decision script runs as a Codex `PreToolUse` hook on
   every shell command and refuses what it refuses for a Claude review: an AI
   CLI, a kill by image name, a non-read inside the repository or naming a path
   inside it from anywhere (#147), any `gh`
@@ -153,8 +154,8 @@ was decided, on what, and what would reopen it.
 - **The briefs are files, and the fixed steps a script** (#114). Each brief is a
   file under `check-it/reviewers/`, and `check-it/scripts/check-it.mjs` writes
   each prompt to a file in the run folder, ending with a line made for that
-  file, and prints its path, which the review is handed and whose last line its
-  report quotes (#178); it names each report, lists the diff's range and matches the verify
+  file, whose text it hands the review's CLI and whose last line the review's
+  report quotes (#178), and saves the report (#199, #218); it names each report, lists the diff's range and matches the verify
   coverage, stopping with an error where a piece is missing; CI runs its tests
   on macOS and Windows. **The instructions an agent reads are in markdown; the
   script makes paths, order, labels, headings, fixed values and the change's
@@ -163,8 +164,29 @@ was decided, on what, and what would reopen it.
   the decision model is a section of `check-it/reviewers/decision-model.md`
   (#125).
 - **Each review's cost goes in the result** (2026-11-20): its time and tokens,
-  from its `Agent` call, or from the `turn.completed` events of a Codex run
-  (#141), one line per review and per call of the decision model.
+  from the cost line the script prints for every run (#141, #218), one line
+  per review and per call of the decision model.
+- **From Claude Code too, through the script, and started by one command**
+  (#218, amending the items above). The `check-it-reviewer` agent type, its
+  hook and the review's own report write are gone: a review the session
+  started with `Agent` was held by a hook that read the session's transcript
+  to tell which review wrote, and by prose the model carried out, and each
+  part broke in its own issue. `check-it.mjs review` starts every picked
+  review at once, each on its row as `ROWS` in `check-it/scripts/runners.mjs`
+  holds it, falls back a failed review on another product's runner to the
+  calling product's own row, starts the proving agent only on the reports
+  whose `Findings:` line counts a finding, and keeps a failed run's brief and
+  output in the run folder's `failed/` for the person, who is asked at the
+  run's end whether to keep it ([ADR-0103](0103-what-a-step-makes-it-deletes.md)
+  holds: the run deletes what it made, asked first). The script starts each
+  runner without `ANTHROPIC_API_KEY`, so a Claude review draws on the
+  person's subscription limits as `Agent` did, not on an API key. There is
+  no fallback to `Agent`: a Claude review that fails from Claude Code is
+  reported as not run, as any review on the calling product's own runner is.
+  `review` prints each report's path and cost line and writes no findings
+  report, and `run pick` saves its answer rather than printing it, unlike
+  #218's body: gathering the findings into one report is judgement, so the
+  calling model keeps it (the maintainer, at #218's check-it question).
 
 What a review copies, builds or starts follows `clean-it/RULES.md`
 ([ADR-0103](0103-what-a-step-makes-it-deletes.md)), and no review starts a model
@@ -340,6 +362,8 @@ The runs, times, tokens and costs behind each are in
   or a pick costing more than the reviews it saves.
 - The real Codex runs (#169) refusing a proposed model, or the proving agent's
   copy failing on a platform's sandbox.
+- A `claude -p` review failing on Windows, where none has run (#218), or
+  drawing on an API key or extra usage rather than the subscription.
 - The verification runs (#171) showing a pairing failing where its runner
   runs alone, or a headless Claude review withheld a read it needs under
   `dontAsk`, or a mod approving what the hook blocked.

@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { REVIEWS } from './assemble.mjs';
-import { briefReport } from './model-run-check.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), 'check-it-cli-')));
@@ -588,8 +587,7 @@ console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1234
   assert.ok(token, end);
   const sent = readFileSync(join(runFolder, `check-it.bug.${token}.prompt.md`), 'utf8');
   assert.equal(sent.trimEnd().split('\n').at(-1), end);
-  assert.equal(briefReport(sent), undefined, 'a prompt run hands names no report path, since run saves the report');
-  assert.match(sent, /^- Your report's path: none: the script saves the report you return, so write no report file$/m);
+  assert.doesNotMatch(sent, /report's path/, 'a prompt run hands names no report path, since run saves the report');
 });
 
 test('run, through the real script, exits 4 and saves no report when codex returns one that does not quote its brief\'s end line', () => {
@@ -709,7 +707,9 @@ test('run from Antigravity, through the real script, reports a run that ends wit
 console.log(JSON.stringify({ event: 'result', result: { status: 'WAITING', response: 'Implementation Plan: ...', usage: { input_tokens: 1, output_tokens: 1 } } }));`);
   const r = call(here, ['run', 'bug', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-x-high', ...brief], repo, env);
   assert.equal(r.status, 4, r.stderr);
-  assert.match(r.stderr, /^check-it: Antigravity exited 0 on bug but gave no report \(status WAITING\)\. Antigravity has no other product to fall back to, so report bug as not run, never as passed\n$/);
+  const kept = /^check-it: Antigravity exited 0 on bug but gave no report \(status WAITING\)\. Its brief and output are kept in (\S+)\. Antigravity has no other product to fall back to, so report bug as not run, never as passed\n$/.exec(r.stderr);
+  assert.ok(kept, r.stderr);
+  assert.match(readFileSync(join(kept[1], 'output.txt'), 'utf8'), /WAITING/);
   assert.ok(!existsSync(bugReport));
   assert.ok(!existsSync(join(runFolder, 'check-it.bug.agy')));
 });
@@ -758,7 +758,7 @@ function standIn(runner, state, script = STAND_INS[runner].ok) {
 }
 
 const ON_OWN = {
-  claude: 'with Agent as check-it-reviewer on its Claude model',
+  claude: 'with --runner claude on its Claude model',
   codex: 'with --runner codex on its Codex model',
   antigravity: 'with --runner agy on its Antigravity model',
 };
@@ -792,6 +792,22 @@ test('each of the six caller and other-product pairings, through the real script
       assert.ok(!existsSync(bugReport), name);
     }
   }
+});
+
+test('review from Claude Code, through the real script, runs its reviews as processes of their own at once, falls back from a missing codex to claude, and starts no proving agent where every report found nothing (test double for claude)', { skip: standInSkip }, (t) => {
+  const lensReport = join(runFolder, 'check-it.lens.md');
+  t.after(() => rmSync(bugReport, { force: true }));
+  t.after(() => rmSync(lensReport, { force: true }));
+  const env = standIn('claude', 'review', `${READ_END}
+console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'FINE\\nFindings: 0\\n' + end, modelUsage: { 'claude-x': { inputTokens: 10, outputTokens: 2 } } }));`);
+  const r = call(here, ['review', 'bug', 'lens', '--caller', 'claude', ...brief], repo, env);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^fell back: bug from codex: .*so bug did not run on Codex\. /m);
+  assert.match(r.stdout, new RegExp(`^report: bug ${bugReport.replace(/[.\\]/g, '\\$&')}$`, 'm'));
+  assert.match(r.stdout, /^cost: bug on Claude opus high \(ran as claude-x\): \d+ s, /m);
+  assert.match(r.stdout, /^cost: lens on Claude opus high \(ran as claude-x\): /m);
+  assert.match(r.stdout, /^proving: not needed, no finding to reproduce in /m);
+  assert.match(readFileSync(lensReport, 'utf8'), /Findings: 0/);
 });
 
 test('run proving from Codex on Claude, through the real script, gives claude a hook that lets Write and Edit into the copy by its real path, through a link too, and refuses them in the repository, as it refuses a model run (test double for claude)', { skip: standInSkip }, (t) => {
@@ -837,47 +853,3 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false
   assert.ok(!existsSync(join(runFolder, 'proving')));
 });
 
-test("a Claude review handed its prompt file writes its report at the path that file names, through the real hook, and saved reads it, the caller writing nothing (#199)", (t) => {
-  const sheet = join(scratch, 'sheet199.md');
-  const report = join(scratch, 'sheet199.bug.md');
-  const project = join(scratch, 'project199');
-  t.after(() => {
-    rmSync(report, { force: true });
-    rmSync(project, { recursive: true, force: true });
-  });
-  const text = promptOf(call(here, ['prompt', 'bug', ...brief, '--sheet', sheet]), 'bug');
-  const promptFile = readdirSync(runFolder).filter((f) => f.startsWith('check-it.bug.') && readFileSync(join(runFolder, f), 'utf8') === text).map((f) => join(runFolder, f))[0];
-  assert.equal(briefReport(text), report);
-  const end = text.trimEnd().split('\n').at(-1);
-  const own = join(runFolder, `bug.${end.slice(-16)}`);
-  assert.ok(text.includes(`- Your own folder: \`${own}\``));
-  mkdirSync(join(project, 'sess', 'subagents'), { recursive: true });
-  writeFileSync(join(project, 'sess', 'subagents', 'agent-a1.jsonl'), `${JSON.stringify({ type: 'user', message: { role: 'user', content: `Your whole brief is the file ${promptFile}. Read it whole, to its last line, and follow it.` } })}\n`);
-  const hook = (file_path, tool_name = 'Write') => spawnSync(process.execPath, [join(here, 'no-model-run.mjs')], {
-    input: JSON.stringify({ session_id: 'sess', transcript_path: join(project, 'sess.jsonl'), cwd: repo, agent_id: 'a1', agent_type: 'check-it-reviewer', hook_event_name: 'PreToolUse', tool_name, tool_input: tool_name === 'NotebookEdit' ? { notebook_path: file_path, new_source: 'x' } : { file_path, content: 'x' } }),
-    encoding: 'utf8', windowsHide: true, env: { ...process.env, CLAUDE_PROJECT_DIR: repo },
-  });
-  for (const p of [report, join(own, 'tree', 'src', 'kept.c')]) {
-    const allowed = hook(p);
-    assert.equal(allowed.status, 0, `${p}: ${allowed.stderr}`);
-  }
-  assert.equal(hook(join(own, 'tree', 'n.ipynb'), 'NotebookEdit').status, 0);
-  mkdirSync(own, { recursive: true });
-  symlinkSync(repo, join(own, 'lnk'), 'junction');
-  symlinkSync(join(scratch, 'nowhere199'), join(own, 'dang'), 'junction');
-  t.after(() => rmSync(own, { recursive: true, force: true }));
-  for (const p of [join(scratch, 'sheet199.security.md'), join(runFolder, 'check-it.bug.md'), promptFile, join(repo, 'src', 'kept.c'), join(scratch, 'elsewhere.md'), join(own, 'lnk', 'src', 'kept.c'), join(own, 'lnk'), join(own, 'dang', 'a.js'), join(own, 'dang')]) {
-    for (const tool of ['Edit', 'NotebookEdit']) {
-      const refused = hook(p, tool);
-      assert.equal(refused.status, 2, tool + ' on ' + p);
-      assert.match(refused.stderr, /^check-it-reviewer: .*#199/, tool + ' on ' + p);
-    }
-  }
-  const missing = call(here, ['saved', promptFile]);
-  assert.equal(missing.status, 1);
-  assert.match(missing.stderr, /^check-it: bug left no report at .*sheet199\.bug\.md, so it is a review that did not report/);
-  writeFileSync(report, `Agent and Skill: not in the tool list\nNo shell call was refused for a hook that could not run\n${end}\n\nNo findings.\n`);
-  const saved = call(here, ['saved', promptFile]);
-  assert.equal(saved.status, 0, saved.stderr);
-  assert.equal(saved.stdout, `report: ${report}\n`);
-});

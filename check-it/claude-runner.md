@@ -1,19 +1,19 @@
-# check-it — a review on Claude from Codex or Antigravity
+# check-it — a review on Claude
 
-Read this where a review's row names Claude as its runner and the calling product is Codex or Antigravity (*Each review's runner and model* in [SKILL.md](SKILL.md)): a row the person changed to Claude, since those two columns name their own product on every row. From Claude Code a Claude row is an `Agent` call, and the script refuses `--runner claude` there.
+Read this where a review's row names Claude as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Claude Code every row but those that name Codex, the decision model's and the proving agent's included, and from Codex or Antigravity a row the person changed to Claude.
 
-**A review whose row's runner is Claude runs from the same prompt** a
-reviewer started with `Agent` gets, through the script, which prints the
-report's path and its cost line, and is awaited like any check:
+**A review whose row's runner is Claude runs through the script**, from
+every product (#218), which prints the report's path and its cost line;
+`review` starts it, or `run` for one review on its own:
 
 ```
-node <check-it>/scripts/check-it.mjs run <review> --caller <codex or antigravity> --runner claude --model <opus, sonnet, haiku or fable> [--effort <effort>] [--unverified] --issue <issue> [--issue-file <issue file>] --run-folder <run folder> --ledger <ledger> [--findings <report> ...] [--change <file>] [--sheet <run sheet>]
+node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or antigravity> --runner claude --model <opus, sonnet, haiku or fable> [--effort <effort>] [--unverified] --issue <issue> [--issue-file <issue file>] --run-folder <run folder> --ledger <ledger> [--findings <report> ...] [--change <file>] [--sheet <run sheet>]
 ```
 
 - **Whether the script starts it**, `--unverified` included, is *Each
   review's runner and model* in SKILL.md.
-- **The model is the row's Claude alias, and the effort its Claude effort**,
-  the same values an `Agent` call from Claude Code takes. Claude's CLI has no
+- **The model is the row's Claude alias, and the effort its Claude effort.**
+  Claude's CLI has no
   model listing, so the script holds what it takes: the aliases and efforts
   *Each review's runner and model* in SKILL.md names, from `claude --help`
   (Claude Code 2.1.332). Any other is refused with exit
@@ -37,13 +37,13 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <codex or antigravity
   the tools above, so no call waits on a prompt nobody can answer. A bare
   tool name approves every use of that tool (its permissions documentation:
   `Bash` matches all Bash commands), so the shell is held by the hook, below.
-- **A hook holds the shell as `check-it-reviewer`'s does, and every file
-  write.** `--settings` adds a `PreToolUse` hook on `Bash|PowerShell|Write|Edit|NotebookEdit`,
-  the agent type's matcher, that runs [scripts/claude-hook.mjs](scripts/claude-hook.mjs).
-  A shell call it decides with the agent type's own rules
-  ([scripts/model-run-check.mjs](scripts/model-run-check.mjs), *Briefing the
-  fresh agents* in [SKILL.md](SKILL.md)); a test holds its refusals equal to
-  that type's hook's. A `Write` or `Edit` it refuses unless the file's real
+- **A hook holds the shell, and every file write.** `--settings` adds a
+  `PreToolUse` hook on `Bash|PowerShell|Write|Edit|NotebookEdit` that runs
+  [scripts/claude-hook.mjs](scripts/claude-hook.mjs). A shell call it decides
+  with the review rules ([scripts/model-run-check.mjs](scripts/model-run-check.mjs),
+  *Briefing the fresh agents* in [SKILL.md](SKILL.md)), as Codex's and
+  Antigravity's hooks do. A `NotebookEdit`, a tool no review is given, it
+  refuses (#218). A `Write` or `Edit` it refuses unless the file's real
   path is under the proving agent's copy (below). The hook is in exec form,
   `node` and the script's path, and the copy's, as an argument list with no
   shell, so a path with a space or a quote in it needs none; it blocks the
@@ -61,11 +61,11 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <codex or antigravity
   review read the guidance files itself.
 - **The issue's text is in the prompt** where the caller gives
   `--issue-file`, as for any review.
-- **It probes as a review started with `Agent` does.** The hook lets a shell
+- **It probes in a copy.** The hook lets a shell
   command outside the repository copy the files git lists into the review's
   own folder in the run folder and run there, so the spec and rules
-  reviewer's and `comment-it`'s findings carry their own evidence, as on
-  Claude from Claude Code, unlike on Codex. It has no file-writing tool, so it
+  reviewer's and `comment-it`'s findings carry their own evidence, unlike on
+  Codex. It has no file-writing tool, so it
   writes its probes with the shell.
 - **The proving agent on Claude writes only in a copy**, made, named in its
   prompt and deleted as on Codex ([codex.md](codex.md)). For it `--tools`
@@ -92,15 +92,21 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <codex or antigravity
   include a smaller model Claude Code calls itself. No dollar figure is given:
   `total_cost_usd` is an estimate made on the client (its headless
   documentation).
-- **When it fails, it falls back to the calling product without asking.** The
+- **When it fails from Codex or Antigravity, it falls back to the calling
+  product without asking.** The
   script exits 3 when Claude says it is out of usage and 4 on any other
   failure: no `claude` on PATH (on Windows also not at
-  `%USERPROFILE%\.local\bin\claude.exe`, where its installer puts it), a
+  `%USERPROFILE%\.local\bin\claude.exe`, where its installer puts it, nor
+  as the `node_modules\@anthropic-ai\claude-code\bin\claude.exe` beside an
+  npm install's `claude.cmd` on PATH, both seen on a GitHub Windows runner on
+  2026-12-10, #218), a
   startup that fails, a non-zero exit, the time
   limit, an error result, an empty result, no `modelUsage`. Either way the
   review runs again on the calling product, its row's model in that column,
   through the script, and the result names it as fallen back, with what the
-  script said. Out of usage is read from the messages Claude Code's errors
+  script said. **From Claude Code there is no other product to fall back
+  to**: the same exits mean the review did not run, and the result reports it
+  as not run with what the script said, never as passed. Out of usage is read from the messages Claude Code's errors
   documentation lists (*You've hit your session limit* and the other limits
   and budgets, *Credit balance is too low*, *spend limit reached*, *exceeds
   your group's budget*, *now requires usage credits*), with the Codex
@@ -108,8 +114,10 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <codex or antigravity
 - **What nothing holds**: what the Codex route leaves open (*What nothing
   holds* in [codex.md](codex.md)): a command that reads a stored credential
   and calls a model API or a tracker's write API itself. The shell gets the
-  whole environment, token variables included, as a review started with
-  `Agent` does, and runs outside any sandbox, so a command that writes outside
+  whole environment, token variables included, but `ANTHROPIC_API_KEY`,
+  which the script takes out of every runner's environment so a review
+  draws on the person's subscription and not on an API key (#218), and runs
+  outside any sandbox, so a command that writes outside
   the repository runs, as for a Claude reviewer. And an installed mod that
   answers `tool.check` can approve a call this hook blocked, and in `dontAsk`
   one that nothing but the mode would deny, where the session has no managed
@@ -117,13 +125,16 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <codex or antigravity
   permissions documentation, *Precedence among rules, hooks, and mods*); this
   repository's mods answer none, and `--safe-mode`, which would drop every
   mod, drops this hook too.
-- **What is not measured**: all of it. No `claude -p` review was run to write
-  this; every flag comes from `claude --help` (Claude Code 2.1.332) and Claude
-  Code's documentation read raw on 2026-11-30 (headless mode, CLI reference,
-  permissions, permission modes, hooks, tools reference, Agent SDK result
-  message, errors, setup), and the tests run `claude` as a test double.
-  Whether `dontAsk` with these rules lets every read a review needs run,
-  whether the hook's `allow` lets the proving agent's `Write` and `Edit` run
-  there, and whether a Codex conductor's sandbox lets the `claude` it starts reach its
-  API, is for the real runs (#171). An install on Windows that put only a
-  `claude.cmd` on PATH is not found, so the review falls back.
+- **What is measured, and what is not.** Measured on Linux on 2026-12-10
+  (Claude Code 2.1.341, #218): a `claude -p --tools Read,Grep,Glob` run
+  listed only those three tools and had no shell, its JSON result carried
+  `modelUsage`, `usage` and `duration_ms`, and three such runs started at
+  once all ended. Every other flag comes from `claude --help` (Claude Code
+  2.1.332) and Claude Code's documentation read raw on 2026-11-30 (headless
+  mode, CLI reference, permissions, permission modes, hooks, tools reference,
+  Agent SDK result message, errors, setup), and the tests run `claude` as a
+  test double. Whether `dontAsk` with these rules lets every read a review
+  needs run, whether the hook's `allow` lets the proving agent's `Write` and
+  `Edit` run there, whether a Codex conductor's sandbox lets the `claude` it
+  starts reach its API, and any `claude -p` run on Windows, is for the real
+  runs (#171, #218).

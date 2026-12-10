@@ -1,4 +1,4 @@
-import { closeSync, existsSync, lstatSync, openSync, readFileSync, readSync, readdirSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { posix } from 'node:path';
 
 const AI_PACKAGES = ['@anthropic-ai/claude-code', '@openai/codex', '@google/gemini-cli'];
@@ -85,119 +85,6 @@ const ledgerPath = (word) => {
   return /^[\w-][\w.-]*$/.test(name) ?LEDGER_NAME.test(name) : /^(.*\.)?made\.md$/i.test(name);
 };
 const namesLedger = (word) => /(^|[^A-Za-z0-9_-])made\.md/i.test(word);
-
-const PROMPT_NAME = /^check-it\.([a-z-]+)\.([0-9a-f]{16})\.prompt\.md$/;
-const TRANSCRIPT_HEAD = 64 * 1024;
-const TRANSCRIPT_CAP = 4 * 1024 * 1024;
-
-export const endLine = (review, token) => 'End of this brief: check-it.' + review + '.' + token;
-export const promptName = (review, token) => 'check-it.' + review + '.' + token + '.prompt.md';
-export const ownFolderName = (review, token) => review + '.' + token;
-const PROMPT_END = /check-it\.[a-z-]+\.[0-9a-f]{16}\.prompt\.md/g;
-
-function promptIn(text, fs) {
-  for (const m of text.matchAll(PROMPT_END)) {
-    const before = text.slice(0, m.index + m[0].length);
-    const line = before.slice(before.lastIndexOf('\n') + 1);
-    for (const start of line.matchAll(/(?:[A-Za-z]:)?[\\/]/g)) {
-      const path = line.slice(start.index).replace(/\\/g, '/');
-      if (fs.exists(path)) return path;
-    }
-  }
-  return undefined;
-}
-
-export const briefReport = (text) => /^- Your report's path: `([^`\r\n]+)`\r?$/m.exec(text)?.[1];
-
-export function promptBrief(path, text) {
-  const m = PROMPT_NAME.exec(path.replace(/\\/g, '/').split('/').pop());
-  if (!m) return { why: path + ' is not a prompt file check-it wrote: its name is not check-it.<review>.<16 hex digits>.prompt.md' };
-  const [, review, token] = m;
-  const line = endLine(review, token);
-  if (text.trimEnd().split(/\r?\n/).pop() !== line) return { why: path + ' does not end with its end line, ' + line + ', so it is not a prompt file check-it wrote' };
-  return { review, token, line, report: briefReport(text) };
-}
-
-function firstPrompt(transcript) {
-  for (const line of transcript.split(/\r?\n/)) {
-    let entry;
-    try {
-      entry = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    if (entry?.type !== 'user') continue;
-    const content = entry.message?.content;
-    const text = typeof content === 'string' ? content
-      : Array.isArray(content) ? content.filter((c) => c?.type === 'text' && typeof c.text === 'string').map((c) => c.text).join('\n') : '';
-    return text;
-  }
-  return undefined;
-}
-
-function reviewBrief(input, fs) {
-  const id = typeof input.agent_id === 'string' ? input.agent_id.replace(/^agent-/, '') : '';
-  if (!/^[\w-]+$/.test(id)) return { why: 'the call names no subagent, so which review makes it cannot be told' };
-  const main = typeof input.transcript_path === 'string' ? input.transcript_path.replace(/\\/g, '/') : '';
-  if (main === '') return { why: 'the call carries no transcript path, so the prompt this review was given cannot be read' };
-  const own = 'agent-' + id + '.jsonl';
-  const transcript = main.endsWith('/' + own) ? main : main.replace(/\.jsonl$/i, '') + '/subagents/' + own;
-  let first;
-  for (let bytes = TRANSCRIPT_HEAD; ; bytes *= 4) {
-    const said = fs.head(transcript, bytes);
-    if (said === null) return { why: 'its transcript ' + transcript + ' could not be read, so the prompt this review was given cannot be told' };
-    first = firstPrompt(said);
-    if (first !== undefined || Buffer.byteLength(said) < bytes || bytes >= TRANSCRIPT_CAP) break;
-  }
-  const prompt = first === undefined ? undefined : promptIn(first, fs);
-  if (prompt === undefined) return { why: 'the prompt in its transcript ' + transcript + ' names no prompt file check-it wrote that is there' };
-  const text = fs.read(prompt);
-  if (text === null) return { why: 'its prompt file ' + prompt + ' could not be read' };
-  const brief = promptBrief(prompt, text);
-  if (brief.why) return brief;
-  return { report: brief.report, folder: prompt.slice(0, prompt.lastIndexOf('/')) + '/' + ownFolderName(brief.review, brief.token) };
-}
-
-function writeRefusal(input, path, fs) {
-  const brief = reviewBrief(input, fs);
-  const tool = input.tool_name;
-  if (brief.why) return 'whether this ' + tool + ' on ' + path + " is the review's own cannot be told: " + brief.why + ', so it is refused (#199)';
-  const drives = /^[A-Za-z]:/.test(path) || /^[A-Za-z]:/.test(brief.folder);
-  const places = (brief.report === undefined ? '' : 'its report, at ' + brief.report + ', and ') + 'what is in its own folder ' + brief.folder;
-  const refused = 'a review writes with ' + tool + ' only ' + places + ', judged where the path lands, so this ' + tool + ' on ' + path + ' is refused (#199). Make a copy and its files in your own folder, and write your report at its path, each named whole, with no .. in it and not through a link to nowhere';
-  if (!isAbsolute(path) || path.split(/[\\/]/).includes('..')) return refused;
-  const at = (p) => {
-    const landed = landing(p, fs);
-    return landed === null ? null : canonical(landed, drives);
-  };
-  const named = (p) => {
-    const whole = p.replace(/\\/g, '/');
-    const cut = whole.lastIndexOf('/');
-    const parent = at(whole.slice(0, cut) + (/^[A-Za-z]:$/.test(whole.slice(0, cut)) ? '/' : ''));
-    return parent === null ? null : parent.replace(/\/$/, '') + '/' + canonical(whole.slice(cut + 1), drives);
-  };
-  const target = at(path);
-  if (target === null) return refused;
-  if (brief.report !== undefined && target === named(brief.report)) return null;
-  const folder = named(brief.folder);
-  return folder !== null && target.startsWith(folder + '/') ? null : refused;
-}
-
-function landing(path, fs) {
-  let head = path.replace(/\\/g, '/');
-  const tail = [];
-  for (;;) {
-    const real = fs.real(head);
-    if (real !== null) return [real.replace(/\\/g, '/').replace(/\/$/, ''), ...tail].join('/');
-    if (fs.isLink(head)) return null;
-    const cut = head.lastIndexOf('/');
-    if (cut < 0) return null;
-    const up = head.slice(0, cut) + (cut === 0 || /^[A-Za-z]:$/.test(head.slice(0, cut)) ? '/' : '');
-    if (up === head) return null;
-    tail.unshift(head.slice(cut + 1));
-    head = up;
-  }
-}
 
 const TRACKERS = new Set(['gh', 'glab']);
 const TRACKER_READS = new Map([
@@ -895,27 +782,6 @@ export function killsByImageName(command) {
 
 const REAL_FS = {
   exists: existsSync,
-  head: (p, bytes) => {
-    try {
-      const fd = openSync(p, 'r');
-      try {
-        const buf = Buffer.alloc(bytes);
-        return buf.subarray(0, readSync(fd, buf, 0, bytes, 0)).toString('utf8');
-      } finally {
-        closeSync(fd);
-      }
-    } catch {
-      return null;
-    }
-  },
-  real: (p) => {
-    try {
-      return realpathSync(p);
-    } catch {
-      return null;
-    }
-  },
-  isLink: (p) => lstatSync(p, { throwIfNoEntry: false })?.isSymbolicLink() ?? false,
   read: (p) => {
     try {
       return readFileSync(p, 'utf8');
@@ -960,7 +826,7 @@ function protectedRoots(rootDir, fs, drives) {
   return [...new Set(roots)];
 }
 
-export const ALL_RULES = ['repo', 'model', 'kill', 'tracker', 'ledger', 'write'];
+export const ALL_RULES = ['repo', 'model', 'kill', 'tracker', 'ledger'];
 
 export const WORKER_RULES = ['kill', 'ledger'];
 
@@ -995,7 +861,7 @@ function message(who, found, root) {
   }
 }
 
-export function decide(stdin, { rules = ALL_RULES, who = 'check-it-reviewer', env = {}, fs = REAL_FS, guard = [] } = {}) {
+export function decide(stdin, { rules = ALL_RULES, who = 'check-it review', env = {}, fs = REAL_FS, guard = [] } = {}) {
   let input;
   try {
     input = JSON.parse(stdin);
@@ -1008,8 +874,7 @@ export function decide(stdin, { rules = ALL_RULES, who = 'check-it-reviewer', en
     if (!set.has('ledger')) return { code: 0 };
     if (typeof path !== 'string' || path === '') return { code: 2, message: who + ': the call carries no file path to read, so it is refused' };
     if (ledgerPath(path)) return { code: 2, message: message(who, refusal('ledger', 'this ' + input.tool_name + ' on ' + path)) };
-    const refused = set.has('write') ? writeRefusal(input, path, fs) : null;
-    return refused ? { code: 2, message: who + ': ' + refused } : { code: 0 };
+    return { code: 0 };
   }
   const command = input?.tool_input?.command;
   if (typeof command !== 'string') return { code: 2, message: who + ': the call carries no command to read, so it is refused' };

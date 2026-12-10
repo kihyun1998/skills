@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { CLAIMS, CheckItError, RECORD, REPORTS, SKILLS, fill, matchCovered, ownPart, dropStep, parseArgs, reportPath, run, section, skillBody } from './assemble.mjs';
-import { briefReport } from './model-run-check.mjs';
 import { readFileSync } from 'node:fs';
 
 const REPO = resolve('/work/repo');
@@ -11,7 +10,7 @@ const CHECK_IT = join(SKILLS, 'check-it');
 
 function fakeDeps({ files = {}, tracked = [], untracked = [], diffs = {}, dirs = ['/work/run'], onDisk = [], hashes = {}, links = [], aliases = {} } = {}) {
   const base = {
-    [join(CHECK_IT, 'reviewers/brief.md')]: 'BRIEF repo={{repo}} issue={{issue}} run={{run_folder}} ledger={{ledger}} rules={{skills}}/clean-it\n- Your report\'s path: {{report_path}}\nfolder: {{own_folder}}\nchange: {{change}}',
+    [join(CHECK_IT, 'reviewers/brief.md')]: 'BRIEF repo={{repo}} issue={{issue}} run={{run_folder}} ledger={{ledger}} rules={{skills}}/clean-it\nfolder: {{own_folder}}\nchange: {{change}}',
     [join(CHECK_IT, 'reviewers/bug.md')]: 'BUG PART',
     [join(CHECK_IT, 'reviewers/lens.md')]: 'LENS ARG from {{skill_dir}}',
     [join(CHECK_IT, 'reviewers/comment-it.md')]: 'COMMENT ARG root {{repo}} dir {{skill_dir}}',
@@ -113,7 +112,6 @@ test('a review prompt is the brief filled in, then the review file, written whol
   assert.deepEqual(Object.keys(written), [path]);
   assert.equal(written[path], [
     `BRIEF repo=${REPO} issue=owner/repo#7 run=${resolve('/work/run')} ledger=${resolve('/work/run.md')} rules=${SKILLS}/clean-it`,
-    `- Your report's path: \`${join(resolve('/work/run'), 'check-it.bug.md')}\``,
     `folder: ${join(resolve('/work/run'), 'bug.0000000000000001')}`,
     'change: `git diff HEAD` in the repository, plus every untracked file, so a new file is in it. The files it touches:',
     '',
@@ -125,37 +123,13 @@ test('a review prompt is the brief filled in, then the review file, written whol
   ].join('\n'));
 });
 
-test("a prompt names its report's path, where name puts it, and the review's own folder, named by its end line's value (#199)", () => {
-  const { deps } = fakeDeps({ tracked: ['a.js'], files: { [resolve('/work/c.md')]: 'ISSUE AND STATEMENTS' } });
-  const bug = prompt('bug', deps);
-  assert.equal(briefReport(bug), join(resolve('/work/run'), 'check-it.bug.md'));
-  assert.match(bug, new RegExp(`^folder: ${join(resolve('/work/run'), 'bug.0000000000000001').replace(/[\\\\.]/g, '\\$&')}$`, 'm'));
-  assert.equal(briefReport(prompt('proving', deps, ['--sheet', '/s/run.114.md', '--findings', 'c.md'])), `${resolve('/s/run.114')}.proving.md`);
-  assert.equal(briefReport(prompt('pick', deps, ['--sheet', '/s/run.md'])), `${resolve('/s/run')}.pick.md`);
-  throwsCheck(() => prompt('bug', deps, ['--sheet', '/s/run.md', '--child', '3']), /--child applies only to/);
-  throwsCheck(() => prompt('bug', deps, ['--sheet', '/s/a\`b.md']), /report's path .* a backtick or a line break/);
-});
-
-test("saved passes the report a review wrote at its prompt's report path only where it quotes that prompt's end line (#199)", () => {
+test("a prompt names the review's own folder, named by its end line's value, and no report path, since the script saves the report (#199, #218)", () => {
   const { deps } = fakeDeps({ tracked: ['a.js'] });
-  const path = run(['prompt', 'bug', ...base, '--sheet', '/s/run.md'], deps).trimEnd();
-  const report = `${resolve('/s/run')}.bug.md`;
-  throwsCheck(() => run(['saved', path], deps), /^bug left no report at .*run\.bug\.md, so it is a review that did not report/);
-  deps.saveFile(report, 'a condensed report');
-  throwsCheck(() => run(['saved', path], deps), /^the report .*run\.bug\.md does not quote its prompt's end line, `End of this brief: check-it\.bug\.0000000000000001`/);
-  deps.saveFile(report, 'Agent: none\nEnd of this brief: check-it.bug.0000000000000001\nTHE REPORT');
-  assert.equal(run(['saved', path], deps), `report: ${report}\n`);
-  const again = run(['prompt', 'bug', ...base, '--sheet', '/s/run.md'], deps).trimEnd();
-  throwsCheck(() => run(['saved', again], deps), /does not quote its prompt's end line, `End of this brief: check-it\.bug\.0000000000000002`/);
-  throwsCheck(() => run(['saved', report], deps), /is not a prompt file check-it wrote/);
-  const scripted = join(resolve('/work/run'), 'check-it.bug.00000000000000ff.prompt.md');
-  deps.saveFile(scripted, "BRIEF\n- Your report's path: none: the script saves the report you return\nEnd of this brief: check-it.bug.00000000000000ff\n");
-  throwsCheck(() => run(['saved', scripted], deps), /names no report path/);
-  const forged = join(resolve('/work/run'), 'check-it.bug.00000000000000fe.prompt.md');
-  deps.saveFile(forged, "- Your report's path: `" + report + "`\nEnd of this brief: check-it.bug.0000000000000001\n");
-  throwsCheck(() => run(['saved', forged], deps), /does not end with its end line/);
-  throwsCheck(() => run(['saved'], deps), /saved takes the prompt file/);
-  throwsCheck(() => run(['saved', path, '--sheet', 's.md'], deps), /saved takes no --sheet/);
+  const bug = prompt('bug', deps);
+  assert.match(bug, new RegExp(`^folder: ${join(resolve('/work/run'), 'bug.0000000000000001').replace(/[\\\\.]/g, '\\$&')}$`, 'm'));
+  assert.doesNotMatch(bug, /report's path/);
+  throwsCheck(() => prompt('bug', deps, ['--sheet', '/s/run.md']), /^prompt takes no --sheet/);
+  throwsCheck(() => run(['saved', 'x'], deps), /^unknown command saved/);
 });
 
 test('two prompt files of one run end with different end lines, each its last line, and are never written over', () => {
@@ -312,6 +286,8 @@ test('a report is named after the run sheet, the child before the name in a clus
   assert.equal(reportPath('issue', { sheet: '/s/run.md', child: '#38' }, deps), `${resolve('/s/run')}.38.issue.md`);
   assert.equal(reportPath('change', { sheet: '/s/run.md', child: '0003-foo.md' }, deps), `${resolve('/s/run')}.0003-foo.change.md`);
   assert.equal(reportPath('pick', { 'run-folder': 'run' }, deps), join(resolve('/work/run'), 'check-it.pick.md'));
+  assert.equal(reportPath('bug', { sheet: '/s/run.md', child: '#38' }, deps), `${resolve('/s/run')}.38.bug.md`, 'a cluster child names its own review reports, so one child does not overwrite another (#218)');
+  assert.equal(reportPath('findings', { sheet: '/s/run.md', child: '38' }, deps), `${resolve('/s/run')}.38.findings.md`);
 });
 
 test('a report name, a run sheet or a child that cannot be one stops the naming', () => {
@@ -321,7 +297,6 @@ test('a report name, a run sheet or a child that cannot be one stops the naming'
   throwsCheck(() => reportPath('bug', { sheet: 's.md', 'run-folder': '/r' }, deps), /not both/);
   throwsCheck(() => reportPath('bug', { 'run-folder': '/r' }, deps), /the run folder .* is not a folder/);
   throwsCheck(() => reportPath('bug', { sheet: 's.txt' }, deps), /does not end in \.md/);
-  throwsCheck(() => reportPath('bug', { sheet: 's.md', child: '3' }, deps), /--child applies only to/);
   throwsCheck(() => reportPath('change', { sheet: 's.md', child: '../x' }, deps), /not an issue number/);
   throwsCheck(() => reportPath('change', { 'run-folder': '/r', child: '3' }, deps), /--child needs --sheet/);
 });

@@ -49,7 +49,6 @@ function signed(args, files, stdout, line) {
 const unsigned = (text) => text.replace(/End of this brief: check-it\.[a-z-]+\.[0-9a-f]{16}\n$/, '');
 const printedBrief = (args, deps) => deps.readFile(run(args, deps).trimEnd());
 const asRunSends = (text) => text
-  .replace(/^- Your report's path: `.*`$/m, "- Your report's path: none: the script saves the report you return, so write no report file")
   .replace(/^(- Your own folder: `.*[\\/][a-z-]+\.)[0-9a-f]{16}`/m, '$1<token>`');
 
 function fakeDeps({ located = { command: 'codex', args: [] }, locatedBy, outcome, listing = () => ({ stdout: CATALOG }), realParts = false, quotes = true } = {}) {
@@ -211,7 +210,7 @@ test('a node or skills path that would need quotes falls back before codex start
 
 const hookInput = (command, toolName = 'Bash') => JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: toolName, tool_input: { command }, cwd: SKILLS });
 
-test('the Codex hook denies by JSON what check-it-reviewer\'s hook refuses, and says nothing to a read', () => {
+test('the Codex hook denies by JSON what the review rules refuse, and says nothing to a read', () => {
   const denied = JSON.parse(codexVerdict(hookInput('codex exec hi'), { platform: 'linux', env: {} }));
   assert.equal(denied.hookSpecificOutput.hookEventName, 'PreToolUse');
   assert.equal(denied.hookSpecificOutput.permissionDecision, 'deny');
@@ -278,6 +277,44 @@ test('another failure is exit 4, carrying what codex said and naming the fallbac
   const { deps } = fakeDeps({ outcome: writes(undefined, stdout, { status: 1, stderr: 'some stderr' }) });
   assert.throws(() => runBug(deps), (err) => err instanceof RunnerFailed && !(err instanceof OutOfUsage) && err.exitCode === 4
     && /stream disconnected before completion/.test(err.message) && /exit 1/.test(err.message) && /Claude model/.test(err.message));
+});
+
+test('a run that failed after its runner started keeps its brief and what the runner printed in the run folder\'s failed/, named in the failure', () => {
+  const stdout = event({ type: 'turn.failed', error: { message: 'stream disconnected before completion' } });
+  const f = fakeDeps({ outcome: writes(undefined, stdout, { status: 1, stderr: 'some stderr' }) });
+  const { deps, files, dirs } = f;
+  let said = '';
+  assert.throws(() => runBug(deps), (err) => {
+    said = err.message;
+    return err instanceof RunnerFailed;
+  });
+  const kept = join(RUN, 'failed', 'bug.0000000000000001');
+  assert.deepEqual(f.ledger.map(([, text]) => text), [`${kept} | check-it run bug | failed run's brief and output | run end, the person asked first\n`], 'its line in the ledger, written as it is made (#218)');
+  assert.ok(dirs.has(kept));
+  assert.match(files[join(kept, 'prompt.md')], /BUG PART/);
+  assert.ok(!(join(RUN, 'check-it.bug.0000000000000001.prompt.md') in files));
+  assert.match(files[join(kept, 'output.txt')], /stream disconnected before completion[\s\S]*some stderr/);
+  assert.ok(said.includes(`Its brief and output are kept in ${kept}`), said);
+});
+
+test('a Codex report that fails its end-line check is kept beside its brief, not deleted with the .part (#218)', () => {
+  const f = fakeDeps({ quotes: false, outcome: writes('THE REVIEW REPORT WITHOUT ITS END LINE', completed(5, 0, 5)) });
+  assert.throws(() => runBug(f.deps), (err) => err instanceof RunnerFailed);
+  assert.equal(f.files[join(RUN, 'failed', 'bug.0000000000000001', 'report.part')], 'THE REVIEW REPORT WITHOUT ITS END LINE');
+});
+
+test('a run that never started its runner keeps nothing in failed/', () => {
+  const gone = fakeDeps({ located: null, outcome: writes('R', completed(1, 0, 1)) });
+  assert.throws(() => runBug(gone.deps), (err) => err instanceof RunnerFailed && !/kept in/.test(err.message));
+  assert.ok(![...gone.dirs].some((d) => d.includes(`${sep}failed`)));
+});
+
+test('run with neither --runner nor --model takes the calling product\'s row from ROWS', () => {
+  const { deps, spawned } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
+  const out = run(['run', 'bug', '--caller', 'codex', ...base], deps);
+  assert.equal(spawned.length, 1);
+  assert.ok(spawned[0].args.includes('gpt-6.1-sol'), spawned[0].args.join(' '));
+  assert.match(out, /^cost: bug on Codex gpt-6\.1-sol high/m);
 });
 
 test('a .part an earlier run left is removed before codex starts, so it is never taken as this run\'s report', () => {
@@ -461,7 +498,8 @@ test('the proving agent on Codex reproduces in a copy the script makes, the one 
     assert.ok(opts.input.includes(`COPY PART tree=${join(COPY, 'tree')} folder=${COPY}`), name);
     assert.ok(opts.input.indexOf('PROVING PART') < opts.input.indexOf('COPY PART') && opts.input.indexOf('COPY PART') < opts.input.indexOf('WHOSE'), name);
     assert.ok(![...f.dirs].some((d) => d.startsWith(COPY)), name);
-    assert.deepEqual(f.ledger, [[ledgerFile, `${COPY} | check-it run proving | copy | step end\n`], [ledgerFile, `${COPY} | deleted, 2.0K\n`]], name);
+    const kept = passes ? [] : [`${join(RUN, 'failed', 'proving.0000000000000001')} | check-it run proving | failed run's brief and output | run end, the person asked first\n`];
+    assert.deepEqual(f.ledger.map(([p, text]) => (assert.equal(p, ledgerFile), text)).sort(), [`${COPY} | check-it run proving | copy | step end\n`, `${COPY} | deleted, 2.0K\n`, ...kept].sort(), name);
   }
 });
 
@@ -482,14 +520,12 @@ test('no review but the proving agent gets a folder to write, and the proving pr
   assert.ok(!run(['prompt', 'proving', ...base, '--findings', FINDINGS], f.deps).includes('COPY PART'));
 });
 
-test('the calling product is required, Claude Code\'s own reviews start with Agent, and a pairing no real run has verified is refused before anything starts', () => {
+test('the calling product is required, Claude Code runs its own reviews through the script, and a pairing no real run has verified is refused before anything starts', () => {
   const { deps, spawned, listed } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
   throwsCheck(() => run(['run', 'bug', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /needs --caller <product>, the product running check-it, one of claude, codex, antigravity/);
   throwsCheck(() => run(['run', 'bug', '--caller', 'gemini', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /no calling product named gemini; one of claude, codex, antigravity/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'claude', '--model', 'opus', ...base], deps), /^from Claude Code, a review on Claude Code itself is started with Agent, not by this script$/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'claude', '--model', 'opus', '--unverified', ...base], deps), /is started with Agent, not by this script$/);
   for (const [caller, runner, model, onOwn] of [
-    ['claude', 'agy', 'gemini-4-neon-high', 'with Agent as check-it-reviewer on its Claude model'],
+    ['claude', 'agy', 'gemini-4-neon-high', 'with --runner claude on its Claude model'],
     ['codex', 'claude', 'opus', 'with --runner codex on its Codex model'],
     ['codex', 'agy', 'gemini-4-neon-high', 'with --runner codex on its Codex model'],
     ['antigravity', 'claude', 'opus', 'with --runner agy on its Antigravity model'],
@@ -505,7 +541,10 @@ test('the calling product is required, Claude Code\'s own reviews start with Age
   assert.equal(route('proving', 'codex', 'codex').refused, undefined);
   assert.match(route('proving', 'claude', 'codex').refused, /runs only on Claude Code itself/);
   assert.match(route('proving', 'claude', 'codex', { unverified: true }).refused, /runs only on Claude Code itself/);
-  assert.match(route('bug', 'claude', 'codex').fallBack, /^Run bug again with Agent as check-it-reviewer on its Claude model/);
+  assert.match(route('bug', 'claude', 'codex').fallBack, /^Run bug again with --runner claude on its Claude model/);
+  assert.equal(route('bug', 'claude', 'claude').refused, undefined);
+  assert.equal(route('proving', 'claude', 'claude').runner, RUNNERS.claude);
+  assert.equal(route('bug', 'claude', 'claude').fallBack, 'Claude Code has no other product to fall back to, so report bug as not run, never as passed');
   assert.equal(route('bug', 'codex', 'codex').fallBack, 'Codex has no other product to fall back to, so report bug as not run, never as passed');
   assert.equal(route('proving', 'antigravity', 'agy').refused, undefined);
   assert.equal(route('bug', 'antigravity', 'agy').fallBack, 'Antigravity has no other product to fall back to, so report bug as not run, never as passed');
@@ -520,10 +559,9 @@ test('readModels reads each slug with its efforts, and anything that is not a ca
   for (const text of ['', 'not json', 'null', '{"models":{}}', '[]']) assert.equal(readModels(text), undefined, text);
 });
 
-test('from Codex, a review takes no --child, which names only a cluster child\'s change and issue files (test double for codex)', () => {
+test('in a cluster a review saves its report under the child\'s name, as name puts it with --child (#218, test double for codex)', () => {
   const f = withInputs(fakeDeps({ outcome: writes('R', completed(1, 0, 1)) }));
-  throwsCheck(() => fromCodex(f.deps, 'bug', ['--sheet', '/work/sheet.md', '--child', '#12']), /--child applies only to/);
-  throwsCheck(() => fromCodex(f.deps, 'pick', ['--sheet', '/work/sheet.md', '--child', '#12']), /--child applies only to/);
+  assert.match(fromCodex(f.deps, 'bug', ['--sheet', '/work/sheet.md', '--child', '#12']), new RegExp(`^report: ${resolve('/work/sheet').replace(/[\\\\.]/g, '\\$&')}\\.12\\.bug\\.md$`, 'm'));
 });
 
 test('a proving folder another run makes between the look and the make is not shared: making it is the check, and the run stops (test double for codex)', () => {
@@ -600,7 +638,6 @@ test('from Antigravity, every role, the decision model and the proving agent inc
     assert.ok(sent.message.content.startsWith('# How you work'), review);
     assert.equal(sent.message.content, f.files[join(RUN, `check-it.${review}.0000000000000001.prompt.md`)], review);
     if (review !== 'proving') assert.equal(asRunSends(unsigned(sent.message.content)), asRunSends(unsigned(printedBrief(['prompt', review, ...base, ...(NEEDS[review] ?? [])], f.deps))), review);
-    assert.match(sent.message.content, /^- Your report's path: none: the script saves the report you return/m, review);
     assert.deepEqual(hooks, [[join(folder, '.agents', 'hooks.json'), hooksFile(folder, writable)]], review);
     const report = join(RUN, `check-it.${review}.md`);
     assert.equal(f.files[report], `End of this brief: check-it.${review}.0000000000000001\nREPORT OF ${review}`, review);
@@ -855,7 +892,6 @@ const modelUsage = { 'claude-opus-5-5': { inputTokens: 30, outputTokens: 9, cach
 const claudeResult = (extra = {}) => `${JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'CLAUDE REPORT', modelUsage, usage: {}, total_cost_usd: 0.1, ...extra })}\n`;
 const claudeDeps = (options = {}) => fakeDeps({ locatedBy: { claude: CLAUDE }, ...options });
 const fromCodexOnClaude = (deps, review, extra = []) => run(['run', review, '--caller', 'codex', '--runner', 'claude', '--model', 'opus', '--effort', 'high', '--unverified', ...base, ...(NEEDS[review] ?? []), ...extra], deps);
-const REVIEWER = readFileSync(join(CHECK_IT, 'agents', 'check-it-reviewer.md'), 'utf8');
 const claudeSettings = (...writable) => JSON.stringify({
   disableAllHooks: false,
   hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit|NotebookEdit', hooks: [{ type: 'command', command: NODE, args: [CLAUDE_HOOK, ...writable], timeout: 30, onFailure: 'block' }] }] },
@@ -885,7 +921,6 @@ test('a Claude review is claude -p as a fresh process: its tools cut by the CLI 
     assert.ok(opts.input.startsWith('# How you work'), review);
     assert.equal(opts.input, f.files[join(RUN, `check-it.${review}.0000000000000001.prompt.md`)], review);
     if (!proving) assert.equal(asRunSends(unsigned(opts.input)), asRunSends(unsigned(printedBrief(['prompt', review, ...base, ...(NEEDS[review] ?? [])], f.deps))), review);
-    assert.match(opts.input, /^- Your report's path: none: the script saves the report you return/m, review);
     const report = join(RUN, `check-it.${review}.md`);
     assert.equal(f.files[report], `End of this brief: check-it.${review}.0000000000000001\nCLAUDE REPORT`, review);
     assert.equal(out, `report: ${report}\ncost: ${review} on Claude opus high (ran as claude-opus-5-5): 0 s, 100 input tokens (50 cached), 9 output tokens\n`, review);
@@ -895,12 +930,10 @@ test('a Claude review is claude -p as a fresh process: its tools cut by the CLI 
 const shellCall = (command, cwd) => JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd });
 const fileCall = (tool, path) => JSON.stringify({ tool_name: tool, tool_input: { file_path: path, content: 'x' } });
 
-test('the hook a Claude review runs under has check-it-reviewer\'s matcher, runs with no shell, blocks when it fails, and refuses every shell call check-it-reviewer\'s hook refuses (test double for claude)', (t) => {
-  const matcher = /matcher: "([^"]+)"/.exec(REVIEWER)[1];
+test('the hook a Claude review runs under holds every shell call and file write, runs with no shell, blocks when it fails, and refuses every shell call the review rules refuse (test double for claude)', (t) => {
   const hooks = JSON.parse(claudeSettings()).hooks.PreToolUse;
-  assert.equal(hooks[0].matcher, matcher);
-  assert.equal(/onFailure: (\w+)/.exec(REVIEWER)[1], hooks[0].hooks[0].onFailure);
-  assert.match(REVIEWER, /disallowedTools: Agent, Skill/);
+  assert.equal(hooks[0].matcher, 'Bash|PowerShell|Write|Edit|NotebookEdit');
+  assert.equal(hooks[0].hooks[0].onFailure, 'block');
   const { root, repo } = hookPlace(t);
   const env = { CLAUDE_PROJECT_DIR: repo };
   for (const [command, cwd, code] of [
@@ -915,7 +948,7 @@ test('the hook a Claude review runs under has check-it-reviewer\'s matcher, runs
   }
   const notebook = claudeVerdict(JSON.stringify({ tool_name: 'NotebookEdit', cwd: repo, tool_input: { notebook_path: join(root, 'n.ipynb'), new_source: 'x' } }), { env, writable: root });
   assert.equal(notebook.code, 2, 'a NotebookEdit, which a Claude review on the script is never given, is refused even inside its copy');
-  assert.match(notebook.message, /^check-it on Claude: .*#199/);
+  assert.match(notebook.message, /^check-it on Claude: .*#218/);
 });
 
 test('on Windows a Claude review also gets the PowerShell tool, which its hook reads (test double for claude)', () => {
@@ -1066,6 +1099,22 @@ test('claude is located on PATH, and on Windows also where its installer puts it
   assert.deepEqual(locateClaude({ platform: 'win32', pathDirs: ['C:/a'], isFile: has('C:/a/claude.exe'), env: { USERPROFILE: 'C:/U' } }), { command: join('C:/a', 'claude.exe'), args: [] });
   assert.deepEqual(locateClaude({ platform: 'win32', pathDirs: ['C:/a'], isFile: has('C:/U/.local/bin/claude.exe'), env: { USERPROFILE: 'C:/U' } }), { command: join('C:/U', '.local', 'bin', 'claude.exe'), args: [] });
   assert.equal(locateClaude({ platform: 'win32', pathDirs: ['C:/a'], isFile: has('C:/a/claude.cmd'), env: {} }), undefined);
+  assert.deepEqual(
+    locateClaude({ platform: 'win32', pathDirs: ['C:/npm'], isFile: has('C:/npm/claude.cmd', 'C:/npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe'), env: {} }),
+    { command: join('C:/npm', 'node_modules', '@anthropic-ai', 'claude-code', 'bin', 'claude.exe'), args: [] },
+  );
+  assert.equal(locateClaude({ platform: 'win32', pathDirs: ['C:/npm'], isFile: has('C:/npm/node_modules/@anthropic-ai/claude-code/bin/claude.exe'), env: {} }), undefined);
+});
+
+test('a runner is started without ANTHROPIC_API_KEY, so a Claude review uses the subscription login, not a key in the environment', (t) => {
+  const was = process.env.ANTHROPIC_API_KEY;
+  process.env.ANTHROPIC_API_KEY = 'sk-test';
+  t.after(() => {
+    if (was === undefined) delete process.env.ANTHROPIC_API_KEY;
+    else process.env.ANTHROPIC_API_KEY = was;
+  });
+  const r = spawnRunner(process.execPath, ['-e', 'process.stdout.write(JSON.stringify([process.env.ANTHROPIC_API_KEY ?? null, process.env.PATH !== undefined]))'], { input: '', timeout: 30000 });
+  assert.deepEqual(JSON.parse(r.stdout), [null, true]);
 });
 
 const OUTCOMES = {
@@ -1077,7 +1126,7 @@ const LOCATED = { codex: { command: '/bin/codex', args: [] }, agy: AGY, claude: 
 const LISTINGS = { '/bin/codex': CATALOG, '/bin/agy': AGY_LISTING };
 const PAIRINGS = [['claude', 'codex'], ['claude', 'agy'], ['codex', 'claude'], ['codex', 'agy'], ['antigravity', 'claude'], ['antigravity', 'codex']];
 const ON_OWN = {
-  claude: 'with Agent as check-it-reviewer on its Claude model',
+  claude: 'with --runner claude on its Claude model',
   codex: 'with --runner codex on its Codex model',
   antigravity: 'with --runner agy on its Antigravity model',
 };

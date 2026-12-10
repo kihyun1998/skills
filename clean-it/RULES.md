@@ -76,7 +76,7 @@ look for.
   line is edited and the file is never written whole: an agent that reads it
   and writes it back drops the lines another appended in between, as
   concurrent `check-it` reviewers did in three runs (#138). A line goes on with `>>`
-  (`Add-Content` in PowerShell). Under `check-it-reviewer` and in a
+  (`Add-Content` in PowerShell). In a `check-it` review and in a
   `thegraph-herdr` worker a hook refuses a `Write` or `Edit` on a ledger and
   any shell write to one but an append (`check-it/SKILL.md`).
 - **A deleted item gets a line of its own**, `<path> | deleted, <size>`, its
@@ -103,7 +103,10 @@ before it reports: a review copy goes before the review's report is saved, a
 probe before its number is written down.
 
 **At the run's end** go a worktree the run worked in and the run folder itself,
-after every item still open has been deleted or kept. The closing
+after every item still open has been deleted or kept. An item whose line ends
+`run end, the person asked first`, as the brief and output `check-it` keeps
+of a review run that failed, is put to the person first, with its size: kept,
+it is moved out as `kept` says; otherwise it is deleted with the rest (#218). The closing
 report names the total freed and each kept item with its path. Then the ledger
 goes, with the run sheet in a `thegraph` run and with the run folder otherwise;
 a ledger found later is a run that did not end.
@@ -209,7 +212,8 @@ else: what is in it is either this step's, and goes, or not, and is reported.
 **Kill only a process whose command line holds the run folder's path**, and
 list any other the step may have started instead of killing it: a process
 found by name alone may be the person's. A hook refuses a kill by image name
-under `check-it-reviewer` (`check-it/scripts/no-model-run.mjs`) and in a
+in a `check-it` review (`check-it/scripts/model-run-check.mjs`, on every
+runner) and in a
 `thegraph-herdr` worker (`check-it/scripts/no-image-kill.mjs` on Claude Code,
 `thegraph-herdr/scripts/codex-hook.mjs` on Codex), with the forms it
 catches listed in `check-it/SKILL.md` (#144); this rule is why, and it holds

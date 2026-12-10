@@ -114,6 +114,9 @@ only once shown.
 **What the run made goes before the sheet does**: every item still open in its
 ledger (`<run sheet>.made.md`) and its run folder (`<run sheet>.made/`), as
 [`clean-it`'s rules](../clean-it/RULES.md) say, with the total freed in the closing report.
+The brief and output `check-it` keeps of a review run that failed are put to
+the person first, with their size, as those rules say: they are the one record
+of why that review did not run (#218).
 
 **Delete it when the run ends, after the last person has seen what it carried:**
 once `ask-it` has put the carried items in front of them, or once `check-it` is
@@ -397,11 +400,9 @@ present.**
 **That `lens` reads the options, since nothing is written yet and there is no
 diff.** Write the issue and its options, each with what this run already knows
 of it, at the path `check-it`'s script prints for `name change --sheet <run
-sheet>`, and pass that file as `--change` where `check-it` passes the change:
-from Claude Code, the prompt file `prompt lens --change <file>` writes, handed to
-`Agent` by its path on `lens`'s row; from Codex or Antigravity, `run lens --change <file>`
-on that product's row (`check-it`'s *Briefing the fresh agents* and *Each
-review's runner and model*).
+sheet>`, and run `lens` on it with `run lens --change <file>`, from every
+product, on that product's row (`check-it`'s *Briefing the fresh agents* and
+*Each review's runner and model*).
 
 The last two share a row because the conditions live inside the skills. `make-it`
 calls `design-it` first for a new screen, `encode-it` for a check-adding change

@@ -1,6 +1,5 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { posix } from 'node:path';
 import { startsAiCli, killsByImageName, decide, WORKER_RULES } from './model-run-check.mjs';
 
 const REPO = 'D:/repo';
@@ -472,7 +471,7 @@ test('the worker rules hold the kill and ledger rules only', () => {
 });
 
 test('each refusal names its rule and issue', () => {
-  assert.match(run('claude -p x').message, /^check-it-reviewer: .*starts claude.*#131/);
+  assert.match(run('claude -p x').message, /^check-it review: .*starts claude.*#131/);
   assert.match(run('codex exec x').message, /starts codex/);
   assert.match(run('pkill node').message, /image name.*#144/);
   assert.match(run('cargo clean').message, /#143/);
@@ -604,7 +603,7 @@ test('a tracker read runs, in the repository too', () => {
   }
 });
 
-test('the tracker rule is check-it-reviewer\'s, not a worker\'s', () => {
+test('the tracker rule is a review\'s, not a worker\'s', () => {
   assert.deepEqual(run('gh issue comment 1 -b x', 'C:/Users/me', { rules: ['kill'] }), { code: 0 });
 });
 
@@ -624,19 +623,19 @@ const tool = (tool_name, file_path, rules) =>
 const ledgerOnly = (command, tool_name = 'Bash') =>
   decide(JSON.stringify({ tool_name, cwd: 'C:/Temp/run', tool_input: { command } }), { env, fs, rules: ['ledger'] });
 
-test('a Write or Edit on a run ledger is refused, and under the ledger rule alone one on any other file is let through', () => {
+test("a Write or Edit on a run ledger is refused, and one on any other file is let through, since a Claude review's writes are held by its own hook", () => {
   for (const L of [...LEDGERS, 'C:\\Temp\\thegraph\\kubeckup-20261128-0912-1a2b3c4d.md.made.md', 'C:/Temp/thegraph/KUBECKUP-20261128-0912-1A2B3C4D.MD.MADE.MD', 'C:/Temp/made-20261124-0949-abcd1234/MADE.MD']) {
     for (const t of ['Write', 'Edit']) {
       const refused = tool(t, L);
       assert.equal(refused.code, 2, t + ' ' + L);
-      assert.match(refused.message, /^check-it-reviewer: .*appended.*#138/, t + ' ' + L);
+      assert.match(refused.message, /^check-it review: .*appended.*#138/, t + ' ' + L);
       assert.equal(tool(t, L, WORKER_RULES).code, 2, 'worker ' + t + ' ' + L);
     }
   }
   for (const p of ['C:/Temp/run/lens/report.md', SHEET, SHEET.replace('.md', '.md.made/notes.md'), 'D:/repo/made.md.bak', 'D:/repo/premade.md', ...NOT_LEDGERS]) {
     assert.deepEqual(tool('Write', p, ['ledger']), { code: 0 }, p);
     assert.deepEqual(tool('Edit', p, WORKER_RULES), { code: 0 }, p);
-    assert.match(tool('Write', p).message, /^check-it-reviewer: .*#199/, p);
+    assert.deepEqual(tool('Write', p), { code: 0 }, p);
   }
   assert.deepEqual(tool('Write', LEDGERS[0], ['kill']), { code: 0 });
   assert.equal(decide(JSON.stringify({ tool_name: 'Write', cwd: REPO, tool_input: {} }), { env, fs }).code, 2);
@@ -783,152 +782,10 @@ test('a clobbering redirection with >| or >& file writes into the repository and
   }
 });
 
-const OWN_RUN = 'C:/Temp/run';
-const PROJECT = 'C:/Users/me/.claude/projects/p';
-const SECURITY_PROMPT = OWN_RUN + '/check-it.security.00000000000000a1.prompt.md';
-const BUG_PROMPT = OWN_RUN + '/check-it.bug.00000000000000b2.prompt.md';
-const SECURITY_REPORT = 'C:/Temp/s.199.security.md';
-const BUG_REPORT = 'C:/Temp/s.199.bug.md';
-const OWN_FOLDER = OWN_RUN + '/security.00000000000000a1';
-const briefFile = (review, token, report) =>
-  '# How you work\n\n' + (report === undefined ? '' : "- Your report's path: `" + report + '`\n') + '- The repository: `D:/repo`\n\nEnd of this brief: check-it.' + review + '.' + token + '\n';
-const agentLine = (prompt) => JSON.stringify({ type: 'user', message: { role: 'user', content: 'Your whole brief is the file ' + prompt.replace(/\//g, '\\') + '. Read it whole, to its last line, and follow it.' } }) + '\n';
-const REVIEW_FILES = new Map([
-  ...FILES,
-  [SECURITY_PROMPT, briefFile('security', '00000000000000a1', SECURITY_REPORT)],
-  [BUG_PROMPT, briefFile('bug', '00000000000000b2', BUG_REPORT)],
-  [PROJECT + '/sess1/subagents/agent-a1.jsonl', agentLine(SECURITY_PROMPT) + '{"type":"assistant"}\n'],
-  [PROJECT + '/sess1/subagents/agent-b2.jsonl', JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: 'For owner/repo#7 and C:/Temp/s.199.md, your whole brief is the file ' + BUG_PROMPT + '.' }] } }) + '\n'],
-]);
-const reviewFs = (files, links = {}, seen = []) => {
-  const real = (p) => {
-    const n = posix.normalize(/^[A-Za-z]:\//.test(norm(p)) ? norm(p) : OWN_FOLDER + '/' + norm(p));
-    const at = Object.keys(links).find((l) => n === l || n.startsWith(l + '/'));
-    if (at === undefined) return n;
-    return links[at] === null ? null : links[at] + n.slice(at.length);
-  };
-  return {
-    exists: (p) => files.has(norm(p)),
-    read: (p) => (norm(p).endsWith('.jsonl') ? null : files.get(norm(p)) ?? null),
-    head: (p, bytes) => {
-      seen.push(bytes);
-      return files.get(norm(p))?.slice(0, bytes) ?? null;
-    },
-    real,
-    isLink: (p) => norm(p) in links,
-    list: () => [],
-  };
-};
-const writeBy = (agent, file_path, { tool_name = 'Write', files = REVIEW_FILES, links, seen, transcript = PROJECT + '/sess1.jsonl', rules } = {}) =>
-  decide(JSON.stringify({ tool_name, cwd: REPO, session_id: 'sess1', transcript_path: transcript, ...(agent === undefined ? {} : { agent_id: agent, agent_type: 'check-it-reviewer' }), tool_input: tool_name === 'NotebookEdit' ? { notebook_path: file_path, new_source: 'x' } : { file_path, content: 'x' } }), { env, fs: reviewFs(files, links, seen), ...(rules ? { rules } : {}) });
-
-test("a review's Write or Edit reaches its own report path and its own folder, read from the prompt file its transcript names (#199)", () => {
-  for (const [agent, path] of [
-    ['a1', SECURITY_REPORT],
-    ['agent-a1', SECURITY_REPORT],
-    ['a1', 'C:\\Temp\\S.199.SECURITY.md'],
-    ['a1', OWN_FOLDER + '/tree/src/a.js'],
-    ['a1', OWN_FOLDER + '/notes.txt'],
-    ['b2', BUG_REPORT],
-  ]) {
-    for (const tool_name of ['Write', 'Edit', 'NotebookEdit']) assert.deepEqual(writeBy(agent, path, { tool_name }), { code: 0 }, tool_name + ' by ' + agent + ' on ' + path);
-  }
-  assert.deepEqual(writeBy('a1', SECURITY_REPORT, { transcript: PROJECT + '/sess1/subagents/agent-a1.jsonl' }), { code: 0 }, 'the subagent transcript given as transcript_path');
-});
-
-test("a review's Write or Edit is refused on another review's report, the run folder's own files, a ledger and anywhere outside its own folder (#199)", () => {
-  for (const [agent, path] of [
-    ['a1', BUG_REPORT],
-    ['b2', SECURITY_REPORT],
-    ['a1', SECURITY_PROMPT],
-    ['a1', BUG_PROMPT],
-    ['a1', OWN_RUN + '/check-it.security.md'],
-    ['a1', OWN_RUN + '/bug.00000000000000b2/tree/a.js'],
-    ['a1', OWN_FOLDER],
-    ['a1', OWN_FOLDER + '/../bug.00000000000000b2/a.js'],
-    ['a1', 'C:/Temp/s.199.md'],
-    ['a1', 'C:/Users/me/AppData/Local/Temp/claude/scratchpad/rebuild.py'],
-    ['a1', 'D:/repo/src/a.js'],
-    ['a1', 'notes.md'],
-  ]) {
-    for (const tool_name of ['Write', 'Edit', 'NotebookEdit']) {
-      const refused = writeBy(agent, path, { tool_name });
-      assert.equal(refused.code, 2, tool_name + ' by ' + agent + ' on ' + path);
-      assert.match(refused.message, /^check-it-reviewer: .*#199/, tool_name + ' by ' + agent + ' on ' + path);
-    }
-  }
-  const ledger = writeBy('a1', OWN_FOLDER + '/made.md');
-  assert.equal(ledger.code, 2);
-  assert.match(ledger.message, /#138/);
-  assert.deepEqual(writeBy(undefined, 'C:/Temp/anywhere.md', { rules: WORKER_RULES }), { code: 0 }, "a worker's Write is held to the ledger rule alone");
-});
-
-test("a Write whose review cannot be told from its transcript and prompt file is refused, with what was missing (#199)", () => {
-  const without = (path, text) => new Map([...REVIEW_FILES].map(([k, v]) => [k, k === path ? text : v]).filter(([, v]) => v !== undefined));
-  for (const [what, options, pattern] of [
-    ['no agent', { agent: undefined }, /names no subagent/],
-    ['no transcript path', { transcript: '' }, /no transcript/],
-    ['no transcript file', { files: without(PROJECT + '/sess1/subagents/agent-a1.jsonl', undefined) }, /could not be read/],
-    ['a transcript that names no prompt file', { files: without(PROJECT + '/sess1/subagents/agent-a1.jsonl', agentLine('C:/Temp/run/brief.md')) }, /names no prompt file/],
-    ['no prompt file', { files: without(SECURITY_PROMPT, undefined) }, /names no prompt file check-it wrote that is there/],
-    ['a prompt file whose last line is not its end line', { files: without(SECURITY_PROMPT, briefFile('security', '00000000000000a1', SECURITY_REPORT) + 'more\n') }, /does not end with its end line/],
-    ['a prompt file of another review under this name', { files: without(SECURITY_PROMPT, briefFile('bug', '00000000000000a1', SECURITY_REPORT)) }, /does not end with its end line/],
-  ]) {
-    const refused = writeBy('agent' in options ? options.agent : 'a1', SECURITY_REPORT, options);
-    assert.equal(refused.code, 2, what);
-    assert.match(refused.message, pattern, what);
-    assert.match(refused.message, /#199/, what);
-  }
-  const noReport = without(SECURITY_PROMPT, briefFile('security', '00000000000000a1', undefined));
-  assert.equal(writeBy('a1', SECURITY_REPORT, { files: noReport }).code, 2, 'a prompt file naming no report path allows no report write');
-  assert.deepEqual(writeBy('a1', OWN_FOLDER + '/a.js', { files: noReport }), { code: 0 }, 'its own folder still');
-});
-
-test("a review's write through a link, or onto one, is judged where it lands, so a link in its own folder reaches nothing outside it (#199)", () => {
-  const links = { [OWN_FOLDER + '/lnk']: 'D:/repo', [OWN_FOLDER + '/out']: 'C:/Temp/elsewhere', [OWN_FOLDER + '/inner']: OWN_FOLDER + '/tree', [OWN_FOLDER + '/dang']: null };
-  for (const path of [OWN_FOLDER + '/lnk/src/a.js', OWN_FOLDER + '/out/x.txt', OWN_FOLDER + '/out', OWN_FOLDER + '/dang', OWN_FOLDER + '/dang/a.js']) {
-    for (const tool_name of ['Write', 'Edit', 'NotebookEdit']) {
-      const refused = writeBy('a1', path, { tool_name, links });
-      assert.equal(refused.code, 2, tool_name + ' on ' + path);
-      assert.match(refused.message, /#199/, tool_name + ' on ' + path);
-    }
-  }
-  assert.deepEqual(writeBy('a1', OWN_FOLDER + '/inner', { links }), { code: 0 }, 'a link at the end of the path that lands inside the folder');
-  assert.equal(writeBy('a1', OWN_FOLDER + '/lnk/../a.js', { links }).code, 2, '.. after a link leaves the folder the link is in, so a path with .. is refused');
-  assert.equal(writeBy('a1', 'a.js', { links }).code, 2, 'a relative path, which the hook process would resolve against its own folder');
-  assert.deepEqual(writeBy('a1', OWN_FOLDER + '/inner/a.js', { links }), { code: 0 }, 'a link inside the folder that stays inside it');
-  assert.equal(writeBy('a1', SECURITY_REPORT, { links: { [SECURITY_REPORT]: 'D:/repo/src/a.js' } }).code, 2, 'a link made at the report path itself is refused');
-  assert.equal(writeBy('a1', OWN_FOLDER + '/src/a.js', { links: { [OWN_FOLDER]: 'D:/repo' } }).code, 2, 'an own folder that is itself a link to the repository');
-  assert.equal(writeBy('a1', 'D:/repo/src/a.js', { links: { [OWN_FOLDER]: 'D:/repo' } }).code, 2, 'the repository, named directly, when the own folder is a link to it');
-  assert.deepEqual(writeBy('a1', OWN_FOLDER + '/tree/a.js', { links: { 'C:/Temp': 'E:/tmp' } }), { code: 0 }, 'a link above the run folder moves the folder and the target alike');
-});
-
-test("a run folder whose path holds an apostrophe or a space still lets a review write its own report (#199)", () => {
-  for (const run of ["C:/Users/O'Connor/AppData/Local/Temp/run", 'C:/Users/Jo Ann/Temp/run']) {
-    const prompt = run + '/check-it.security.00000000000000a1.prompt.md';
-    const files = new Map([...REVIEW_FILES, [prompt, briefFile('security', '00000000000000a1', SECURITY_REPORT)], [PROJECT + '/sess1/subagents/agent-a1.jsonl', agentLine(prompt)]]);
-    assert.deepEqual(writeBy('a1', SECURITY_REPORT, { files }), { code: 0 }, run);
-    assert.deepEqual(writeBy('a1', run + '/security.00000000000000a1/a.js', { files }), { code: 0 }, run);
-  }
-});
-
-test('a NotebookEdit is held as a Write is: by the ledger rule, and with no notebook path refused (#199)', () => {
-  const ledger = writeBy('a1', OWN_FOLDER + '/made.md', { tool_name: 'NotebookEdit' });
-  assert.match(ledger.message, /#138/);
+test('a NotebookEdit is held as a Write is: by the ledger rule, and with no notebook path refused', () => {
+  const at = (notebook_path, rules) => decide(JSON.stringify({ tool_name: 'NotebookEdit', cwd: REPO, tool_input: { notebook_path, new_source: 'x' } }), { env, fs, ...(rules ? { rules } : {}) });
+  assert.match(at(LEDGERS[0]).message, /#138/);
+  assert.equal(at(LEDGERS[0], WORKER_RULES).code, 2);
   assert.equal(decide(JSON.stringify({ tool_name: 'NotebookEdit', cwd: REPO, tool_input: {} }), { env, fs }).code, 2);
-  assert.deepEqual(writeBy(undefined, 'C:/Temp/a.ipynb', { tool_name: 'NotebookEdit', rules: WORKER_RULES }), { code: 0 });
-});
-
-test("a review whose first prompt runs past the first 64 KB of its transcript still writes its own report, and one with no prompt in its first 4 MiB is refused (#199)", () => {
-  const prompt = SECURITY_PROMPT;
-  const long = (pad) => JSON.stringify({ type: 'user', message: { role: 'user', content: 'Your whole brief is the file ' + prompt + '. Read it whole, to its last line, and follow it.' + ' '.repeat(pad) } }) + '\n';
-  const at = (said) => new Map([...REVIEW_FILES, [PROJECT + '/sess1/subagents/agent-a1.jsonl', said]]);
-  assert.deepEqual(writeBy('a1', SECURITY_REPORT, { files: at(long(80 * 1024)) }), { code: 0 }, 'an 80 KB first entry');
-  assert.deepEqual(writeBy('a1', SECURITY_REPORT, { files: at('{"type":"system"}\n'.repeat(5000) + long(10)) }), { code: 0 }, 'a first user entry after 90 KB of others');
-  const seen = [];
-  assert.equal(writeBy('a1', SECURITY_REPORT, { files: at('{"type":"system"}\n'.repeat(300000) + long(10)), seen }).code, 2, 'past the cap');
-  assert.deepEqual(seen, [64 * 1024, 256 * 1024, 1024 * 1024, 4 * 1024 * 1024], 'read in growing steps up to 4 MiB, then no further');
-  const short = [];
-  assert.equal(writeBy('a1', SECURITY_REPORT, { files: at('{"type":"system"}\n'), seen: short }).code, 2, 'a transcript with no prompt in it');
-  assert.deepEqual(short, [64 * 1024], 'a transcript shorter than a step is read once');
+  assert.deepEqual(at('C:/Temp/a.ipynb', WORKER_RULES), { code: 0 });
 });
