@@ -47,7 +47,11 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   path is under the proving agent's copy (below). The hook is in exec form,
   `node` and the script's path, and the copy's, as an argument list with no
   shell, so a path with a space or a quote in it needs none; it blocks the
-  call when it fails or passes its 30 s (`onFailure: "block"`).
+  call when it fails or passes its 30 s (`onFailure: "block"`). Where its
+  rules do not load, such as a half-written change to them in the working
+  tree the installed skills link to, it refuses every call with exit 2 and a
+  message naming the file and line, which the review is told to pass to the
+  person (#211).
   `disableAllHooks: false` in the same settings keeps a user setting that
   turns hooks off from turning this one off. A hook that blocks a call stops
   it before any allow rule is read (the permissions documentation), so no

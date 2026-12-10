@@ -82,6 +82,12 @@ ever watched fail is not evidence.**
   that turned the change off landed** before reading anything into it ([ADR-0035](../docs/adr/0035-a-mutation-is-confirmed-to-have-landed.md)).
 - **Restore, and re-run the baseline in the same pass**. It must be green
   again.
+- **Mutate a file a live hook loads in a copy.** Where installed skills or
+  hooks run straight from the working tree, as this catalog's links make
+  them, a mutation written over such a file is live for every session on the
+  machine while it stands, and one that does not parse refuses all their
+  calls (#211). Copy what the test loads into the run folder, mutate it and
+  run the test there.
 
 **Where the change adds or alters a condition** — a guard, a branch, a
 comparison, a filter — turning it off is not enough, since a moved guard and a

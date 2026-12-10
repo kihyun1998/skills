@@ -1,11 +1,16 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
-import { WORKER_RULES } from '../../check-it/scripts/model-run-check.mjs';
-import { codexVerdict } from '../../check-it/scripts/runners.mjs';
+import { loadHook } from '../../check-it/scripts/hook-load.mjs';
 
 const PATCHED = /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm;
 
-const verdict = (stdin) => codexVerdict(stdin, { platform: process.platform, env: process.env, rules: WORKER_RULES, who: 'thegraph-herdr worker on Codex' });
+const rules = await loadHook(new URL('../../check-it/scripts/model-run-check.mjs', import.meta.url).href);
+const runners = rules.module ? await loadHook(new URL('../../check-it/scripts/runners.mjs', import.meta.url).href) : rules;
+const refusal = rules.refusal ?? runners.refusal;
+
+const verdict = (stdin) => (refusal
+  ? JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: refusal } })
+  : runners.module.codexVerdict(stdin, { platform: process.platform, env: process.env, rules: rules.module.WORKER_RULES, who: 'thegraph-herdr worker on Codex' }));
 
 function answer(stdin) {
   let input;

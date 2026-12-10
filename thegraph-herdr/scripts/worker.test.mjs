@@ -626,6 +626,20 @@ test("the Codex worker's PreToolUse hook refuses a kill by image name with Codex
   assert.equal(plain.stdout, '');
 });
 
+test("the Codex worker's PreToolUse hook denies every call, naming the file, where check-it's rules do not load (#211)", () => {
+  const copy = mkdtempSync(join(scratch, 'hook-load-'));
+  const scripts = join(copy, 'check-it', 'scripts');
+  mkdirSync(scripts, { recursive: true });
+  mkdirSync(join(copy, 'thegraph-herdr', 'scripts'), { recursive: true });
+  for (const name of ['model-run-check.mjs', 'runners.mjs', 'hook-load.mjs']) copyFileSync(join(here, '..', '..', 'check-it', 'scripts', name), join(scripts, name));
+  copyFileSync(join(here, 'codex-hook.mjs'), join(copy, 'thegraph-herdr', 'scripts', 'codex-hook.mjs'));
+  writeFileSync(join(scripts, 'model-run-check.mjs'), `${readFileSync(join(scripts, 'model-run-check.mjs'), 'utf8')}\nconst broken = input?..file_path;\n`);
+  const r = spawnSync(process.execPath, [join(copy, 'thegraph-herdr', 'scripts', 'codex-hook.mjs')], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: scratch }), encoding: 'utf8', windowsHide: true });
+  const answer = JSON.parse(r.stdout).hookSpecificOutput;
+  assert.equal(answer.permissionDecision, 'deny');
+  assert.match(answer.permissionDecisionReason, /could not load its rules \(\S*model-run-check\.mjs:\d+/);
+});
+
 test('a report path with a space and hc\'s own blocked note are each read as what they are (test double for hc)', { skip }, () => {
   const w = world();
   const spaced = '/tmp/my run/7.report.md';

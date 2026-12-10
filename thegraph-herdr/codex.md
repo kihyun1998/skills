@@ -60,7 +60,8 @@ definitely-no-such-process-xyz` showed "Blocked by hook" with the refusal of
 [scripts/codex-hook.mjs](scripts/codex-hook.mjs), which reads the call through
 check-it's worker rules (a kill by image name, a write to the run's ledger)
 and answers with `permissionDecision: "deny"`, since check-it measured that an
-exit 2 does not stop a Codex command. It also matches `apply_patch`, Codex's
+exit 2 does not stop a Codex command. Where check-it's rules do not load, it
+denies every call the same way, naming the file and line that failed (#211). It also matches `apply_patch`, Codex's
 own file edit: Codex's hooks documentation (`codex/hooks.md`, read 2026-12-01)
 says `PreToolUse` intercepts it, reports it as `tool_name: "apply_patch"` and
 puts the patch in `tool_input.command`, and the hook reads each `*** Add

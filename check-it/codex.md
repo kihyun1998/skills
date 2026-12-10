@@ -55,7 +55,9 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   names it `Bash`. The hook is passed with `-c` and runs only with
   `--dangerously-bypass-hook-trust`, since Codex skips a hook nobody trusted
   through `/hooks`; it refuses through its JSON answer, since an exit 2 did
-  not stop the command. Codex does not run a hook whose command is quoted, so
+  not stop the command. Where its rules do not load, it answers the same
+  way, denying every command with the file and line that failed (#211),
+  instead of exiting with an error Codex would not stop on. Codex does not run a hook whose command is quoted, so
   where the path of `node` or of the script holds a space or a quote the
   script falls back before Codex starts.
 - **What nothing holds**: a command or a script that reads a stored credential,
