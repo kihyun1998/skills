@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CheckItError, run } from './assemble.mjs';
-import { ROWS } from './runners.mjs';
+import { ROWS, route } from './runners.mjs';
 
 const base = ['--caller', 'claude', '--issue', 'o/r#7', '--run-folder', '/run', '--ledger', '/run.made.md'];
 
@@ -110,6 +110,21 @@ test('a review that falls back starts again at once, without waiting for the oth
   assert.deepEqual(started(calls), ['lens claude', 'bug codex', 'bug claude'], 'bug fell back while lens was still running');
   endLens();
   assert.match(await done, /^report: lens /m);
+});
+
+test('what review prints for a review that fell back or did not run says what happened and leaves the caller no step to do (#220)', async () => {
+  const back = ok('bug', 'claude', 0);
+  const security = ok('security', 'claude', 0);
+  const { deps } = fakeDeps([
+    { review: 'bug', runner: 'codex', result: failedRun(4, `Codex failed on bug, exit 2: boom. ${route('bug', 'claude', 'codex').fallBack}`) },
+    { review: 'bug', runner: 'claude', result: back },
+    { review: 'lens', result: failedRun(4, `Claude failed on lens, exit 1: no. ${route('lens', 'claude', 'claude').fallBack}`) },
+    { review: 'security', runner: 'claude', result: security },
+  ], filesOf(back, security));
+  const out = await run(['review', 'bug', 'lens', 'security', ...base, '--row', 'security=agy:gemini-4-neon-high'], deps);
+  const lines = out.split('\n').filter((l) => /^(fell back|not run):/.test(l));
+  assert.equal(lines.length, 3, out);
+  for (const line of lines) assert.doesNotMatch(line, /\b(Run|again|say in the result|report \w+ as)\b/, line);
 });
 
 test('a review on the calling product\'s own runner that fails is reported not run, and nothing runs in its place', async () => {

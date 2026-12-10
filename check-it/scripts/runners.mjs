@@ -147,12 +147,12 @@ export function route(review, callerName, runnerName, { unverified = false } = {
   if (caller.ownOnly.includes(review) && runnerName !== caller.own) return { refused: `from ${caller.name}, ${review} runs only on ${caller.name} itself` };
   const runner = RUNNERS[runnerName];
   if (!runner) return { refused: `no runner named ${runnerName}; one of ${Object.keys(RUNNERS).join(', ')}` };
-  if (runnerName === caller.own) return { runner, fallBack: `${caller.name} has no other product to fall back to, so report ${review} as not run, never as passed` };
+  if (runnerName === caller.own) return { runner, fallBack: `${caller.name} has no other product to fall back to, so ${review} did not run` };
   const table = `${caller.onOwn} in check-it's table`;
   if (!VERIFIED[callerName]?.includes(runnerName) && !unverified) {
-    return { refused: `from ${caller.name}, ${review} on ${runner.name} is a pairing no real run has verified (#171), so it is unsupported and was not started. Run ${review} ${table}, and say in the result that it ran there because ${runner.name} is unsupported from ${caller.name}; only a verification run passes --unverified` };
+    return { refused: `from ${caller.name}, ${review} on ${runner.name} is a pairing no real run has verified (#171), so it is unsupported and was not started. ${review} falls back to ${caller.name}, ${table}; only a verification run passes --unverified` };
   }
-  return { runner, fallBack: `Run ${review} again ${table}, and say in the result that it fell back` };
+  return { runner, fallBack: `${review} falls back to ${caller.name}, ${table}` };
 }
 
 export function modelRefusal(models, { name, says, model, effort, notPut }) {

@@ -707,7 +707,7 @@ test('run from Antigravity, through the real script, reports a run that ends wit
 console.log(JSON.stringify({ event: 'result', result: { status: 'WAITING', response: 'Implementation Plan: ...', usage: { input_tokens: 1, output_tokens: 1 } } }));`);
   const r = call(here, ['run', 'bug', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-x-high', ...brief], repo, env);
   assert.equal(r.status, 4, r.stderr);
-  const kept = /^check-it: Antigravity exited 0 on bug but gave no report \(status WAITING\)\. Its brief and output are kept in (\S+)\. Antigravity has no other product to fall back to, so report bug as not run, never as passed\n$/.exec(r.stderr);
+  const kept = /^check-it: Antigravity exited 0 on bug but gave no report \(status WAITING\)\. Its brief and output are kept in (\S+)\. Antigravity has no other product to fall back to, so bug did not run\n$/.exec(r.stderr);
   assert.ok(kept, r.stderr);
   assert.match(readFileSync(join(kept[1], 'output.txt'), 'utf8'), /WAITING/);
   assert.ok(!existsSync(bugReport));
@@ -758,9 +758,9 @@ function standIn(runner, state, script = STAND_INS[runner].ok) {
 }
 
 const ON_OWN = {
-  claude: 'with --runner claude on its Claude model',
-  codex: 'with --runner codex on its Codex model',
-  antigravity: 'with --runner agy on its Antigravity model',
+  claude: 'Claude Code, with --runner claude on its Claude model',
+  codex: 'Codex, with --runner codex on its Codex model',
+  antigravity: 'Antigravity, with --runner agy on its Antigravity model',
 };
 
 test('each of the six caller and other-product pairings, through the real script as its own process, runs a stand-in for the runner chosen where it is on PATH, and falls back to the calling product where it is missing or fails (test double for codex, agy and claude)', { skip: standInSkip }, (t) => {
@@ -769,7 +769,7 @@ test('each of the six caller and other-product pairings, through the real script
     const name = `${caller} -> ${runner}`;
     const unverified = caller === 'claude' && runner === 'codex' ? [] : ['--unverified'];
     const args = ['run', 'bug', '--caller', caller, '--runner', runner, ...STAND_INS[runner].model, ...unverified, ...brief];
-    const fallBack = `Run bug again ${ON_OWN[caller]} in check-it's table, and say in the result that it fell back\n`;
+    const fallBack = `bug falls back to ${ON_OWN[caller]} in check-it's table\n`;
 
     const present = call(here, args, repo, standIn(runner, 'present'));
     assert.equal(present.status, 0, `${name}: ${present.stderr}`);
