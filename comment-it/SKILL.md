@@ -1,6 +1,7 @@
 ---
 name: comment-it
-description: "Judge the comments and lint suppressions in a scope against the repository's comment rule, and report each one that breaks it. Use with a path to survey the comments already there, or on a diff a caller hands over."
+disable-model-invocation: true
+description: "Judge the comments and lint suppressions in a scope against the repository's comment rule, and report each one that breaks it. /comment-it <repo root> <path or diff>, to survey the comments already there."
 context: fork
 background: false
 model: claude-sonnet-5-5
@@ -10,10 +11,9 @@ effort: medium
 # comment-it — judge comments against the repository's rule
 
 **This runs in a fresh agent, not in the session that wrote the code**, as
-`lens` does. Everything it reads arrives in the argument: the repository's root
-and the scope, passed whole in `Skill`'s `args` by a caller that calls this
-directly, never through an agent started to call `Skill`, since from its caller
-only those arguments reach the fork (#87). **Edit nothing, and write no file outside the OS temp folder** (#93): a probe
+`lens` does. Everything it reads arrives in the argument the person types after
+`/comment-it`: the repository's root and the scope, since only that argument
+reaches the fork (#87). **Edit nothing, and write no file outside the OS temp folder** (#93): a probe
 that traces a claim is written there, and one that must run inside the tree runs
 in a copy made there without its `.git`, with `git init` where it needs git,
 since a linked worktree's `.git` points at the reviewed repository's own. That
@@ -24,15 +24,13 @@ returned as the final message. The caller deletes, fixes and carries.
 
 ## The scope
 
-- **A diff** — what a caller passes: `git diff HEAD` plus every untracked
-  file, or a commit range. Only comments and suppressions the diff adds or
+- **A diff** — `git diff HEAD` plus every untracked file, or a commit range. Only comments and suppressions the diff adds or
   changes are read; old ones are left for a run over a path.
 - **A path** — what a person passes to survey what is already there: a file, a
   directory, or the whole repository. Every comment in it is read.
 
 Where the argument names neither, or is empty or only points elsewhere
-(*"see task message"*), say so first and stop: that is the check not run, and
-the caller reports it so.
+(*"see task message"*), say so first and stop: that is the check not run.
 
 ## The rule comes from the repository, never from here
 
