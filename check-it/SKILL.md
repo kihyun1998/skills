@@ -65,15 +65,20 @@ passed has reported on work it did not do.
 list its guidance names where CI gates nothing, plus whatever those do not
 reach. Run each one **bare**: no pipe, no `| tail`, no filter, since a
 pipeline's exit status is the last command's and a red check reads green
-through it. Read every result. **A check the gate list marks as run once, on
-the tree that is committed** (a suite that takes minutes), runs once: after the
-person's answer at *One report, one question*, in the last recheck where
-something was fixed and before the commit where nothing was. Every pass before
-it runs the narrower check the list names in its place, and reports the marked
-one as deferred to that tree, not skipped; where the list names none, nothing
-stands in for it. A list that marks nothing runs whole at every pass. **The repository's own property, fuzz and
+through it. Read every result. **The repository's own property, fuzz and
 benchmark lanes are part of the list**, nightly-only ones included: reproduce
-them locally, as long as the repository's own workflow runs them. A fuzz lane
+them locally, as long as the repository's own workflow runs them.
+
+**The test suite and those lanes run once, on the tree the change ends with**:
+after the person's answer at *One report, one question*, in the last recheck
+where something was fixed, and otherwise right after the answer, before any
+commit. No mark in the list is needed for it. Every pass before that runs the
+rest of the list (a typecheck, a lint, a build) and, in the suite's place, the
+tests that cover the files the change touched, named in the result, and
+reports the suite and the lanes as deferred to that tree, not skipped. Where
+the suite's runner cannot be told to run only some tests, nothing stands in
+for it before that run. A red in that run goes back to `make-it` as any red
+does, and the recheck after the fix is then the last. A fuzz lane
 never ends by itself, so it is the kept inputs replayed, or the time the
 workflow gives it; what the run adds that the repository does not keep (new
 corpus entries, crash artifacts) goes as [`clean-it`'s rules](../clean-it/RULES.md) say.
@@ -383,7 +388,7 @@ fixed.
 **After the answer**, each picked finding is fixed through `make-it`, called
 again with `Skill` (from Codex or Antigravity, as [codex.md](codex.md) and
 [antigravity.md](antigravity.md) say), then `check-it`
-is called again the same way for 1 to 3 only, a check the gate list marks as run once running only where this recheck is the last (*Running the checks (1)*): that call starts no decision model, and a review runs again only where a
+is called again the same way for 1 to 3 only, the test suite and the lanes running only where this recheck is the last (*Running the checks (1)*): that call starts no decision model, and a review runs again only where a
 fix opened a surface it did not walk (*Going back, and stopping*). The two
 calls are what the thegraph-panel mod reads as the fix and the recheck (#152). **A passed finding the person left
 unfixed is carried to `ask-it`**, with its number and evidence, marked as the
@@ -757,10 +762,12 @@ line names it, or its issue file's name. **The script saves each review's report
 decision model's answer, from the run's own output; the caller writes none of
 it, since three runs whose caller saved a review's report kept it condensed,
 citations kept, not verbatim (#199). The caller writes `verify`, `findings`, `change` and
-`issue` itself. Then **re-run each command the
-reviewer's kept findings carry, and each passed finding's reproduction, before
-it goes into the report's first group**: a finding is a candidate until it was
-reproduced here. An *unproven* finding is carried to a person with what would
+`issue` itself. Then **re-run each command a kept finding carries that no
+proving agent reproduced**, a finding of 5 or 9 that did not run on Codex,
+before it goes into the report's first group: a finding is a candidate until it
+was reproduced. A finding the proving agent passed goes in on the evidence its
+reproduction printed, and is not run again here, since that run shows the same
+output a second time. An *unproven* finding is carried to a person with what would
 show it. A skip, such as a two-sentence change with nothing for the reviewer to
 read, is reported with its reason, never silent.
 
