@@ -1555,6 +1555,21 @@ describe('thegraph-herdr', () => {
     expect(await issueChip($)).toBe('#50')
   })
 
+  test('between tool calls hc is asked on the 30 s tick, not on the 5 s look', async ($, on) => {
+    const fs = sheetFiles(on)
+    const h = herdr($, on)
+    const { clock, path } = await conduct($, on, fs, ['- #38 — under way'])
+    const id = /([0-9a-f]{8})\.md$/.exec(path)?.[1] ?? ''
+    h.terminals = [term('t30', `tg-${id}-38`, 'working')]
+    await bash($, 'hc run')
+    const asks = () => h.argv.filter(a => a[0] === 'hc' && a[1] === 'ls').length
+    const before = asks()
+    await clock.advance(25_000)
+    expect(asks()).toBe(before)
+    await clock.advance(5_000)
+    expect(asks()).toBe(before + 1)
+  })
+
   test('a single issue with no children shows the one worker found under its run id', async ($, on) => {
     const fs = sheetFiles(on)
     const h = herdr($, on)

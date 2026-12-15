@@ -16,6 +16,18 @@
 > the end. Where a hook puts `next(e)` no longer orders the bands. See *The order
 > on 2.1.325 and after* at the end.
 
+> **Amended on 2026-12-15.** The line no longer follows the agent. It is worked
+> out from `$.session.cwd()` and `HEAD` when the session starts and again on
+> `/clear`, `/resume` and `/branch`, and at no other time: the 5-second tick and
+> the look after each tool call's row are gone, so a later `cd`, `/cd`, worktree
+> move or checkout leaves it as it was. The maintainer's call, made while cutting
+> every mod's per-session timers on a machine running some twenty sessions under
+> Herdr that was too loaded to work on. The load measured then was mostly
+> `usage-band`'s ccusage runs; this tick starts no process and its own share was
+> not measured. It was dropped whole rather than slowed. The second problem under *What it was decided on*, a move by the agent
+> going unnoticed, is no longer this line's to solve. A need to see such moves
+> again reopens it.
+
 **Status:** accepted.
 
 A new mod, `path-band`, shows **where the agent is working now** and on which

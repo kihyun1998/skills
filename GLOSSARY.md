@@ -496,12 +496,12 @@ writes it by itself, so after a reboot it still holds what was open at the last 
 _Avoid_: restore list (gone on 2026-11-23, [docs/research/session-restore.md](docs/research/session-restore.md)), history, backup
 
 **Working location** (path-band):
-Where the agent is working now, as `path-band` shows it: the worktree's name
+Where the session is working, as `path-band` shows it: the worktree's name
 inside a worktree, otherwise the repository's name, and the path relative to it.
-Outside any repository it is the path shortened with `~`. It is the agent's
-location, not where the session started: it moves with the agent's shell `cd`, as
-well as `/cd` and worktree moves, because it is read from `$.session.cwd()`
-(ADR-0081). While a thegraph run is open, the run's chip follows the branch: the
+Outside any repository it is the path shortened with `~`. It is read from
+`$.session.cwd()` when the session starts and on `/clear`, `/resume` and `/branch`,
+and not again: a later `cd`, `/cd` or worktree move does not move it (ADR-0081, as
+amended on 2026-12-15). While a thegraph run is open, the run's chip follows the branch: the
 issue the commits are for, the step at hand and, for a conductor, its children. It
 is `thegraph-panel`'s value, read with `$.state.get` (ADR-0099).
 _Avoid_: cwd (the absolute path it is read from — not what is shown), session root

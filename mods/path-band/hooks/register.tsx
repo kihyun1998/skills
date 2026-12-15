@@ -11,18 +11,7 @@ const panelChip = { plugin: 'thegraph-panel', key: 'chip' } as const
 /** Blank cells at the line's left and right, as usage-band keeps, so the bands share their edges. */
 const LEFT = 2
 const RIGHT = 1
-/** A checkout made outside the session (another terminal), or a move no row told of, shows within this. */
-const TICK_MS = 5_000
-/** Right after the call that ran a `cd`, the session's directory can still read the old one; it is read again this much later. */
-const SETTLE_MS = 1_000
 
-// The folder the line was last worked out for, and the working tree found above it.
-let dirSeen: string | null = null
-let top: string | null = null
-let headPath: string | null = null
-// HEAD's modification time when last read, so an unchanged HEAD is not read again.
-let headSeen = -1
-let head: Head | null = null
 let home: string | null | undefined
 
 // A chip as thegraph-panel writes it; anything else (an older shape, no run) draws none.
@@ -57,57 +46,28 @@ const findTop = async ($: EngineInterface, dir: string): Promise<{ top: string; 
   return null
 }
 
-// Works the line out again when the folder or HEAD has changed since it was last drawn.
 const check = async ($: EngineInterface) => {
-  // The session's directory follows a shell `cd`, /cd and worktree moves; its root does not
-  // follow a shell `cd`, and CwdChanged does not fire for one (ADR-0081).
   const dir = await $.session.cwd()
-  if (home === undefined) home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME')) ?? null
-  if (dir !== dirSeen) {
-    dirSeen = dir
-    const found = await findTop($, dir)
-    top = found?.top ?? null
-    headPath = found === null ? null : `${found.gitdir}${sepOf(found.gitdir)}HEAD`
-    headSeen = -1
-    head = null
-  }
-  if (headPath !== null) {
-    const st = await statOf($, headPath)
-    const mtime = st?.mtimeMs ?? -1
-    if (mtime !== headSeen) {
-      headSeen = mtime
-      head = st === null ? null : headOf(await $.fs.read(headPath).catch(() => ''))
-    }
-  }
-  const next = { path: locationOf(dir, top, home), head }
-  await update($, where, w => (w !== null && w.path === next.path && w.head?.branch === head?.branch && w.head?.sha === head?.sha ? w : next))
+  const homeDir = home !== undefined ? home : (home = (await $.env.get('USERPROFILE')) ?? (await $.env.get('HOME')) ?? null)
+  const found = await findTop($, dir)
+  const headPath = found === null ? null : `${found.gitdir}${sepOf(found.gitdir)}HEAD`
+  const st = headPath === null ? null : await statOf($, headPath)
+  const head: Head | null = headPath === null || st === null ? null : headOf(await $.fs.read(headPath).catch(() => ''))
+  await update($, where, () => ({ path: locationOf(dir, found?.top ?? null, homeDir), head }))
 }
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
     const result = await next(e)
     await check($)
-    $.clock.every(TICK_MS, () => void check($).catch(() => undefined))
     return result
   })
 
   // /clear, /resume and /branch start $.state over without a session.start.
   on('classic.SessionStart', { source: ['clear', 'resume', 'fork'] }, async ($, e, next) => {
     const result = await next(e)
-    dirSeen = null
     await check($)
     return result
-  }).catch(($, e, next) => next(e))
-
-  // A checkout, a worktree entered, a `cd`: each happens under a tool call, seen as the row its
-  // result is kept in. No tool event is hooked: one would keep Code Mode from starting.
-  on('session.append', { door: 'tool-result' }, async ($, e, next) => {
-    const stored = await next(e)
-    if (e.agentId === undefined) {
-      await check($)
-      $.clock.after(SETTLE_MS, () => void check($).catch(() => undefined))
-    }
-    return stored
   }).catch(($, e, next) => next(e))
 
   // One line: the working location and its branch, two chips, and while a thegraph run is open

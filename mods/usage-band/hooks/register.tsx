@@ -10,7 +10,6 @@ import {
   cacheHit,
   cacheLevel,
   clockOf,
-  TODAY_LOUD_USD,
   contextUsed,
   effortFromSettings,
   evenPace,
@@ -18,24 +17,18 @@ import {
   gaugeCells,
   gaugeWidth,
   isLoud,
-  isTodayUnpriced,
   levelOf,
   paceLevel,
   paceOf,
   dailyShare,
   modelLabel,
-  parseBurn,
-  parseToday,
   recordFive,
   runsOutAt,
   shareLevel,
-  sinceArg,
-  usd,
 } from './format'
 
 const live = atom({ plugin: 'usage-band', key: 'live' } as const, null)
 const effort = atom({ plugin: 'usage-band', key: 'effort' } as const, null)
-const ledger = atom({ plugin: 'usage-band', key: 'ledger' } as const, null)
 const fiveSamples = atom({ plugin: 'usage-band', key: 'fiveSamples' } as const, [])
 const cacheReadings = atom({ plugin: 'usage-band', key: 'cacheReadings' } as const, [])
 const credential = atom({ plugin: 'usage-band', key: 'credential' } as const, null)
@@ -48,15 +41,10 @@ const RIGHT = 1
 const GAUGE_LABEL = 4
 const DIVIDER = '  │  '
 
-/** How often ccusage is asked between turns; each answer also redraws, so %/h decays while idle. */
-const LEDGER_MS = 120_000
-/** A turn's measurement asks again only once this long has passed since the last ask. */
-const LEDGER_GAP_MS = 30_000
+/** How often the reading is taken between turns; each also redraws, so %/h decays while idle. */
+const READING_MS = 120_000
 
-// No shell runs the argv: on Windows `ccusage` is a .cmd shim that only cmd.exe starts.
-const LAUNCHERS: readonly (readonly string[])[] = [['ccusage'], ['cmd', '/c', 'ccusage']]
-
-type Figures = Pick<SessionUsage, 'context' | 'rateLimits' | 'cost'> | SessionMeasureInput
+type Figures = Pick<SessionUsage, 'context' | 'rateLimits'> | SessionMeasureInput
 
 const toLive = (model: string, u: Figures): Live => ({
   model,
@@ -70,7 +58,6 @@ const toLive = (model: string, u: Figures): Live => ({
     percentUsed: r.percentUsed,
     resetsAt: r.resetsAt ?? null,
   })),
-  usd: u.cost?.usd ?? null,
 })
 
 const fiveOf = (l: Live | null) => l?.rateLimits.find(r => r.kind === 'five_hour')
@@ -105,51 +92,6 @@ const readCredential = async ($: EngineInterface) => {
   await update($, credential, () => kind)
 }
 
-// Module state: a reload starts these over, which costs one extra ccusage run.
-let launcher: readonly string[] | null = null
-let lastAsk = -Infinity
-let isAsking = false
-
-const ccusage = async ($: EngineInterface, args: readonly string[]): Promise<string | null> => {
-  for (const l of launcher ? [launcher] : LAUNCHERS) {
-    try {
-      const r = await $.process.run([...l, ...args], { timeoutMs: 20_000 })
-      if (r.exitCode === 0) {
-        launcher = l
-        return r.stdout
-      }
-    } catch {
-      // This launcher cannot start here; try the next.
-    }
-  }
-  return null
-}
-
-const parsed = <T,>(stdout: string | null, parse: (s: string) => T): T | null => {
-  if (stdout === null) return null
-  try {
-    return parse(stdout)
-  } catch {
-    return null
-  }
-}
-
-const askLedger = async ($: EngineInterface, isForced = false) => {
-  const now = await $.clock.now()
-  if (isAsking || (!isForced && now - lastAsk < LEDGER_GAP_MS)) return
-  isAsking = true
-  lastAsk = now
-  try {
-    const [blocks, daily] = await Promise.all([
-      ccusage($, ['blocks', '--active', '--json', '--offline']),
-      ccusage($, ['daily', '--json', '--offline', '--since', sinceArg(now)]),
-    ])
-    await update($, ledger, () => ({ burnPerHour: parsed(blocks, parseBurn), today: parsed(daily, parseToday) }))
-  } finally {
-    isAsking = false
-  }
-}
-
 // Until the first request says what effort it was sent with, show what settings name.
 const seedEffort = async ($: EngineInterface) => {
   if ((await read($, effort)) !== null) return
@@ -161,11 +103,10 @@ const seedEffort = async ($: EngineInterface) => {
 
 // Everything the band shows, read again: at start, and after /clear, /resume or /branch
 // reset $.state, which session.start does not follow.
-const fill = async ($: EngineInterface, isForced: boolean) => {
+const fill = async ($: EngineInterface) => {
   await readCredential($)
   await refreshLive($)
   await seedEffort($)
-  await askLedger($, isForced)
 }
 
 export const register: Register = on => {
@@ -174,23 +115,20 @@ export const register: Register = on => {
     await readCredential($)
     await refreshLive($)
     await seedEffort($)
-    // Off the start's path: ccusage takes about a second and the first prompt need not wait.
-    $.clock.after(0, () => void askLedger($))
-    // The reading too, so a limit whose reset passes while idle draws as started over.
-    $.clock.every(LEDGER_MS, () => void refreshLive($).then(() => askLedger($)))
+    // Again between turns, so a limit whose reset passes while idle draws as started over.
+    $.clock.every(READING_MS, () => void refreshLive($))
     return result
   })
 
   on('classic.SessionStart', { source: ['clear', 'resume', 'fork'] }, async ($, e, next) => {
     const result = await next(e)
-    await fill($, true)
+    await fill($)
     return result
   }).catch(($, e, next) => next(e))
 
   on('session.measure', async ($, e, next) => {
     const result = await next(e)
     await refreshLive($, e)
-    await askLedger($)
     return result
   })
 
@@ -235,9 +173,9 @@ export const register: Register = on => {
   })
 
   // Three columns, divided, each a head over its gauge: context (the model, its effort, the cache),
-  // the 5-hour window (its pace or when it runs out, and its reset), and the week with the money.
+  // the 5-hour window (its pace or when it runs out, and its reset), and the week.
   // Quiet until something needs saying: colour is kept for a limit past 80%, a pace that runs
-  // out, a cold cache, a heavy day, and a week with less than a day's share to spare — or, the
+  // out, a cold cache, and a week with less than a day's share to spare — or, the
   // one colour for good news, a day's share or more.
   // Where the row sits among the other bands is the AbovePromptList hook's.
   on('ui.render', { component: 'AbovePrompt' }, async ($, e, next) => {
@@ -247,7 +185,6 @@ export const register: Register = on => {
     }
 
     const eff = await read($, effort)
-    const led = await read($, ledger)
     const samples = await read($, fiveSamples)
     const now = await $.clock.now()
     const { Box, Text } = $.ui.resolve(e)
@@ -302,12 +239,6 @@ export const register: Register = on => {
       : dailyShare(seven.percentUsed, seven.resetsAt, now)
     const shareLv = share === null ? null : shareLevel(share.basis)
     const weekLead: Seg[] = share === null ? [] : [{ text: `${share.perDay.toFixed(1)}%/day`, bold: true, ...(shareLv === null ? {} : { color: shareLv }) }]
-    const moneyHead: Seg[] = [
-      ...(led?.today == null ? []
-        : isTodayUnpriced(led, l) ? [{ text: 'today $0 · model not priced in ccusage', color: 'warning' }]
-        : [{ text: 'today ', dim: true }, { text: usd(led.today), ...(led.today >= TODAY_LOUD_USD ? { color: 'warning', bold: true } : {}) }]),
-      ...(led?.burnPerHour != null ? [...(led.today == null ? [] : [dot]), { text: `${usd(led.burnPerHour)}/h`, dim: five !== undefined }] : []),
-    ]
 
     // A login's limit with no reading yet (a new session, before its first response) keeps its
     // column, empty and waiting; an API key has none, and its columns go. A reading with the week
@@ -323,10 +254,6 @@ export const register: Register = on => {
       ...(seven ? [{ label: 'wk', used: seven.percentUsed, mark: null, head: weekLead }]
         : isLogin ? [waiting('wk')] : []),
     ]
-    // The money goes after the last head: the week's share, or whatever column comes last.
-    const last = gauges[gauges.length - 1]
-    if (last) last.head = join(last.head, moneyHead)
-
     const each = gaugeWidth(e.props.bodyColumns - LEFT - RIGHT, gauges.length, DIVIDER.length)
     const divider = <Text dimColor>{DIVIDER}</Text>
     const top = (

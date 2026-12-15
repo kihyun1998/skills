@@ -198,7 +198,7 @@ Adding a mod, its layout, and the check every mod passes: [`mods/README.md`](mod
 
 | Mod | What it does |
 | --- | --- |
-| [`usage-band`](mods/usage-band/) | Two rows above the prompt in three divided columns, each a head over its gauge: context (model, effort, the prompt cache's hit rate), the 5-hour window (`%/h`, or when it runs out if before the reset, and its reset) and the week (with today's cost and `$/h`). Quiet until something needs saying: colour only for a limit past 80%, a pace that runs out, a cold cache, a heavy day. Replaces the ccusage statusline; see [`docs/environment/usage-band.md`](docs/environment/usage-band.md). |
+| [`usage-band`](mods/usage-band/) | Two rows above the prompt in three divided columns, each a head over its gauge: context (model, effort, the prompt cache's hit rate), the 5-hour window (its pace, or when it runs out if before the reset, and its reset) and the week (its share for each day left). Quiet until something needs saying: colour only for a limit past 80%, a pace that runs out, a cold cache. It shows no cost and starts no process. Replaces the ccusage statusline; see [`docs/environment/usage-band.md`](docs/environment/usage-band.md). |
 
 ## Herdr-app mods
 

@@ -27,17 +27,17 @@ script warns if the variable still names a mod.
 ## What the band shows
 
 ```
-opus 5.5 high · cache 93%                   │  74% pace · resets 18:20                    │  13.7%/day · today $59.40 · $83.67/h
+opus 5.5 high · cache 93%                   │  74% pace · resets 18:20                    │  13.7%/day
 ctx ━━━━━━━━━━━━━━━━━━━━━━───────────  68%  │  5h  ━━━━━━━━━━━━━━────┊──────────────  41%  │  wk  ━━━━━━───────────────────────────  18%
 ```
 
 Three columns, a dim `│` between them, each a head over its gauge: context (the
 model, its effort and the prompt cache), the 5-hour window (its pace, when it
 runs out if it will, and its reset), and the week (what it has left for each of
-its days) with the money. The heads are cut or padded
+its days). The heads are cut or padded
 to their gauge's width, so a head that grows (the forecast) never pushes the next
-column. A session on an API key has no limits and drops both their columns; the
-money then goes after the last head. A login's limit with no reading yet keeps its
+column. A session on an API key has no limits and drops both their columns,
+leaving context alone. A login's limit with no reading yet keeps its
 column, empty: `no reading yet` over `–%` (below). A plan with no 5-hour limit
 drops that column once a response reports the week alone.
 
@@ -55,7 +55,7 @@ no share.
 terminal's own colour, and only the model keeps one (the Claude Code theme key
 `claude`). Colour is kept for trouble, so it reads as trouble: a gauge past 80%
 takes the theme's `warning`, past 90% `error`, fill and figure both; a pace past 80%
-(warning) or past 100% (error), a forecast that runs out before the reset, a cache below 80%, a day over $100, a week short of
+(warning) or past 100% (error), a forecast that runs out before the reset, a cache below 80%, a week short of
 its days. One colour is good news, and only one: the week's share is green
 (`success`) while a day's share or more is to spare, because that is the point of
 it, how much is left. The words are
@@ -70,15 +70,12 @@ shift the bars.
 | `N%/day` | week | what the week has left over the days to the reset, today counted whole (below); none once it is spent | judged with today's use taken out of the days after: green from a day's share (14.3%), quiet down to 80% of it, warning down to half, error below |
 | `out at HH:MM` | 5-hour | the last hour's rate (below) and the window's `resetsAt` | in error, after the pace, only when that rate runs the limit out before the reset |
 | `resets HH:MM` | 5-hour | the window's `resetsAt`, in the engine's local time | never; dim |
-| `today $N` | week | `ccusage daily --json --offline --since <yesterday UTC>` → last day's `totalCost` | warning, bold, at $100 or more |
-| `$N/h` | week | `ccusage blocks --active --json --offline` → `burnRate.costPerHour` | never; dim beside a 5-hour pace, plain where there is none (an API key) |
 | ctx, 5h, wk gauges | — | `context.percent`; `rateLimits` `five_hour`, `seven_day`; the 5-hour `┊` at the even pace; the week's has none | 80% (warning), 90% (error) |
 
 ### Pace, and the last hour's rate
 
-`$/h` is what the session would cost on the API, which says nothing about
-whether a subscription is about to run out. The pace says it for the 5-hour
-limit, from what the engine reports alone: it is the window's average, so it needs no
+The pace says whether the 5-hour limit is about to run out, from what the
+engine reports alone: it is the window's average, so it needs no
 history and moves slowly. It shows from the window's first minute, when it can
 read very high (3% one minute in is a 900% pace); only at the very instant a
 window starts, with nothing gone to divide by, and with no `resetsAt`, is there
@@ -149,7 +146,7 @@ is not what drops them.
 A limit seen in this session whose reset has passed has started over, so the band
 draws it at 0%, with no pace and no reset to name until a response brings them;
 a week started over has its seven days ahead, `14.3%/day`, green. The reading is
-taken again with each ccusage run, every 2 minutes, so a reset that passes while
+taken again every 2 minutes, so a reset that passes while
 idle shows without a turn. This lives in `$.state`, so a `/clear` forgets it.
 
 A limit never seen draws as waiting, `no reading yet` over `–%`, when the session
@@ -168,7 +165,7 @@ the session's first request it shows what settings name:
 
 `/clear`, `/resume` and `/branch` reset every `$.state` value and do not fire
 `session.start` again, so the mod fills the band again on `classic.SessionStart`
-with those sources — ccusage too, past its 30 s gap. Without that the band went
+with those sources. Without that the band went
 blank until the next turn ended.
 
 A compaction empties the context window, but the engine reports no fill for it
@@ -193,44 +190,21 @@ tried on 2026-10-07:
   the ccusage statusline was, but it takes plain text, prints ANSI color codes
   literally, and prefixes the line with `⚠ usage-band:`.
 
-## Why ccusage is still installed
+## No cost figures
 
-The engine reports this session's cost only. Burn rate and today's total need
-every transcript on the machine, which is what ccusage reads, so the mod runs it
-— every 2 minutes, and after a turn when 30 s have passed since the last run.
+Until 2026-12-15 the week's head ended with today's total across the machine and
+the active 5-hour block's cost per hour, `today $59.40 · $83.67/h`. The engine
+reports this session's cost only, so both came from ccusage, which reads every
+transcript on the machine: each session ran `ccusage blocks` and `ccusage daily`
+every 2 minutes and after a turn.
 
-Measured on ccusage 20.0.26, offline: `blocks --active` 0.85 s, `daily` 0.51 s.
-On Windows the mod starts it as `cmd /c ccusage`, because `$.process.run` uses no
-shell and `ccusage` there is a `.cmd` shim.
+Measured on 2026-12-15, with some twenty sessions open under Herdr: of the
+processes started in 30 seconds, seven ccusage runs used at least 362% of one
+core, about 13% of the 28-core machine and more than any other short-lived
+process. The machine was too loaded to work on, and the maintainer took the
+figures out with ccusage. The band now starts no process.
 
-## Why `--offline`
-
-The old statusline ran `ccusage statusline --no-offline`. That flag drops
-ccusage's bundled pricing table and downloads
-`BerriAI/litellm/model_prices_and_context_window.json` instead — **1.7 MB per
-run**, with a 1-second cache and nothing kept on disk between processes.
-Measured on 20.0.18: ~1.3 s per run, every run a fresh download. Offline it is
-0 B.
-
-## Maintenance trigger
-
-**A model missing from ccusage's bundled table costs $0, silently.** On 20.0.18
-the table had no `claude-opus-5`, and the statusline read `$0.00` until an alias
-was added; on 20.0.26 `claude-opus-5-5` is priced. When a new model ships the
-same gap can open again. The band catches the visible half of it: a day at $0
-while this session has spent shows `today $0 · model not priced in ccusage` in
-warning color. The burn rate has no such check and reads low instead.
-
-Two fixes, in order of preference:
-
-1. Update ccusage (`npm i -g ccusage`); a release usually adds the model.
-2. Alias the new model to an identically priced one, in the same `env` block:
-   `"CCUSAGE_MODEL_ALIASES": "claude-opus-6=claude-opus-5-5"`. `=` joins a
-   pair, `,` separates pairs; a `:` is accepted without error and does nothing.
-   Confirm the prices match first — the alias asserts equality.
-
-## Known gap
-
-Until today's first response anywhere on the machine, `today` shows
-yesterday's total. The mod's environment has no time zone, so it takes the
-latest day ccusage reports rather than guessing the local date.
+What would bring them back: a machine-wide cost the engine reports, or one run
+shared by every session. `$.store` is shared between sessions on Claude Code
+2.1.347, with versioned writes that could elect the one session to run it; that
+was not built or measured.

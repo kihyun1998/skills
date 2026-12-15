@@ -71,9 +71,9 @@ const findings = atom({ plugin: 'thegraph-panel', key: 'findings' } as const, nu
 const unfolded = atom({ plugin: 'thegraph-panel', key: 'unfolded' } as const, [])
 
 const PANE = 'thegraph'
-/** A running step's minutes redraw this often while nothing else happens. */
+/** A running step's minutes redraw this often while nothing else happens, and a conductor asks hc for its workers. */
 const TICK_MS = 30_000
-/** The sheet, the issue file, the workers and a worker's brief are looked at this often with no row to prompt it. */
+/** The sheet, the issue file and a worker's brief are looked at this often with no row to prompt it. */
 const RECHECK_MS = 5_000
 /** A call's stored record is looked for this long after its result's row: inside that row's hook the transcript does not hold it yet. */
 const SETTLE_MS = 300
@@ -359,13 +359,12 @@ const checkFindings = async ($: EngineInterface) => {
   await update($, findings, () => ({ path, items }))
 }
 
-// What a tool call, or another process, can have changed: the sheet, the issue file, the
-// workers, and the brief a worker has not found yet.
+// What a tool call, or another process, can have changed: the sheet, the issue file, and the
+// brief a worker has not found yet.
 const lookAgain = async ($: EngineInterface) => {
   await checkSheet($)
   await checkFindings($)
   await checkIssueFile($)
-  await refreshWorkers($)
   const r = await read($, run)
   if (r !== null && r.kind === 'worker' && r.sheet === null) await findBrief($)
 }
@@ -383,6 +382,7 @@ const recheck = ($: EngineInterface): Promise<void> =>
 const recheckAfterCall = async ($: EngineInterface) => {
   if (looking !== null) await looking
   await recheck($)
+  await refreshWorkers($)
 }
 
 const tick = async ($: EngineInterface) => {
@@ -390,6 +390,7 @@ const tick = async ($: EngineInterface) => {
   if (r !== null && r.doneAt === null) {
     await setNow($, await $.clock.now())
     await checkIssueGh($)
+    await refreshWorkers($)
   }
 }
 

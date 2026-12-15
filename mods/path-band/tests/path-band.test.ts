@@ -58,7 +58,7 @@ const files = (on: On) => {
   }
 }
 
-// The session's directory, which a shell `cd`, /cd and worktree moves change; HOME as the environment has it.
+// The session's directory, which a test moves to show the line does not follow; HOME as the environment has it.
 const start = async ($: Engine, on: On, cwd: { now: string }) => {
   const clock = mock.clock(on)
   on('session.start', (_$, e) => ({ cwd: e.cwd }))
@@ -97,15 +97,14 @@ const CONDUCTOR = runChip({
 })
 
 const band = ($: Engine, props = {}) => $.ui.mount({ plugin: 'path-band', surface: 'terminal', component: 'AbovePrompt', props: { ...BAND, ...props } })
-// A tool call as the session keeps it: the row its result comes back in, a subagent's with its id.
+// A tool call as the session keeps it: the row its result comes back in.
 let rows = 0
-const toolCall = ($: Engine, agentId?: string) =>
+const toolCall = ($: Engine) =>
   $.session.append({
     message: { type: 'user', role: 'user', content: [{ type: 'tool_result', tool_use_id: 'toolu_1', content: '' }] },
     door: 'tool-result',
     origin: { kind: 'tool', tool: 'Bash' },
     uuid: `row-${++rows}`,
-    ...(agentId === undefined ? {} : { agentId }),
   })
 
 // A repository at /w/skills on main, and a worktree of it at /w/wt-path on feat/path-band.
@@ -250,61 +249,21 @@ describe('path-band', () => {
     expect(flat(await (await band($)).drawn())).toBe(line('skills', 'b62786b', ' detached'))
   })
 
-  test('a checkout under a tool call redraws the branch; an unchanged HEAD is not read again', async ($, on) => {
+  test('the line is worked out at start and on /clear alone: a move, a checkout or time passing leaves it', async ($, on) => {
     const fs = repo(on)
-    await start($, on, { now: '/w/skills' })
-    const ui = await band($)
-    const readsBefore = fs.reads.filter(p => p.endsWith('HEAD')).length
-    await toolCall($)
-    expect(fs.reads.filter(p => p.endsWith('HEAD')).length).toBe(readsBefore)
-
-    fs.write('/w/skills/.git/HEAD', 'ref: refs/heads/dev\n')
-    await toolCall($)
-    expect(flat(await ui.drawn())).toBe(line('skills', 'dev'))
-  })
-
-  test('a checkout from another terminal shows within a tick', async ($, on) => {
-    const fs = repo(on)
-    const clock = await start($, on, { now: '/w/skills' })
-    const ui = await band($)
-    fs.write('/w/skills/.git/HEAD', 'ref: refs/heads/other\n')
-    await clock.advance(4_000)
-    expect(flat(await ui.drawn())).toBe(line('skills', 'main'))
-    await clock.advance(1_000)
-    expect(flat(await ui.drawn())).toBe(line('skills', 'other'))
-  })
-
-  test("a subagent's call is not this session's move: the line waits for the tick", async ($, on) => {
-    const fs = repo(on)
-    const clock = await start($, on, { now: '/w/skills' })
-    const ui = await band($)
-    fs.write('/w/skills/.git/HEAD', 'ref: refs/heads/dev\n')
-    await toolCall($, 'agent-1')
-    await clock.advance(1_000)
-    expect(flat(await ui.drawn())).toBe(line('skills', 'main'))
-  })
-
-  test('a move under a tool call shows at once when the directory has moved by the hook', async ($, on) => {
-    repo(on)
-    const cwd = { now: '/w/skills' }
-    await start($, on, cwd)
-    const ui = await band($)
-    cwd.now = '/w/wt-path'
-    await toolCall($)
-    expect(flat(await ui.drawn())).toBe(line('wt-path', 'feat/path-band'))
-  })
-
-  test("a shell cd the call's own hook does not see yet shows once the call settles", async ($, on) => {
-    repo(on)
+    on('classic.SessionStart', () => ({}))
     const cwd = { now: '/w/skills' }
     const clock = await start($, on, cwd)
     const ui = await band($)
-    // Measured for a tool.call hook, and kept for this one: in the hook of the call that ran `cd`, the session's directory is still the old one.
+    const reads = fs.reads.length
+    cwd.now = '/w/wt-path'
+    fs.write('/w/skills/.git/HEAD', 'ref: refs/heads/dev\n')
     await toolCall($)
-    cwd.now = '/w/skills/mods'
+    await clock.advance(60_000)
     expect(flat(await ui.drawn())).toBe(line('skills', 'main'))
-    await clock.advance(1_000)
-    expect(flat(await ui.drawn())).toBe(line('skills/mods', 'main'))
+    expect(fs.reads.length).toBe(reads)
+    await $.classic.SessionStart({ source: 'clear' })
+    expect(flat(await ui.drawn())).toBe(line('wt-path', 'feat/path-band'))
   })
 
   test("a run's chip after the branch while thegraph-panel has one, following it as it changes", async ($, on) => {

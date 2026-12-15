@@ -1,4 +1,4 @@
-import type { FiveSample, Ledger, Live, RateWindow } from '../types'
+import type { FiveSample, Live, RateWindow } from '../types'
 
 export type Level = 'success' | 'warning' | 'error'
 
@@ -27,8 +27,6 @@ export const modelLabel = (id: string): string => {
 /** The one colour the band keeps while quiet: the model's, from the Claude Code theme. */
 export const FIGURE_COLOR = { model: 'claude' } as const
 
-export const usd = (n: number): string => `$${n.toFixed(2)}`
-
 /**
  * The effort settings name for a model, before any request has said what it was sent
  * with: `modelSettings[<model>].effortLevel`, else `effortLevel`. The model id's
@@ -40,36 +38,6 @@ export const effortFromSettings = (settings: Readonly<Record<string, unknown>>, 
   const level = perModel ?? settings.effortLevel
   return typeof level === 'string' ? level : null
 }
-
-/** The figure today's cost is loud past. */
-export const TODAY_LOUD_USD = 100
-
-/** ccusage prices from a bundled table; a model missing from it costs $0, silently. */
-export const isTodayUnpriced = (ledger: Ledger, live: Live): boolean =>
-  ledger.today === 0 && (live.usd ?? 0) > 0
-
-/** `ccusage blocks --active --json`: the active block's cost per hour. */
-export const parseBurn = (stdout: string): number | null => {
-  const blocks = (JSON.parse(stdout) as { blocks?: { isActive?: boolean; burnRate?: { costPerHour?: number } | null }[] }).blocks
-  const active = blocks?.find(b => b.isActive)
-  return active?.burnRate?.costPerHour ?? null
-}
-
-/**
- * `ccusage daily --json`: the latest day's total. The query starts a day back
- * (`sinceArg`) so no time zone's today is cut off; until today's first response
- * anywhere on this machine the latest day is still yesterday, a window this
- * accepts rather than guessing the local date in an environment with no zone.
- */
-export const parseToday = (stdout: string): number | null => {
-  const daily = (JSON.parse(stdout) as { daily?: { totalCost?: number }[] }).daily ?? []
-  const last = daily.at(-1)
-  return last ? (last.totalCost ?? 0) : null
-}
-
-/** `--since` for the daily query: yesterday in UTC, which no time zone's today precedes. */
-export const sinceArg = (now: number): string =>
-  new Date(now - 86_400_000).toISOString().slice(0, 10).replaceAll('-', '')
 
 // --- the 5-hour window's pace ---------------------------------------------------
 
