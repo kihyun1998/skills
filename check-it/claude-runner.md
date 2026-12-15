@@ -41,7 +41,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   `PreToolUse` hook on `Bash|PowerShell|Write|Edit|NotebookEdit` that runs
   [scripts/claude-hook.mjs](scripts/claude-hook.mjs). A shell call it decides
   with the review rules ([scripts/model-run-check.mjs](scripts/model-run-check.mjs),
-  *Briefing the fresh agents* in [SKILL.md](SKILL.md)), as Codex's and
+  [review-hook.md](review-hook.md)), as Codex's and
   Antigravity's hooks do. A `NotebookEdit`, a tool no review is given, it
   refuses (#218). A `Write` or `Edit` it refuses unless the file's real
   path is under the proving agent's copy (below). The hook is in exec form,
