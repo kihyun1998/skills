@@ -330,3 +330,55 @@ since no test here can see a window. Every review prompt of #114's own
 Left unproven: a prompt over about 30,000 characters reaching the model as a
 preview (#96 watches it), and whether a Windows short temp path breaks a CLI
 test (the job's first Windows run shows it).
+
+## One reviewer against the catalog, a pilot (2026-12-15)
+
+**The question.** "Unhobbling agent harnesses" (claude.dev, 2026-12-08) and
+the verification post it links ("we don't try to improve reviews by stacking
+on more reviewers") point at one reviewer, told what to look at for this
+code, in place of fixed reviewer roles. Would one reviewer find what the
+catalog found here?
+
+**The arms.** A: the catalog as `check-it.mjs` runs it from Claude Code, the
+decision model's pick plus the spec and rules reviewer, then the proving
+agent. B: one reviewer, given in place of the bug reviewer's part a single
+brief that lists the six reviewers' concerns as items, each with the diff
+condition that triggers it and `lens`'s skill named as the method for the
+siblings item, on Opus 5.5 `high`, then the same proving agent. Codex was not
+installed, so A's Codex rows (spec and rules, bug) fell back to Claude Opus
+5.5 `high`, which is not the person's own setup.
+
+**The cases.** Two past changes, each applied uncommitted to a clone of its
+parent with the clone's remote removed, and the issue's body and every
+comment made before the commit as the issue text. The answer keys are
+defects an earlier `check-it` found and a later commit fixed:
+
+| Case | Change | Key | Fixed in |
+|---|---|---|---|
+| #198 | `66c85af` | K1: continuing a run finds earlier workers with `hc ls`, live only, so the relaunch is refused on a finished terminal's name | `6be7ecf` (found by `lens`) |
+| #198 | `66c85af` | K2: the `hc` test double resolves a shared name to the first record, and refuses a name a finished record holds, unlike `hc` | `ed8abb2` (found by `lens`) |
+| #148 | `7b94046` | K1: a file left alone before the run fails `thegraph-herdr`'s step-1 clean-tree check every time | `c601a64` |
+
+**Results**, one run per arm per case, graded by reading each report: a
+finding scores only where it describes the key's defect.
+
+| Run | Keys found | Findings reported | Input tokens (uncached) | Output tokens | Wall |
+|---|---|---|---|---|---|
+| A #198 | 2 of 2: K1 by spec and rules, bug and `lens`; K2 by `lens` | 9 | 5,610,502 (384,972) | 97,933 | 502 s |
+| B #198 | 1 of 2: K1 (as a nit); K2 named only as unverified | 1 | 877,245 (80,057) | 18,871 | 219 s |
+| A #148 | 1 of 1: `lens` F3 | 19 | 6,514,768 (384,488) | 121,258 | 537 s |
+| B #148 | 0 of 1: read the step, did not flag it | 3 | 2,300,960 (97,546) | 35,156 | 405 s |
+
+B's first #148 finding, `range --paths` printing a recorded file another
+session kept changing, was also reported by A's spec and rules, bug and
+`lens` reviews. A's security review reported no key on either case, and its
+refactoring review none.
+
+**What it shows, and what it does not.** A found 3 of 3 keys at about 2.8 to
+6.4 times B's input tokens and 3.4 to 5.2 times its output tokens. Every key B
+missed was a `lens` finding in A, and one brief naming `lens` as the method
+did not carry `lens`'s reading of siblings. Two cases, three keys and one run
+each are not enough to rank the arms. The keys were chosen from defects the
+catalog had found, two of them by `lens`, so the set favours A and `lens` in
+particular. A full run with keys from other reviews and from defects
+`check-it` missed would answer it.
