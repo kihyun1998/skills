@@ -69,10 +69,17 @@ input or the property case the lane can take, say that the case was not watched
 failing and the lane was not run, and never report it as run.
 
 **Then watch every test you write or change fail**, and every fixture, golden,
-snapshot and guard. This is the one thing `ki-tdd` does not do, and the one
-thing `check-it`'s reviews cannot do for it, since they read the test rather
-than run it against the code without the change: **a green from a test nobody
-ever watched fail is not evidence.**
+snapshot and guard. `check-it`'s reviews cannot do this for it, since they read
+the test rather than run it against the code without the change: **a green from
+a test nobody ever watched fail is not evidence.**
+
+**A test written before the code it drives was watched failing when it ran red
+first**, `ki-tdd`'s red: name the assertion before that run, and read that it
+went red for the right reason, side conditions included, as the bullets below
+read it. It is not run again with the change turned off, since that run shows
+the same red a second time. **Turn the change off for what was not red before
+the code**: a test written or changed after the code it tests, and every
+fixture, golden, snapshot and guard.
 
 - **Name the assertion first**: which one should go red.
 - **Turn the change off and run.** The named assertion reddens, and for the
@@ -90,8 +97,8 @@ ever watched fail is not evidence.**
   run the test there.
 
 **Where the change adds or alters a condition** — a guard, a branch, a
-comparison, a filter — turning it off is not enough, since a moved guard and a
-wrong guard are different mutations. **Mutate the predicate itself** as well,
+comparison, a filter — neither its red before the code nor turning the change
+off is enough, since a moved guard and a wrong guard are different mutations. **Mutate the predicate itself** as well,
 confirm that mutation landed before reading the count, and restore. Never loosen
 the target to make a mutation redden. **A mutation that survives is a finding:**
 name which of the five patterns below it is, report the root and the cheapest
@@ -121,8 +128,9 @@ nothing to redden, and none of the above applies. Everything below still does.
 ## The rhythm
 
 **Typecheck and run the nearby tests often. The whole suite is not run here**:
-`check-it` runs it first thing, as its gates (1), on the tree this step leaves.
-Running it at this step's end too runs the same suite twice on the same tree.
+`check-it` runs it once, as its gates (1), on the tree the change ends with.
+Running it at this step's end too runs the same suite on a tree that is not
+yet the one committed.
 
 The full suite at every step is slow enough that it stops being run; the nearby
 tests are what keeps a problem attributable to the edit that made it.
