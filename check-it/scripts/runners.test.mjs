@@ -12,7 +12,7 @@ import { CALLERS, RUNNERS, VERIFIED, agyVerdict, claudeVerdict, codexVerdict, ho
 const REPO = resolve('/work/repo');
 const RUN = resolve('/work/run');
 const CHECK_IT = join(SKILLS, 'check-it');
-const REPORT = join(RUN, 'check-it.bug.md');
+const REPORT = join(RUN, 'check-it.reviewer.md');
 const NODE = 'C:/node/node.exe';
 const HOOK = join(CHECK_IT, 'scripts', 'codex-hook.mjs');
 
@@ -54,9 +54,8 @@ const asRunSends = (text) => text
 function fakeDeps({ located = { command: 'codex', args: [] }, locatedBy, outcome, listing = () => ({ stdout: CATALOG }), realParts = false, quotes = true } = {}) {
   const files = realParts ? {} : {
     [join(CHECK_IT, 'reviewers/brief.md')]: 'BRIEF repo={{repo}} issue={{issue}}\nchange: {{change}}',
-    [join(CHECK_IT, 'reviewers/bug.md')]: 'BUG PART',
-    [join(CHECK_IT, 'reviewers/spec-rules.md')]: 'SPEC PART',
-    [join(CHECK_IT, 'reviewers/decision-model.md')]: 'PICK PART',
+    [join(CHECK_IT, 'reviewers/reviewer.md')]: 'REVIEWER PART',
+    [join(CHECK_IT, 'reviewers/refactoring.md')]: 'REFACTORING PART',
     [join(CHECK_IT, 'reviewers/proving.md')]: 'PROVING PART',
     [join(CHECK_IT, 'reviewers/proving-copy.md')]: 'COPY PART tree={{copy_tree}} folder={{copy_folder}}',
     [join(CHECK_IT, 'SKILL.md')]: '# check-it\n\n## Whose is it\n\nWHOSE\n\n## Next\n',
@@ -146,7 +145,7 @@ const writes = (text, stdout, extra = {}) => ({ args, files }) => {
 };
 
 const base = ['--issue', 'owner/repo#7', '--run-folder', RUN, '--ledger', '/work/run.md'];
-const runBug = (deps, extra = []) => run(['run', 'bug', '--caller', 'claude', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base, ...extra], deps);
+const runBug = (deps, extra = []) => run(['run', 'reviewer', '--caller', 'claude', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base, ...extra], deps);
 const throwsCheck = (fn, pattern) => assert.throws(fn, (err) => err instanceof CheckItError && pattern.test(err.message));
 
 test('a Codex review is codex exec with read-only files and the network on, no token variables, no sub-agents, under the hook, with the prompt on stdin, in the repository', () => {
@@ -166,10 +165,10 @@ test('a Codex review is codex exec with read-only files and the network on, no t
   ]);
   assert.equal(opts.cwd, REPO);
   assert.equal(opts.timeout, 30 * 60 * 1000);
-  const sent = join(RUN, 'check-it.bug.0000000000000001.prompt.md');
+  const sent = join(RUN, 'check-it.reviewer.0000000000000001.prompt.md');
   assert.equal(files[sent], opts.input);
-  assert.ok(opts.input.endsWith('\nEnd of this brief: check-it.bug.0000000000000001\n'));
-  assert.equal(unsigned(opts.input), unsigned(printedBrief(['prompt', 'bug', ...base], deps)));
+  assert.ok(opts.input.endsWith('\nEnd of this brief: check-it.reviewer.0000000000000001\n'));
+  assert.equal(unsigned(opts.input), unsigned(printedBrief(['prompt', 'reviewer', ...base], deps)));
 });
 
 test('a report that does not quote its brief\'s end line is a review that did not read its brief: no report is saved, and it fails as a run that did not finish (test doubles for codex, agy and claude)', () => {
@@ -179,18 +178,18 @@ test('a report that does not quote its brief\'s end line is a review that did no
     claude: [{ locatedBy: { claude: CLAUDE }, outcome: () => ({ stdout: claudeResult({ result: 'A FULL-LOOKING REPORT' }) }) }, ['--caller', 'codex', '--runner', 'claude', '--model', 'opus', '--effort', 'high', '--unverified'], 'Claude'],
   };
   for (const [runner, [options, args, name]] of Object.entries(runs)) {
-    const line = 'End of this brief: check-it.bug.0000000000000001';
+    const line = 'End of this brief: check-it.reviewer.0000000000000001';
     const unread = fakeDeps({ ...options, quotes: false });
-    assert.throws(() => run(['run', 'bug', ...args, ...base], unread.deps), (err) => err instanceof RunnerFailed && err.exitCode === 4
-      && err.message.startsWith(`${name}'s report on bug does not quote its brief's end line, \`${line}\`, so the review did not read its brief ${join(RUN, 'check-it.bug.0000000000000001.prompt.md')} to its end. `), runner);
+    assert.throws(() => run(['run', 'reviewer', ...args, ...base], unread.deps), (err) => err instanceof RunnerFailed && err.exitCode === 4
+      && err.message.startsWith(`${name}'s report on reviewer does not quote its brief's end line, \`${line}\`, so the review did not read its brief ${join(RUN, 'check-it.reviewer.0000000000000001.prompt.md')} to its end. `), runner);
     assert.equal(unread.files[REPORT], undefined, runner);
     assert.equal(unread.files[`${REPORT}.part`], undefined, runner);
-    const guessed = fakeDeps({ ...options, quotes: false, outcome: runner === 'codex' ? writes('End of this brief: check-it.bug.ffffffffffffffff\nR', completed(1, 0, 1))
-      : runner === 'agy' ? answers(result('SUCCESS', 'End of this brief: check-it.bug.ffffffffffffffff\nR')) : () => ({ stdout: claudeResult({ result: 'End of this brief: check-it.bug.ffffffffffffffff\nR' }) }) });
-    assert.throws(() => run(['run', 'bug', ...args, ...base], guessed.deps), (err) => err instanceof RunnerFailed && /does not quote its brief's end line/.test(err.message), runner);
+    const guessed = fakeDeps({ ...options, quotes: false, outcome: runner === 'codex' ? writes('End of this brief: check-it.reviewer.ffffffffffffffff\nR', completed(1, 0, 1))
+      : runner === 'agy' ? answers(result('SUCCESS', 'End of this brief: check-it.reviewer.ffffffffffffffff\nR')) : () => ({ stdout: claudeResult({ result: 'End of this brief: check-it.reviewer.ffffffffffffffff\nR' }) }) });
+    assert.throws(() => run(['run', 'reviewer', ...args, ...base], guessed.deps), (err) => err instanceof RunnerFailed && /does not quote its brief's end line/.test(err.message), runner);
     assert.equal(guessed.files[REPORT], undefined, runner);
     const read = fakeDeps(options);
-    assert.match(run(['run', 'bug', ...args, ...base], read.deps), /^report: /, runner);
+    assert.match(run(['run', 'reviewer', ...args, ...base], read.deps), /^report: /, runner);
     assert.equal(read.files[REPORT], `${line}\nA FULL-LOOKING REPORT`, runner);
   }
 });
@@ -243,15 +242,15 @@ test('the report is moved to the name check-it gives it, and the cost line sums 
   const { deps, files, moved } = fakeDeps({ outcome: writes('THE REPORT', stdout, { ms: 61_400 }) });
   const out = runBug(deps);
   assert.deepEqual(moved, [[`${REPORT}.part`, REPORT]]);
-  assert.equal(files[REPORT], 'End of this brief: check-it.bug.0000000000000001\nTHE REPORT');
-  assert.equal(out, `report: ${REPORT}\ncost: bug on Codex gpt-6.1-sol: 61 s, 136 input tokens (45 cached), 10 output tokens\n`);
+  assert.equal(files[REPORT], 'End of this brief: check-it.reviewer.0000000000000001\nTHE REPORT');
+  assert.equal(out, `report: ${REPORT}\ncost: reviewer on Codex gpt-6.1-sol: 61 s, 136 input tokens (45 cached), 10 output tokens\n`);
 });
 
 test('with --sheet the report goes beside the run sheet, as name prints it', () => {
   const { deps, files } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
   const out = runBug(deps, ['--sheet', '/work/sheet.md']);
-  assert.ok(files[resolve('/work/sheet.bug.md')] === 'End of this brief: check-it.bug.0000000000000001\nR', out);
-  assert.match(out, /^report: .*sheet\.bug\.md\n/);
+  assert.ok(files[resolve('/work/sheet.reviewer.md')] === 'End of this brief: check-it.reviewer.0000000000000001\nR', out);
+  assert.match(out, /^report: .*sheet\.reviewer\.md\n/);
 });
 
 test('out of usage is its own failure, exit 3, naming the fallback, and leaves no report', () => {
@@ -288,11 +287,11 @@ test('a run that failed after its runner started keeps its brief and what the ru
     said = err.message;
     return err instanceof RunnerFailed;
   });
-  const kept = join(RUN, 'failed', 'bug.0000000000000001');
-  assert.deepEqual(f.ledger.map(([, text]) => text), [`${kept} | check-it run bug | failed run's brief and output | run end, the person asked first\n`], 'its line in the ledger, written as it is made (#218)');
+  const kept = join(RUN, 'failed', 'reviewer.0000000000000001');
+  assert.deepEqual(f.ledger.map(([, text]) => text), [`${kept} | check-it run reviewer | failed run's brief and output | run end, the person asked first\n`], 'its line in the ledger, written as it is made (#218)');
   assert.ok(dirs.has(kept));
-  assert.match(files[join(kept, 'prompt.md')], /BUG PART/);
-  assert.ok(!(join(RUN, 'check-it.bug.0000000000000001.prompt.md') in files));
+  assert.match(files[join(kept, 'prompt.md')], /REVIEWER PART/);
+  assert.ok(!(join(RUN, 'check-it.reviewer.0000000000000001.prompt.md') in files));
   assert.match(files[join(kept, 'output.txt')], /stream disconnected before completion[\s\S]*some stderr/);
   assert.ok(said.includes(`Its brief and output are kept in ${kept}`), said);
 });
@@ -300,7 +299,7 @@ test('a run that failed after its runner started keeps its brief and what the ru
 test('a Codex report that fails its end-line check is kept beside its brief, not deleted with the .part (#218)', () => {
   const f = fakeDeps({ quotes: false, outcome: writes('THE REVIEW REPORT WITHOUT ITS END LINE', completed(5, 0, 5)) });
   assert.throws(() => runBug(f.deps), (err) => err instanceof RunnerFailed);
-  assert.equal(f.files[join(RUN, 'failed', 'bug.0000000000000001', 'report.part')], 'THE REVIEW REPORT WITHOUT ITS END LINE');
+  assert.equal(f.files[join(RUN, 'failed', 'reviewer.0000000000000001', 'report.part')], 'THE REVIEW REPORT WITHOUT ITS END LINE');
 });
 
 test('a run that never started its runner keeps nothing in failed/', () => {
@@ -311,10 +310,10 @@ test('a run that never started its runner keeps nothing in failed/', () => {
 
 test('run with neither --runner nor --model takes the calling product\'s row from ROWS', () => {
   const { deps, spawned } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
-  const out = run(['run', 'bug', '--caller', 'codex', ...base], deps);
+  const out = run(['run', 'reviewer', '--caller', 'codex', ...base], deps);
   assert.equal(spawned.length, 1);
   assert.ok(spawned[0].args.includes('gpt-6.1-sol'), spawned[0].args.join(' '));
-  assert.match(out, /^cost: bug on Codex gpt-6\.1-sol high/m);
+  assert.match(out, /^cost: reviewer on Codex gpt-6\.1-sol high/m);
 });
 
 test('a .part an earlier run left is removed before codex starts, so it is never taken as this run\'s report', () => {
@@ -327,7 +326,7 @@ test('a .part an earlier run left is removed before codex starts, so it is never
 
 test('a run past the time limit, or one that cannot start, falls back and leaves no .part', () => {
   const late = fakeDeps({ outcome: writes('HALF', '', { error: Object.assign(new Error('spawnSync codex ETIMEDOUT'), { code: 'ETIMEDOUT' }) }) });
-  assert.throws(() => runBug(late.deps), (err) => err instanceof RunnerFailed && /did not finish bug in 30 min/.test(err.message));
+  assert.throws(() => runBug(late.deps), (err) => err instanceof RunnerFailed && /did not finish reviewer in 30 min/.test(err.message));
   assert.ok(!(`${REPORT}.part` in late.files) && !(REPORT in late.files));
   const unstarted = fakeDeps({ outcome: writes('HALF', '', { error: Object.assign(new Error('spawn EACCES'), { code: 'EACCES' }) }) });
   assert.throws(() => runBug(unstarted.deps), (err) => err instanceof RunnerFailed && /could not be started/.test(err.message));
@@ -349,9 +348,9 @@ test('a run that exits 0 with an empty report, or no completed turn, is not a re
   assert.throws(() => runBug(noTurn.deps), (err) => err instanceof RunnerFailed && /no turn\.completed/.test(err.message));
 });
 
-test('a review that reproduces or picks does not run on another runner', () => {
+test('the proving agent does not run on another runner', () => {
   const { deps, spawned } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
-  for (const review of ['proving', 'pick']) {
+  for (const review of ['proving']) {
     throwsCheck(() => run(['run', review, '--caller', 'claude', '--runner', 'codex', '--model', 'm', ...base], deps), /runs only on Claude/);
   }
   assert.equal(spawned.length, 0);
@@ -359,9 +358,9 @@ test('a review that reproduces or picks does not run on another runner', () => {
 
 test('the runner and the model are required, and an unknown runner or a missing codex stops before anything runs', () => {
   const { deps, spawned } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
-  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--model', 'm', ...base], deps), /needs --runner/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'codex', ...base], deps), /needs --model/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'claude', '--runner', 'gemini', '--model', 'm', ...base], deps), /no runner named gemini; one of codex, agy, claude/);
+  throwsCheck(() => run(['run', 'reviewer', '--caller', 'claude', '--model', 'm', ...base], deps), /needs --runner/);
+  throwsCheck(() => run(['run', 'reviewer', '--caller', 'claude', '--runner', 'codex', ...base], deps), /needs --model/);
+  throwsCheck(() => run(['run', 'reviewer', '--caller', 'claude', '--runner', 'gemini', '--model', 'm', ...base], deps), /no runner named gemini; one of codex, agy, claude/);
   const gone = fakeDeps({ located: null, outcome: writes('R', completed(1, 0, 1)) });
   assert.throws(() => runBug(gone.deps), (err) => err instanceof RunnerFailed && /codex is not on PATH/.test(err.message));
   assert.equal(spawned.length + gone.spawned.length, 0);
@@ -419,7 +418,7 @@ setTimeout(() => {}, 600000);`);
   assert.equal(alive, false, `grandchild ${pid} outlived the timeout`);
 });
 
-const FINDINGS = resolve('/work/run.bug.md');
+const FINDINGS = resolve('/work/run.reviewer.md');
 const COPY = join(RUN, 'proving');
 const NEEDS = { proving: ['--findings', FINDINGS] };
 const fromCodex = (deps, review, extra = []) => run(['run', review, '--caller', 'codex', '--runner', 'codex', '--model', 'gpt-6.1-sol', '--effort', 'high', ...base, ...(NEEDS[review] ?? []), ...extra], deps);
@@ -429,7 +428,7 @@ const withInputs = (f) => {
 };
 const CLAUDE_WORDS = /Agent|Skill|Claude|opus|sonnet|haiku|fable|~\/\.claude/i;
 
-test('from Codex, every role, the decision model and the proving agent included, runs as codex exec through the script, from the real briefs (test double for codex)', () => {
+test('from Codex, every review and the proving agent, runs as codex exec through the script, from the real briefs (test double for codex)', () => {
   for (const review of Object.keys(REVIEWS)) {
     const f = withInputs(fakeDeps({ realParts: true, outcome: writes(`REPORT OF ${review}`, completed(10, 0, 2)) }));
     const out = fromCodex(f.deps, review);
@@ -450,35 +449,35 @@ test('from Codex, a failed run is reported as not run, never as passed, with no 
   const said = (message) => event({ type: 'turn.failed', error: { message } });
   const cases = [
     ['out of usage', {}, writes(undefined, said("You've hit your usage limit."), { status: 1 }), OutOfUsage, 3, /Codex is out of usage/],
-    ['another failure', {}, writes(undefined, said('stream disconnected before completion'), { status: 1 }), RunnerFailed, 4, /failed on bug, exit 1: stream disconnected/],
+    ['another failure', {}, writes(undefined, said('stream disconnected before completion'), { status: 1 }), RunnerFailed, 4, /failed on reviewer, exit 1: stream disconnected/],
     ['no codex on PATH', { located: null }, writes('R', completed(1, 0, 1)), RunnerFailed, 4, /codex is not on PATH/],
     ['a listing codex cannot give', { listing: () => ({ status: 1, stderr: 'not logged in' }) }, writes('R', completed(1, 0, 1)), RunnerFailed, 4, /could not list its models with debug models \(exit 1: not logged in\)/],
     ['a listing that is not a catalog', { listing: () => ({ stdout: 'hello' }) }, writes('R', completed(1, 0, 1)), RunnerFailed, 4, /is not a model catalog/],
     ['no report', {}, writes(undefined, completed(1, 0, 1)), RunnerFailed, 4, /wrote no report/],
     ['an empty report', {}, writes(' \n', completed(1, 0, 1)), RunnerFailed, 4, /wrote no report/],
     ['no completed turn, so no cost', {}, writes('R', event({ type: 'thread.started' })), RunnerFailed, 4, /no turn\.completed/],
-    ['the time limit', {}, writes('HALF', '', { error: Object.assign(new Error('spawnSync codex ETIMEDOUT'), { code: 'ETIMEDOUT' }) }), RunnerFailed, 4, /did not finish bug in 30 min/],
+    ['the time limit', {}, writes('HALF', '', { error: Object.assign(new Error('spawnSync codex ETIMEDOUT'), { code: 'ETIMEDOUT' }) }), RunnerFailed, 4, /did not finish reviewer in 30 min/],
   ];
   for (const [name, options, outcome, kind, exitCode, pattern] of cases) {
     const f = fakeDeps({ ...options, outcome });
-    assert.throws(() => fromCodex(f.deps, 'bug'), (err) => err instanceof kind && err.exitCode === exitCode && pattern.test(err.message)
-      && err.message.endsWith('Codex has no other product to fall back to, so bug did not run')
+    assert.throws(() => fromCodex(f.deps, 'reviewer'), (err) => err instanceof kind && err.exitCode === exitCode && pattern.test(err.message)
+      && err.message.endsWith('Codex has no other product to fall back to, so reviewer did not run')
       && !CLAUDE_WORDS.test(err.message), name);
-    assert.ok(!(join(RUN, 'check-it.bug.md') in f.files), name);
-    assert.ok(!(join(RUN, 'check-it.bug.md.part') in f.files), name);
+    assert.ok(!(join(RUN, 'check-it.reviewer.md') in f.files), name);
+    assert.ok(!(join(RUN, 'check-it.reviewer.md.part') in f.files), name);
   }
 });
 
 test('a model or an effort the runner\'s own listing does not name is refused before codex starts, from either product, and none is put in its place (test double for codex)', () => {
   for (const caller of ['codex', 'claude']) {
     const unknown = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
-    assert.throws(() => run(['run', 'bug', '--caller', caller, '--runner', 'codex', '--model', 'gpt-9-sol', ...base], unknown.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
-      && err.message === 'Codex lists no model named gpt-9-sol, so bug was not started, and no other is put in its place; it lists gpt-6.1-sol, gpt-6-luna', caller);
+    assert.throws(() => run(['run', 'reviewer', '--caller', caller, '--runner', 'codex', '--model', 'gpt-9-sol', ...base], unknown.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
+      && err.message === 'Codex lists no model named gpt-9-sol, so reviewer was not started, and no other is put in its place; it lists gpt-6.1-sol, gpt-6-luna', caller);
     assert.equal(unknown.listed.length, 1, caller);
     assert.equal(unknown.spawned.length, 0, caller);
     const effort = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
-    assert.throws(() => run(['run', 'spec-rules', '--caller', caller, '--runner', 'codex', '--model', 'gpt-6-luna', '--effort', 'xhigh', ...base], effort.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
-      && err.message === "Codex's gpt-6-luna takes no effort xhigh, so spec-rules was not started, and no other is put in its place; it takes low, medium, high", caller);
+    assert.throws(() => run(['run', 'refactoring', '--caller', caller, '--runner', 'codex', '--model', 'gpt-6-luna', '--effort', 'xhigh', ...base], effort.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
+      && err.message === "Codex's gpt-6-luna takes no effort xhigh, so refactoring was not started, and no other is put in its place; it takes low, medium, high", caller);
     assert.equal(effort.spawned.length, 0, caller);
   }
 });
@@ -514,7 +513,7 @@ test('a proving folder an earlier run left is not taken over or deleted: the run
 
 test('no review but the proving agent gets a folder to write, and the proving prompt Claude is handed has no copy in it (test double for codex)', () => {
   const f = withInputs(fakeDeps({ outcome: writes('R', completed(1, 0, 1)) }));
-  fromCodex(f.deps, 'bug');
+  fromCodex(f.deps, 'reviewer');
   assert.ok(!f.spawned[0].args.some((a) => a.includes('="write"')));
   assert.deepEqual(f.copied, []);
   assert.ok(!run(['prompt', 'proving', ...base, '--findings', FINDINGS], f.deps).includes('COPY PART'));
@@ -522,8 +521,8 @@ test('no review but the proving agent gets a folder to write, and the proving pr
 
 test('the calling product is required, Claude Code runs its own reviews through the script, and a pairing no real run has verified is refused before anything starts', () => {
   const { deps, spawned, listed } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
-  throwsCheck(() => run(['run', 'bug', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /needs --caller <product>, the product running check-it, one of claude, codex, antigravity/);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'gemini', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /no calling product named gemini; one of claude, codex, antigravity/);
+  throwsCheck(() => run(['run', 'reviewer', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /needs --caller <product>, the product running check-it, one of claude, codex, antigravity/);
+  throwsCheck(() => run(['run', 'reviewer', '--caller', 'gemini', '--runner', 'codex', '--model', 'gpt-6.1-sol', ...base], deps), /no calling product named gemini; one of claude, codex, antigravity/);
   for (const [caller, runner, model, onOwn] of [
     ['claude', 'agy', 'gemini-4-neon-high', 'with --runner claude on its Claude model'],
     ['codex', 'claude', 'opus', 'with --runner codex on its Codex model'],
@@ -533,23 +532,23 @@ test('the calling product is required, Claude Code runs its own reviews through 
   ]) {
     const from = CALLERS[caller].name;
     const on = RUNNERS[runner].name;
-    throwsCheck(() => run(['run', 'bug', '--caller', caller, '--runner', runner, '--model', model, ...base], deps), new RegExp(`^from ${from}, bug on ${on} is a pairing no real run has verified \\(#171\\), so it is unsupported and was not started\\. bug falls back to ${from}, ${onOwn} in check-it's table; only a verification run passes --unverified$`));
+    throwsCheck(() => run(['run', 'reviewer', '--caller', caller, '--runner', runner, '--model', model, ...base], deps), new RegExp(`^from ${from}, reviewer on ${on} is a pairing no real run has verified \\(#171\\), so it is unsupported and was not started\\. reviewer falls back to ${from}, ${onOwn} in check-it's table; only a verification run passes --unverified$`));
   }
   assert.equal(spawned.length + listed.length, 0);
   assert.deepEqual(VERIFIED, { claude: ['codex'] });
-  assert.equal(route('bug', 'claude', 'codex').refused, undefined);
+  assert.equal(route('reviewer', 'claude', 'codex').refused, undefined);
   assert.equal(route('proving', 'codex', 'codex').refused, undefined);
   assert.match(route('proving', 'claude', 'codex').refused, /runs only on Claude Code itself/);
   assert.match(route('proving', 'claude', 'codex', { unverified: true }).refused, /runs only on Claude Code itself/);
-  assert.match(route('bug', 'claude', 'codex').fallBack, /^bug falls back to Claude Code, with --runner claude on its Claude model in check-it's table$/);
-  assert.equal(route('bug', 'claude', 'claude').refused, undefined);
+  assert.match(route('reviewer', 'claude', 'codex').fallBack, /^reviewer falls back to Claude Code, with --runner claude on its Claude model in check-it's table$/);
+  assert.equal(route('reviewer', 'claude', 'claude').refused, undefined);
   assert.equal(route('proving', 'claude', 'claude').runner, RUNNERS.claude);
-  assert.equal(route('bug', 'claude', 'claude').fallBack, 'Claude Code has no other product to fall back to, so bug did not run');
-  assert.equal(route('bug', 'codex', 'codex').fallBack, 'Codex has no other product to fall back to, so bug did not run');
+  assert.equal(route('reviewer', 'claude', 'claude').fallBack, 'Claude Code has no other product to fall back to, so reviewer did not run');
+  assert.equal(route('reviewer', 'codex', 'codex').fallBack, 'Codex has no other product to fall back to, so reviewer did not run');
   assert.equal(route('proving', 'antigravity', 'agy').refused, undefined);
-  assert.equal(route('bug', 'antigravity', 'agy').fallBack, 'Antigravity has no other product to fall back to, so bug did not run');
-  assert.equal(route('bug', 'codex', 'claude', { unverified: true }).fallBack, "bug falls back to Codex, with --runner codex on its Codex model in check-it's table");
-  assert.equal(route('bug', 'antigravity', 'codex', { unverified: true }).fallBack, "bug falls back to Antigravity, with --runner agy on its Antigravity model in check-it's table");
+  assert.equal(route('reviewer', 'antigravity', 'agy').fallBack, 'Antigravity has no other product to fall back to, so reviewer did not run');
+  assert.equal(route('reviewer', 'codex', 'claude', { unverified: true }).fallBack, "reviewer falls back to Codex, with --runner codex on its Codex model in check-it's table");
+  assert.equal(route('reviewer', 'antigravity', 'codex', { unverified: true }).fallBack, "reviewer falls back to Antigravity, with --runner agy on its Antigravity model in check-it's table");
   assert.deepEqual(Object.keys(CALLERS), ['claude', 'codex', 'antigravity']);
 });
 
@@ -561,7 +560,7 @@ test('readModels reads each slug with its efforts, and anything that is not a ca
 
 test('in a cluster a review saves its report under the child\'s name, as name puts it with --child (#218, test double for codex)', () => {
   const f = withInputs(fakeDeps({ outcome: writes('R', completed(1, 0, 1)) }));
-  assert.match(fromCodex(f.deps, 'bug', ['--sheet', '/work/sheet.md', '--child', '#12']), new RegExp(`^report: ${resolve('/work/sheet').replace(/[\\\\.]/g, '\\$&')}\\.12\\.bug\\.md$`, 'm'));
+  assert.match(fromCodex(f.deps, 'reviewer', ['--sheet', '/work/sheet.md', '--child', '#12']), new RegExp(`^report: ${resolve('/work/sheet').replace(/[\\\\.]/g, '\\$&')}\\.12\\.reviewer\\.md$`, 'm'));
 });
 
 test('a proving folder another run makes between the look and the make is not shared: making it is the check, and the run stops (test double for codex)', () => {
@@ -616,7 +615,7 @@ const hooksFile = (folder, writable = []) => JSON.stringify({
 }, null, 2) + '\n';
 const NOT_RUN = (review) => `Antigravity has no other product to fall back to, so ${review} did not run`;
 
-test('from Antigravity, every role, the decision model and the proving agent included, runs as agy in plan mode through the script, under a deny hook written for the run, with the prompt on stdin (test double for agy)', () => {
+test('from Antigravity, every review and the proving agent, runs as agy in plan mode through the script, under a deny hook written for the run, with the prompt on stdin (test double for agy)', () => {
   const ledgerFile = resolve('/work/run.md');
   for (const review of Object.keys(REVIEWS)) {
     const f = withInputs(agyDeps({ realParts: true, outcome: answers(init + result('SUCCESS', `REPORT OF ${review}`)) }));
@@ -657,46 +656,46 @@ test('from Antigravity, a failed run is reported as not run, never as passed, wi
     ['a listing agy cannot give', { listing: () => ({ status: 1, stderr: 'authentication required' }) }, answers(result('SUCCESS', 'R')), RunnerFailed, 4, /could not list its models with models \(exit 1: authentication required\)/],
     ['a listing that is not one', { listing: () => ({ stdout: 'Welcome to Antigravity\n' }) }, answers(result('SUCCESS', 'R')), RunnerFailed, 4, /is not a model catalog/],
     ['a startup that fails', {}, answers('', { error: unstarted }), RunnerFailed, 4, /could not be started as \/bin\/agy: spawn \/bin\/agy EACCES/],
-    ['an error result', {}, answers(init + result('ERROR', '', { error: 'invalid model selection' }), { status: 1 }), RunnerFailed, 4, /failed on bug, exit 1: status ERROR: invalid model selection/],
-    ['a run left waiting on input', {}, answers(init + result('WAITING', 'Here is my implementation plan')), RunnerFailed, 4, /exited 0 on bug but gave no report \(status WAITING\)/],
-    ['an empty report', {}, answers(init + result('SUCCESS', ' \n')), RunnerFailed, 4, /exited 0 on bug but gave no report/],
-    ['no result event', {}, answers(init), RunnerFailed, 4, /exited 0 on bug but gave no report/],
-    ['a result with no usage, so no cost', {}, answers(result('SUCCESS', 'R', { usage: undefined })), RunnerFailed, 4, /printed no result event with its usage on bug/],
-    ['a result whose usage carries no token counts, so no cost', {}, answers(result('SUCCESS', 'R', { usage: {} })), RunnerFailed, 4, /printed no result event with its usage on bug/],
-    ['the time limit', {}, answers('', { error: late }), RunnerFailed, 4, /did not finish bug in 30 min/],
+    ['an error result', {}, answers(init + result('ERROR', '', { error: 'invalid model selection' }), { status: 1 }), RunnerFailed, 4, /failed on reviewer, exit 1: status ERROR: invalid model selection/],
+    ['a run left waiting on input', {}, answers(init + result('WAITING', 'Here is my implementation plan')), RunnerFailed, 4, /exited 0 on reviewer but gave no report \(status WAITING\)/],
+    ['an empty report', {}, answers(init + result('SUCCESS', ' \n')), RunnerFailed, 4, /exited 0 on reviewer but gave no report/],
+    ['no result event', {}, answers(init), RunnerFailed, 4, /exited 0 on reviewer but gave no report/],
+    ['a result with no usage, so no cost', {}, answers(result('SUCCESS', 'R', { usage: undefined })), RunnerFailed, 4, /printed no result event with its usage on reviewer/],
+    ['a result whose usage carries no token counts, so no cost', {}, answers(result('SUCCESS', 'R', { usage: {} })), RunnerFailed, 4, /printed no result event with its usage on reviewer/],
+    ['the time limit', {}, answers('', { error: late }), RunnerFailed, 4, /did not finish reviewer in 30 min/],
   ];
   for (const [name, options, outcome, kind, exitCode, pattern] of cases) {
     const f = agyDeps({ ...options, outcome });
-    assert.throws(() => fromAgy(f.deps, 'bug'), (err) => err instanceof kind && err.exitCode === exitCode && pattern.test(err.message)
-      && err.message.endsWith(NOT_RUN('bug')) && !CLAUDE_WORDS.test(err.message), name);
-    assert.ok(!(join(RUN, 'check-it.bug.md') in f.files), name);
-    assert.ok(!(join(RUN, 'check-it.bug.md.part') in f.files), name);
-    assert.ok(![...f.dirs].some((d) => d.startsWith(hookFolder('bug'))), name);
+    assert.throws(() => fromAgy(f.deps, 'reviewer'), (err) => err instanceof kind && err.exitCode === exitCode && pattern.test(err.message)
+      && err.message.endsWith(NOT_RUN('reviewer')) && !CLAUDE_WORDS.test(err.message), name);
+    assert.ok(!(join(RUN, 'check-it.reviewer.md') in f.files), name);
+    assert.ok(!(join(RUN, 'check-it.reviewer.md.part') in f.files), name);
+    assert.ok(![...f.dirs].some((d) => d.startsWith(hookFolder('reviewer'))), name);
   }
 });
 
 test('a model the agy listing does not name, or any effort, is refused before agy starts, and none is put in its place (test double for agy)', () => {
   const unknown = agyDeps({ outcome: answers(result('SUCCESS', 'R')) });
-  assert.throws(() => run(['run', 'bug', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-9-neon-high', ...base], unknown.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
-    && err.message === 'Antigravity lists no model named gemini-9-neon-high, so bug was not started, and no other is put in its place; it lists gemini-4-neon-high, gemini-4-neon-medium, gemini-4-hydrogen-medium');
+  assert.throws(() => run(['run', 'reviewer', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-9-neon-high', ...base], unknown.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
+    && err.message === 'Antigravity lists no model named gemini-9-neon-high, so reviewer was not started, and no other is put in its place; it lists gemini-4-neon-high, gemini-4-neon-medium, gemini-4-hydrogen-medium');
   const effort = agyDeps({ outcome: answers(result('SUCCESS', 'R')) });
-  assert.throws(() => run(['run', 'bug', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-4-neon-high', '--effort', 'high', ...base], effort.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
-    && err.message === "Antigravity's gemini-4-neon-high takes no effort high, so bug was not started, and no other is put in its place; it takes none");
+  assert.throws(() => run(['run', 'reviewer', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-4-neon-high', '--effort', 'high', ...base], effort.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
+    && err.message === "Antigravity's gemini-4-neon-high takes no effort high, so reviewer was not started, and no other is put in its place; it takes none");
   for (const f of [unknown, effort]) {
     assert.equal(f.spawned.length, 0);
     assert.deepEqual(f.ledger, []);
-    assert.ok(![...f.dirs].some((d) => d.startsWith(hookFolder('bug'))));
+    assert.ok(![...f.dirs].some((d) => d.startsWith(hookFolder('reviewer'))));
   }
 });
 
 test('a hook folder already there is not taken over, and a path that would need quotes stops the run, both before agy starts (test double for agy)', () => {
   const there = agyDeps({ outcome: answers(result('SUCCESS', 'R')) });
-  there.dirs.add(hookFolder('bug'));
-  assert.throws(() => fromAgy(there.deps, 'bug'), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed) && /check-it\.bug\.agy is already there/.test(err.message));
+  there.dirs.add(hookFolder('reviewer'));
+  assert.throws(() => fromAgy(there.deps, 'reviewer'), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed) && /check-it\.reviewer\.agy is already there/.test(err.message));
   assert.deepEqual(there.ledger, []);
   const quoted = agyDeps({ outcome: answers(result('SUCCESS', 'R')) });
   quoted.deps.node = '/Applications/My Node/node';
-  assert.throws(() => fromAgy(quoted.deps, 'bug'), (err) => err instanceof RunnerFailed && /would need quotes/.test(err.message) && err.message.endsWith(NOT_RUN('bug')));
+  assert.throws(() => fromAgy(quoted.deps, 'reviewer'), (err) => err instanceof RunnerFailed && /would need quotes/.test(err.message) && err.message.endsWith(NOT_RUN('reviewer')));
   for (const f of [there, quoted]) assert.equal(f.spawned.length, 0);
 });
 
@@ -726,7 +725,7 @@ test('a path that would need quotes in the hook command is refused as measured o
   assert.throws(() => runBug(codex.deps), (err) => err instanceof RunnerFailed && /Codex runs its hook command through a shell that a quoted path breaks/.test(err.message));
   const agy = agyDeps({ outcome: answers(result('SUCCESS', 'R')) });
   agy.deps.node = '/Applications/My Node/node';
-  assert.throws(() => fromAgy(agy.deps, 'bug'), (err) => err instanceof RunnerFailed && !/a shell that a quoted path breaks/.test(err.message)
+  assert.throws(() => fromAgy(agy.deps, 'reviewer'), (err) => err instanceof RunnerFailed && !/a shell that a quoted path breaks/.test(err.message)
     && /whether Antigravity runs a hook command with a quoted path in it is not measured \(#169\)/.test(err.message));
 });
 
@@ -736,7 +735,7 @@ function hookPlace(t) {
   const repo = join(root, 'repo');
   mkdirSync(join(repo, '.git'), { recursive: true });
   writeFileSync(join(repo, 'a.txt'), 'a');
-  const folder = join(root, 'run', 'check-it.bug.agy');
+  const folder = join(root, 'run', 'check-it.reviewer.agy');
   mkdirSync(join(folder, '.agents'), { recursive: true });
   const copy = join(root, 'run', 'proving');
   mkdirSync(join(copy, 'tree'), { recursive: true });
@@ -813,7 +812,7 @@ test('the Antigravity hook holds the hook folder and the repository under their 
   const { root, repo, folder } = hookPlace(t);
   symlinkSync(join(root, 'run'), join(root, 'runlink'), 'junction');
   symlinkSync(repo, join(root, 'repolink'), 'junction');
-  const named = { repo: join(root, 'repolink'), folder: join(root, 'runlink', 'check-it.bug.agy') };
+  const named = { repo: join(root, 'repolink'), folder: join(root, 'runlink', 'check-it.reviewer.agy') };
   const verdict = (command, cwd) => JSON.parse(agyVerdict(hookCall('run_command', { CommandLine: command, Cwd: cwd }), { platform: process.platform, ...named, env: {} }));
   for (const [command, cwd] of [
     [`echo {} > ${join(folder, '.agents', 'hooks.json')}`, root],
@@ -954,7 +953,7 @@ test('the hook a Claude review runs under holds every shell call and file write,
 test('on Windows a Claude review also gets the PowerShell tool, which its hook reads (test double for claude)', () => {
   const f = withInputs(claudeDeps({ outcome: () => ({ stdout: claudeResult() }) }));
   f.deps.platform = 'win32';
-  fromCodexOnClaude(f.deps, 'bug');
+  fromCodexOnClaude(f.deps, 'reviewer');
   const { args } = f.spawned[0];
   assert.equal(args[args.indexOf('--tools') + 1], 'Read,Grep,Glob,Bash,PowerShell,WebFetch,WebSearch');
 });
@@ -1040,20 +1039,20 @@ test('the hook script claude runs reads its call on stdin, approves a write in t
 
 test('a Claude model is one of the aliases Agent takes and an effort one claude --effort takes, checked before claude starts, and none is put in its place (test double for claude)', () => {
   for (const [model, effort, pattern] of [
-    ['claude-opus-5-5', 'high', /Claude takes no model named claude-opus-5-5, so bug was not started, and no other is put in its place; it takes opus, sonnet, haiku, fable/],
-    ['opus', 'extreme', /Claude's opus takes no effort extreme, so bug was not started, and no other is put in its place; it takes low, medium, high, xhigh, max/],
+    ['claude-opus-5-5', 'high', /Claude takes no model named claude-opus-5-5, so reviewer was not started, and no other is put in its place; it takes opus, sonnet, haiku, fable/],
+    ['opus', 'extreme', /Claude's opus takes no effort extreme, so reviewer was not started, and no other is put in its place; it takes low, medium, high, xhigh, max/],
   ]) {
     const f = claudeDeps({ outcome: () => ({ stdout: claudeResult() }) });
-    throwsCheck(() => run(['run', 'bug', '--caller', 'antigravity', '--runner', 'claude', '--model', model, '--effort', effort, '--unverified', ...base], f.deps), pattern);
+    throwsCheck(() => run(['run', 'reviewer', '--caller', 'antigravity', '--runner', 'claude', '--model', model, '--effort', effort, '--unverified', ...base], f.deps), pattern);
     assert.equal(f.spawned.length, 0);
   }
   const bare = claudeDeps({ outcome: () => ({ stdout: claudeResult() }) });
-  run(['run', 'bug', '--caller', 'antigravity', '--runner', 'claude', '--model', 'sonnet', '--unverified', ...base], bare.deps);
+  run(['run', 'reviewer', '--caller', 'antigravity', '--runner', 'claude', '--model', 'sonnet', '--unverified', ...base], bare.deps);
   assert.ok(!bare.spawned[0].args.includes('--effort'));
 });
 
 test('a failed Claude run is out of usage, exit 3, where claude says a limit is hit, and exit 4 otherwise, falling back to the calling product either way (test double for claude)', () => {
-  const fallBack = "bug falls back to Codex, with --runner codex on its Codex model in check-it's table";
+  const fallBack = "reviewer falls back to Codex, with --runner codex on its Codex model in check-it's table";
   const spent = (text) => claudeResult({ is_error: true, result: text });
   const cases = [
     ["You've hit your session limit · resets 3pm", { stdout: spent("You've hit your session limit · resets 3pm"), status: 1 }, OutOfUsage, 3],
@@ -1070,9 +1069,9 @@ test('a failed Claude run is out of usage, exit 3, where claude says a limit is 
   ];
   for (const [name, outcome, kind, exitCode] of cases) {
     const f = claudeDeps({ outcome: () => outcome });
-    assert.throws(() => fromCodexOnClaude(f.deps, 'bug'), (err) => err instanceof kind && err.exitCode === exitCode && err.message.endsWith(fallBack), name);
-    assert.ok(!(join(RUN, 'check-it.bug.md') in f.files), name);
-    assert.ok(!(join(RUN, 'check-it.bug.md.part') in f.files), name);
+    assert.throws(() => fromCodexOnClaude(f.deps, 'reviewer'), (err) => err instanceof kind && err.exitCode === exitCode && err.message.endsWith(fallBack), name);
+    assert.ok(!(join(RUN, 'check-it.reviewer.md') in f.files), name);
+    assert.ok(!(join(RUN, 'check-it.reviewer.md.part') in f.files), name);
   }
 });
 
@@ -1141,19 +1140,19 @@ function pairDeps(runner, state) {
 test('each of the six caller and other-product pairings runs on the runner chosen where it is there, and falls back to the calling product where it is missing or fails (test double for codex, agy and claude)', () => {
   for (const [caller, runner] of PAIRINGS) {
     const name = `${caller} -> ${runner}`;
-    const args = ['run', 'bug', '--caller', caller, '--runner', runner, ...OUTCOMES[runner].model, ...base];
+    const args = ['run', 'reviewer', '--caller', caller, '--runner', runner, ...OUTCOMES[runner].model, ...base];
     const verified = VERIFIED[caller]?.includes(runner) ? [] : ['--unverified'];
-    const fallBack = `bug falls back to ${ON_OWN[caller]} in check-it's table`;
+    const fallBack = `reviewer falls back to ${ON_OWN[caller]} in check-it's table`;
 
     const present = pairDeps(runner, 'present');
     const out = run([...args, ...verified], present.deps);
     assert.deepEqual(present.spawned.map((s) => s.command), [LOCATED[runner].command], name);
-    assert.equal(present.files[REPORT], 'End of this brief: check-it.bug.0000000000000001\nPAIR REPORT', name);
-    assert.match(out, new RegExp(`^report: .*\\ncost: bug on ${OUTCOMES[runner].ran.replace(/[()]/g, '\\$&')}: `), name);
+    assert.equal(present.files[REPORT], 'End of this brief: check-it.reviewer.0000000000000001\nPAIR REPORT', name);
+    assert.match(out, new RegExp(`^report: .*\\ncost: reviewer on ${OUTCOMES[runner].ran.replace(/[()]/g, '\\$&')}: `), name);
 
     const absent = pairDeps(runner, 'absent');
     assert.throws(() => run([...args, ...verified], absent.deps), (err) => err instanceof RunnerFailed && err.exitCode === 4
-      && err.message.startsWith(`${runner} is not on PATH, so bug did not run on ${RUNNERS[runner].name}. `) && err.message.endsWith(fallBack), name);
+      && err.message.startsWith(`${runner} is not on PATH, so reviewer did not run on ${RUNNERS[runner].name}. `) && err.message.endsWith(fallBack), name);
     assert.equal(absent.spawned.length, 0, name);
 
     const failing = pairDeps(runner, 'failing');
@@ -1166,8 +1165,8 @@ test('each of the six caller and other-product pairings runs on the runner chose
 test('only Claude Code calling Codex is verified, so it alone runs without --unverified, and the flag is only that (test double for codex)', () => {
   assert.deepEqual(PAIRINGS.filter(([c, r]) => VERIFIED[c]?.includes(r)), [['claude', 'codex']]);
   const f = pairDeps('codex', 'present');
-  run(['run', 'bug', '--caller', 'claude', '--runner', 'codex', ...OUTCOMES.codex.model, '--unverified', ...base], f.deps);
+  run(['run', 'reviewer', '--caller', 'claude', '--runner', 'codex', ...OUTCOMES.codex.model, '--unverified', ...base], f.deps);
   assert.equal(f.spawned.length, 1);
-  throwsCheck(() => run(['run', 'bug', '--caller', 'codex', '--runner', 'claude', '--unverified', 'yes', '--model', 'opus', ...base], f.deps), /unexpected argument|yes/);
-  throwsCheck(() => run(['prompt', 'bug', '--unverified', ...base], f.deps), /--unverified/);
+  throwsCheck(() => run(['run', 'reviewer', '--caller', 'codex', '--runner', 'claude', '--unverified', 'yes', '--model', 'opus', ...base], f.deps), /unexpected argument|yes/);
+  throwsCheck(() => run(['prompt', 'reviewer', '--unverified', ...base], f.deps), /--unverified/);
 });

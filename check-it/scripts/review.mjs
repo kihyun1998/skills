@@ -51,10 +51,9 @@ function holdsFinding(path, deps) {
 
 export async function reviewAll(names, opts, deps) {
   if (!opts.caller || !CALLERS[opts.caller]) fail(`review needs --caller <product>, the product running check-it, one of ${Object.keys(CALLERS).join(', ')}`);
-  if (names.length === 0) fail('review needs at least one review to run, as the decision model picked them and the person changed the pick');
+  if (names.length === 0) fail('review needs at least one review to run: reviewer, refactoring and lens, less any the person removed');
   for (const [i, name] of names.entries()) {
     if (name === 'proving') fail('proving is not named to review: it runs after the reviews, where a report holds a finding');
-    if (name === 'pick') fail('pick is not named to review: run it with run pick');
     if (!reviewed().includes(name)) fail(`no review named ${name}; one of ${reviewed().join(', ')}`);
     if (names.indexOf(name) !== i) fail(`${name} is named twice, so it would run twice into one report`);
   }
@@ -83,18 +82,18 @@ export async function reviewAll(names, opts, deps) {
     }
     if (r.report) {
       out.push(`report: ${review} ${r.report}`, ...r.cost);
-      ran.set(review, { report: r.report, runner: row.runner });
+      ran.set(review, { report: r.report });
     } else out.push(`not run: ${review}: ${r.failed ?? `it printed no report path`}`);
     return out;
   };
 
   for (const out of await Promise.all(names.map((review) => chain(review)))) lines.push(...out);
 
-  const proved = [...ran].filter(([review, r]) => REVIEWS[review].proved === 'always' || r.runner === 'codex');
-  const withFindings = proved.filter(([, r]) => holdsFinding(r.report, deps)).map(([, r]) => r.report);
+  const reports = [...ran.values()].map((r) => r.report);
+  const withFindings = reports.filter((report) => holdsFinding(report, deps));
   if (opts['without-proving']) lines.push('proving: not run, removed by the person');
-  else if (proved.length && withFindings.length === 0) {
-    lines.push(`proving: not needed, no finding to reproduce in ${proved.map(([, r]) => r.report).join(', ')}`);
+  else if (reports.length && withFindings.length === 0) {
+    lines.push(`proving: not needed, no finding to reproduce in ${reports.join(', ')}`);
   } else if (withFindings.length) lines.push(...await chain('proving', withFindings));
   return `${lines.join('\n')}\n`;
 }

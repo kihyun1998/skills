@@ -1,4 +1,4 @@
-# What `lens` is given (8)
+# What `lens` is given (6)
 
 Read when `check-it` runs `lens`. `lens`'s SKILL.md body, below its
 frontmatter and without its *A second reader* step, which a review cannot run,

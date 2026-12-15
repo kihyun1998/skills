@@ -13,7 +13,9 @@
 > **Amended by [ADR-0102](0102-check-it-reviews-are-a-catalog-chosen-per-change.md),
 > for #105.** Harm goes to `check-it`'s own security reviewer and bugs to its own
 > bug reviewer, fresh agents that replace the bundled commands. The reviewer
-> leaves maintainability structure to the refactoring reviewer.
+> leaves maintainability structure to the refactoring reviewer. Since
+> 2026-12-15 (ADR-0102) the reviewer holds bugs and harm again, as items of
+> its one brief, beside the refactoring reviewer and `lens`.
 
 > **Amended by [ADR-0102](0102-check-it-reviews-are-a-catalog-chosen-per-change.md),
 > for #86.** The reviewer no longer runs on the session's model: the `Agent`

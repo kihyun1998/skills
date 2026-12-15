@@ -1,6 +1,6 @@
 # check-it — a review on Antigravity
 
-Read this where a review's row names Antigravity as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Antigravity every row, the decision model's and the proving agent's included, and from Claude Code or Codex a row the person changed to Antigravity.
+Read this where a review's row names Antigravity as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Antigravity every row, the proving agent's included, and from Claude Code or Codex a row the person changed to Antigravity.
 
 **A review whose row's runner is Antigravity runs from the same prompt** a
 Claude reviewer gets, through the script, which prints the report's path and
@@ -90,9 +90,8 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
 - **It probes as a Claude review does.** The decision script lets a shell
   command outside the repository copy the files git lists into the review's
   own folder in the run folder and run there, so a review makes the copy the
-  brief offers, and the spec and rules reviewer's and `comment-it`'s findings
-  carry their own evidence, as on Claude, unlike on Codex, whose sandbox
-  refuses that copy.
+  brief offers, as on Claude, unlike on Codex, whose sandbox refuses that
+  copy.
 - **The proving agent on Antigravity writes only in a copy**, made, named in
   its prompt and deleted as on Codex ([codex.md](codex.md)). The copy's folder
   is a second workspace folder (`--add-dir`), and the hook lets a file tool
@@ -144,8 +143,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
 ## From Antigravity
 
 An Antigravity caller starts the reviews with `review --caller antigravity`
-and the decision model with `run pick --caller antigravity` (*Briefing the
-fresh agents* in [SKILL.md](SKILL.md)), each on its row; it waits for each,
+(*Briefing the fresh agents* in [SKILL.md](SKILL.md)), each on its row; it waits for each,
 reads the
 report the script saved, and puts the cost line it printed in the result. A
 row the person changed to Claude or Codex runs with `--runner claude` or
