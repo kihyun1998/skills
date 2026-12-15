@@ -429,3 +429,36 @@ were missed by both.
 what the catalog found, and Codex absent: the numbers say where the arms
 differed on these cases, not how they rank in general. An arm of `lens`, the
 refactoring reviewer and one reviewer for the rest was not run.
+
+## `lens`, the refactoring reviewer and one reviewer, the same six cases (2026-12-15)
+
+**The arm.** D: `lens` and the refactoring reviewer, each started as the
+catalog starts it, beside one reviewer given the pilot's merged brief less its
+siblings and re-make items, on Opus 5.5 `high`, then the proving agent. No
+decision model. The cases and the 18 keys are the section above's.
+
+| Case | Keys | A found | C found | D found |
+|---|---|---|---|---|
+| #198 | 2 | 2 | 2 | 2 (K1 `lens`; K2 reviewer) |
+| #148 | 2 | 2 | 2 | 2 (K1 `lens`; K2 reviewer and `lens`) |
+| #166 | 5 | 2 | 0 | 2 (K1, K2 refactoring) |
+| #187 | 4 | 4 | 2 | 4 (K1, K2 reviewer; K3, K4 refactoring) |
+| #182 | 3 | 2, K2 partly | 1 | 3 (K1, K2 refactoring; K3 `lens`) |
+| #139 | 2 | 2 | 1 | 2 (K1 reviewer; K2 refactoring) |
+| | **18** | **14** | **8** | **15** |
+
+| Arm | Input tokens (uncached) | Output tokens | Wall, summed over cases |
+|---|---|---|---|
+| A | 47.7 M (2.56 M) | 763 k | 3,524 s |
+| C | 29.4 M (1.42 M) | 413 k | 2,992 s |
+| D | 34.4 M (1.66 M) | 467 k | 3,168 s |
+
+**What it shows.** D found every key A found, and #182 K2 whole where A's
+refactoring review read it only as a duplication across files, at 0.72 of
+A's input and 0.61 of its output tokens. Its merged reviewer found what A's
+spec and rules, bug and security reviews found between them. #166 K3, K4
+and K5 stayed missed in all three arms.
+
+**What it does not show.** The limits of the section above hold: one run per
+arm per case, keys drawn mostly from what the catalog found, Codex absent.
+That D found one key more than A is within what a second run could move.
