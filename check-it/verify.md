@@ -21,7 +21,7 @@ repository with each covered file as written in the skill:
 path that is not a file in the tree, such as a folder or a function name, so a
 form it cannot match is never read as `none`. A file in both
 puts that skill's check on (1)'s list. Nobody is asked: it is a check, not a
-review, so the decision model does not pick it and nobody removes it (ADR-0102,
+review, so nobody removes it (ADR-0102,
 amended for #105). A skill that covers only some functions of a file
 still counts the file: whether the change reaches a covered function is the
 verify skill's own first step, and the check runs either way. The candidates are
@@ -31,7 +31,7 @@ covers and the commit it was confirmed at (its sync commit) is a verify skill,
 wherever in it it writes them, and one without both is not.
 
 **Running it.** It runs with the rest of (1), before the reviews and the
-benchmark (10), so a check such as TLC, which can take every core, never shares
+benchmark (7), so a check such as TLC, which can take every core, never shares
 the machine with a benchmark that wants it quiet. It runs again with (1) after
 the fixes the person picks. It runs in this session. Follow the verify skill's steps for whether
 the change touches the verified code and for running its command, its tool

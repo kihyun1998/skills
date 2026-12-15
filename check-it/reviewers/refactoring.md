@@ -37,7 +37,7 @@ is a proposal a person may take or leave.
   work added to a startup or a hot path, a long-lived object built from a
   closure that keeps the whole enclosing scope alive where a small object
   holding only the fields it needs would do. Only waste you can see in the code: a
-  slowdown that has to be measured belongs to the benchmark (10), so name the
+  slowdown that has to be measured belongs to the benchmark (7), so name the
   path and leave the number to it.
 - **Is the generality right?** Too general for its one use: a parameter, a hook
   or a layer nothing else needs yet. Or too narrow: the same thing copied with a
@@ -50,12 +50,11 @@ is a proposal a person may take or leave.
 ## What you leave to the others
 
 - Whether the change does what the issue asked, and keeps the rules the
-  repository wrote down: the spec and rules reviewer (5). A structure the
+  repository wrote down: the reviewer (5). A structure the
   repository's records require is not a finding here; the refactoring
   standard is the exception, a proposal it settles against still made and
   marked, as *The repository's standard* says.
-- Correctness bugs: the bug reviewer (6). Security: the security reviewer (7).
-- Comments and lint suppressions: `comment-it` (9).
+- Correctness bugs, security, comments and lint suppressions: the reviewer (5).
 
 ## What each finding carries
 

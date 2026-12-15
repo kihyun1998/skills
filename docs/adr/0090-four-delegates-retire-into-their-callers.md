@@ -16,7 +16,9 @@ steps never borrowed them.
 > **Amended by [ADR-0102](0102-check-it-reviews-are-a-catalog-chosen-per-change.md),
 > for #105.** `security-review` leaves `check-it`'s `requires:` again:
 > `check-it`'s own security reviewer, a fresh agent briefed in
-> `check-it/reviewers/security.md`, asks who could reach a change.
+> `check-it/reviewers/security.md`, asks who could reach a change. Since
+> 2026-12-15 (ADR-0102) that question is an item of `check-it`'s one
+> reviewer, briefed in `check-it/reviewers/reviewer.md`.
 
 The rules that bound now sit where the work happens:
 

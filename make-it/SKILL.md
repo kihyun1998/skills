@@ -154,7 +154,7 @@ and where everything else goes, is written in the repo's guidance files, read as
 [`read-it`'s guidance.md](../read-it/guidance.md) says, or in `CLAUDE.local.md`
 in a repository you contribute to, because comments are
 written on every edit and most edits never pass through here. `grill-the-graph`
-puts it there and `check-it` holds each change to it through `comment-it`.
+puts it there and `check-it`'s reviewer holds each change to it.
 Follow that, not a copy of it — and where it defers to the repository's own
 guidance, that guidance wins over this paragraph's first sentence too.
 

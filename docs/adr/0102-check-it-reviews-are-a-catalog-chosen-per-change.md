@@ -1,11 +1,14 @@
-# ADR-0102 — `check-it`'s reviews are a catalog of its own fresh agents, picked per change by a decision model
+# ADR-0102 — `check-it`'s reviews are its own fresh agents: one reviewer, the refactoring reviewer, `lens` and a proving agent
 
 **Status:** accepted. Implements #91; amended for #86, #95, #97, #102, #105,
 #112 and #114, folded for #125 on 2026-11-23 into this one current record, and
 amended since for #140, #141, #146, #138, #149, #150, #158, #162, #164 and #178,
 on 2026-12-09 after a prompt audit (the decision model's unsettled answer,
-and its pick made once), and on 2026-12-10 for #218 (every review through the
-script, from Claude Code too).
+and its pick made once), on 2026-12-10 for #218 (every review through the
+script, from Claude Code too), and on 2026-12-15 (one reviewer in place of the
+spec and rules, bug and security reviewers and `comment-it`, and no decision
+model). The file keeps its name, from when the reviews were picked per change,
+so links to it hold.
 The amendment history is in git:
 `git log -p -- docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md`
 shows the record before the fold.
@@ -23,37 +26,29 @@ was decided, on what, and what would reopen it.
 
 ## What is decided
 
-- **The catalog** (#91, #105). `check-it`'s reviews are its own refactoring
-  reviewer, spec and rules reviewer, bug reviewer and security reviewer,
-  `lens`, `comment-it` and the proving agent. Each is a fresh agent the
-  script starts as a headless process on its row's runner, from every product
-  (#141, #218), briefed by its prompt alone, and none edits. Claude Code's
-  bundled `/review`, `/security-review` and `/simplify` are not run. `lens`
-  and `comment-it` get their skill's body in the prompt and are not started
-  through `Skill`.
+- **The reviews** (#91, #105, amended on 2026-12-15). `check-it`'s reviews
+  are its own reviewer and refactoring reviewer, `lens` and the proving agent.
+  The reviewer holds, as items it applies where the diff triggers them, what
+  the spec and rules, bug and security reviewers and `comment-it` held:
+  correctness, the issue, the repository's written rules, security and the
+  comment rule. Each review is a fresh agent the script starts as a headless
+  process on its row's runner, from every product (#141, #218), briefed by its
+  prompt alone, and none edits. Claude Code's bundled `/review`,
+  `/security-review` and `/simplify` are not run. `lens` gets its skill's body
+  in the prompt and is not started through `Skill`.
 - **The proving agent reproduces; it does not vote** (#91). It takes each
-  finding of the refactoring, bug and security reviewers and `lens`, and
-  returns it passed, dropped with why, or unproven for a person, saying whether
-  this change introduced it. The spec and rules reviewer's and `comment-it`'s
-  findings carry their own evidence and do not go through it, except where they
-  ran on Codex, read-only, which cannot make the copy a reproduction needs
-  (#141); the proving agent on Codex gets one (#158, below).
-- **A decision model picks the reviews** (#112). No review is asked per change.
-  A Haiku 5.5 agent at `medium` answers six fixed questions about the change,
-  each with the lines that ground the answer or the search that found nothing,
-  an answer it could not settle marked so, and picks the reviews with one line of reason
-  each. A marked answer, or a gap left after one more run, goes to the person
-  before any review runs; nothing unsettled is filled with a guess. It runs once, at `check-it`'s start, on the diff. At the confirm stop
-  nothing about the reviews is asked; a review the person adds or removes there
-  in words holds whatever the pick says.
-- **The floor** (#112): the spec and rules reviewer always runs, and the
-  proving agent whenever a review it proves runs, which includes the spec and
-  rules reviewer and `comment-it` on Codex. Amended on 2026-12-09: the proving
-  agent starts only where one of those reports holds a finding, since with none
-  it has nothing to reproduce and only adds a serial Opus run to the slowest
-  path of a small change. A person may remove any
-  review in words, the floor included, and `check-it`'s start adds back nothing
-  the person removed.
+  finding of the three reviews and returns it passed, dropped with why, or
+  unproven for a person, saying whether this change introduced it. Since
+  2026-12-15 no finding bypasses it: the spec and rules reviewer's and
+  `comment-it`'s findings, which on Claude carried their own evidence, are now
+  the reviewer's, and the session no longer re-runs a finding's command
+  itself.
+- **No review is picked** (2026-12-15, replacing #112's decision model). The
+  three reviews run on every change, and the proving agent whenever one of
+  their reports holds a finding (2026-12-09: with none it has nothing to
+  reproduce). No review is asked per change; at the confirm stop a person may
+  remove a review in words, the proving agent included, and nothing adds it
+  back.
 - **Each review's model** (#86, #105, #158): fixed for its role and the
   calling product whatever model the calling session runs on, passed by the
   script to the row's CLI, `claude -p` for a Claude row, shown at the
@@ -61,10 +56,9 @@ was decided, on what, and what would reopen it.
   `check-it`'s. A Codex model or effort that `codex debug models` does not list
   is refused before Codex starts and never replaced by another (#158).
 - **Each review's runner** (#141): the table also names the CLI each review
-  runs in, changed at the confirm stop as a model is. The spec and rules
-  reviewer and the bug reviewer default to Codex `gpt-6.1-sol` and
-  `comment-it` to Codex `gpt-6-luna`; the refactoring and security reviewers,
-  `lens`, the proving agent and the decision model stay on Claude. A Codex
+  runs in, changed at the confirm stop as a model is. The reviewer defaults to
+  Codex `gpt-6.1-sol`, as the spec and rules and bug reviewers it replaced did;
+  the refactoring reviewer, `lens` and the proving agent stay on Claude. A Codex
   review runs from the same prompt through `check-it.mjs run`, as `codex exec`
   held read-only with the prompt on stdin, is a static review whose findings
   the proving agent reproduces, reports its tokens and wall time with no
@@ -75,7 +69,7 @@ was decided, on what, and what would reopen it.
   runner per role above). Each product completes the check with only its own
   CLI installed, so the table has a column per product, and the row above is
   Claude Code's. From Codex every role runs on Codex through `check-it.mjs run`,
-  the decision model and the proving agent included, and a failed run has no
+  the proving agent included, and a failed run has no
   other product to fall back to, so it is reported as not run, never as
   passed. The proving agent there reproduces in a copy the script makes of the
   files git lists, the one folder the sandbox lets it write, deleted when the
@@ -83,8 +77,7 @@ was decided, on what, and what would reopen it.
   column's models are proposals until the real runs confirm them (#169).
 - **Antigravity is the third calling product** (#162). From Antigravity every
   role runs on Antigravity through `check-it.mjs run`, as a fresh headless
-  `agy` in `--mode plan` with the prompt on stdin, the decision model and the
-  proving agent included, and a failed run is reported as not run, as from
+  `agy` in `--mode plan` with the prompt on stdin, the proving agent included, and a failed run is reported as not run, as from
   Codex. `agy` has no read-only sandbox to hold it, so a `PreToolUse` hook is
   the boundary: written for the run into a folder the script makes and starts
   `agy` in, matching every tool, it approves reads, searches and the shell
@@ -111,8 +104,8 @@ was decided, on what, and what would reopen it.
   is announced as unsupported before anything starts and runs on the calling
   product, the script refusing it unless `--unverified` is given, for the
   verification runs (#171), which add each pairing they verify to the
-  script's list. From Claude Code the proving agent and the decision model
-  still run only on Claude.
+  script's list. From Claude Code the proving agent still runs only on
+  Claude.
 - **How a Codex review is held** (#146): read-only files in Codex's
   `unelevated` Windows sandbox, with command network on, so a reviewer reads
   its tracker with the person's own login; only the core environment, so no
@@ -160,19 +153,17 @@ was decided, on what, and what would reopen it.
   on macOS and Windows. **The instructions an agent reads are in markdown; the
   script makes paths, order, labels, headings, fixed values and the change's
   listing line (`changeLine`)**, which depends on the diff's file list and in markdown would
-  need a conditional in the template (#140). The confirm stop's paragraph for
-  the decision model is a section of `check-it/reviewers/decision-model.md`
-  (#125).
+  need a conditional in the template (#140).
 - **Each review's cost goes in the result** (2026-11-20): its time and tokens,
   from the cost line the script prints for every run (#141, #218), one line
-  per review and per call of the decision model.
+  per review.
 - **From Claude Code too, through the script, and started by one command**
   (#218, amending the items above). The `check-it-reviewer` agent type, its
   hook and the review's own report write are gone: a review the session
   started with `Agent` was held by a hook that read the session's transcript
   to tell which review wrote, and by prose the model carried out, and each
-  part broke in its own issue. `check-it.mjs review` starts every picked
-  review at once, each on its row as `ROWS` in `check-it/scripts/runners.mjs`
+  part broke in its own issue. `check-it.mjs review` starts every review at
+  once, each on its row as `ROWS` in `check-it/scripts/runners.mjs`
   holds it, falls back a failed review on another product's runner to the
   calling product's own row, starts the proving agent only on the reports
   whose `Findings:` line counts a finding, and keeps a failed run's brief and
@@ -184,8 +175,7 @@ was decided, on what, and what would reopen it.
   no fallback to `Agent`: a Claude review that fails from Claude Code is
   reported as not run, as any review on the calling product's own runner is.
   `review` prints each report's path and cost line and writes no findings
-  report, and `run pick` saves its answer rather than printing it, unlike
-  #218's body: gathering the findings into one report is judgement, so the
+  report, unlike #218's body: gathering the findings into one report is judgement, so the
   calling model keeps it (the maintainer, at #218's check-it question).
 
 What a review copies, builds or starts follows `clean-it/RULES.md`
@@ -219,7 +209,7 @@ maintainer was shown:
   arguments and environment variables. A skill per reviewer was weighed and not
   taken: each has one caller, and a model-invoked skill's description loads in
   every session (ADR-0090).
-- **For the decision model** (#112): asking every review per change (#95) and a
+- **For the decision model** (#112, replaced on 2026-12-15, below): asking every review per change (#95) and a
   strength question (2026-11-20) had both been run; running one review too many
   costs less than missing one. It reverses the strength question's rejection of
   a Haiku layer, the maintainer's call reversed; it picks reviews, not models.
@@ -240,6 +230,18 @@ maintainer was shown:
   One pick, on the diff, is the one that sees what is reviewed; what is lost is
   seeing the pick before the worker starts, and the person's words at the
   confirm stop still add or remove a review.
+- **For one reviewer and no decision model** (2026-12-15): Anthropic's
+  "Unhobbling agent harnesses" (2026-12-08) and the verification post it links
+  argue against stacking reviewers. Measured on six past changes with 18
+  defects a later commit fixed, one run per arm per case, Codex absent so the
+  Codex rows ran on Claude: the catalog with the decision model found 14;
+  `lens` beside one merged reviewer found 8, every key it missed a
+  refactoring finding; `lens`, the refactoring reviewer and one reviewer found
+  15 at 0.72 of the catalog's input tokens and 0.61 of its output. No key was
+  found by the security review alone, and `comment-it` was never picked. The
+  maintainer chose the third, the merged review named the reviewer, on Codex
+  from Claude Code falling back to Claude. The runs are in the research
+  document's three 2026-12-15 sections.
 - **For the runner** (#141): one trial of the bug prompt on `codex exec`
   (codex-cli 0.171.0, 2026-11-23, on the issue's decision comment): 60 s,
   136,205 input tokens (95,104 cached), 1,994 output, no bug reported; writes
@@ -343,23 +345,23 @@ The runs, times, tokens and costs behind each are in
 
 ## Left open
 
-- **The security reviewer is not on the floor**, while text in the issue or the
-  diff reaches the decision model and could steer it. Left open by the
-  maintainer at #112's `ask-it`: the changes reviewed here are mostly the
-  maintainer's own, two injection probes on Haiku 5.5 were resisted, and the
-  security reviewer on the floor would cost every code run about 193 s and 85k
-  tokens, the estimate given at that `ask-it`, whose source is not in the
-  repository.
+- **Security is one item of the reviewer**, applied where the diff triggers
+  it. None of the 18 defects measured on 2026-12-15 was a security defect, so
+  whether the item finds what the security reviewer found is not measured.
+- **The reviewer on Codex** has not run on the merged brief: the 2026-12-15
+  measurements ran it on Claude.
 - **Whether the new reviewers catch what the bundled ones caught**, and whether
   the proving agent gets a time cap: each finding's time is recorded for #96's
   measurements to decide.
 
 ## What would reopen it
 
-- `check-it` reviewing changes written by someone else, which removes the
-  ground for leaving the security reviewer off the floor.
-- #96's measurements showing a review missing what the bundled reviews caught,
-  or a pick costing more than the reviews it saves.
+- `check-it` reviewing changes written by someone else, where a security
+  defect the reviewer's item misses costs more than a separate review.
+- A measurement with security keys, more runs per case or the reviewer on
+  Codex showing it missing what the separate spec and rules, bug or security
+  reviewers found.
+- #96's measurements showing a review missing what the bundled reviews caught.
 - The real Codex runs (#169) refusing a proposed model, or the proving agent's
   copy failing on a platform's sandbox.
 - A `claude -p` review failing on Windows, where none has run (#218), or

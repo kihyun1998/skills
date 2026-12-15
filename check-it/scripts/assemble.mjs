@@ -21,14 +21,10 @@ const fail = (message) => {
 export const SKILLS = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
 export const REVIEWS = {
-  refactoring: { file: 'reviewers/refactoring.md', proved: 'always' },
-  'spec-rules': { file: 'reviewers/spec-rules.md', proved: 'on codex' },
-  bug: { file: 'reviewers/bug.md', proved: 'always' },
-  security: { file: 'reviewers/security.md', proved: 'always' },
-  lens: { skill: 'lens', file: 'reviewers/lens.md', drop: 'A second reader', options: true, proved: 'always' },
-  'comment-it': { skill: 'comment-it', file: 'reviewers/comment-it.md', proved: 'on codex' },
+  reviewer: { file: 'reviewers/reviewer.md', proved: true },
+  refactoring: { file: 'reviewers/refactoring.md', proved: true },
+  lens: { skill: 'lens', file: 'reviewers/lens.md', drop: 'A second reader', options: true, proved: true },
   proving: { file: 'reviewers/proving.md', findings: true, copy: 'reviewers/proving-copy.md' },
-  pick: { file: 'reviewers/decision-model.md' },
 };
 
 export const REPORTS = [...Object.keys(REVIEWS), 'verify', 'findings', 'change', 'issue'];
@@ -122,9 +118,9 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 or failed on <product>'s own runner, is printed as not run:. Then,
                                 unless --without-proving, where a report's Findings: line counts any
                                 finding, or it has none, proving runs on those reports; otherwise it prints
-                                proving: not needed. proving and pick are not named here: pick runs
-                                with run pick. Prints each report: and cost: line run prints
-  rows --caller <product>       the runner, model and effort each review and pick run on from <product>,
+                                proving: not needed. proving is not named here. Prints each report:
+                                and cost: line run prints
+  rows --caller <product>       the runner, model and effort each review and proving run on from <product>,
                                 and where a row falls back to
   run <review> --caller <product> [--runner <runner> --model <model> [--effort <effort>]] [--unverified] --issue <issue> [--issue-file <file>] --run-folder <dir> --ledger <file> [--findings <report> ...] [--change <file>] [--sheet <run sheet> [--child <issue>]]
                                 runs the review as a headless process from a prompt file written as prompt

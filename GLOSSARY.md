@@ -265,38 +265,22 @@ the grades are.
 _Avoid_: Verdict (the Acceptance Gate's term)
 
 **Reviewer** (thegraph):
-The spec and rules reviewer, the fresh agent [`check-it`](check-it/) starts on
-every change, on the **Review floor**, unless the person removes it at the confirm stop. It reads the whole diff, the issue and the repository's records, and
-answers apart whether the change does what the issue asked and whether it holds up
-against what the repository wrote down. Its brief is
-[`check-it/reviewers/spec-rules.md`](check-it/reviewers/spec-rules.md)
-([ADR-0095](docs/adr/0095-check-it-reviews-in-a-fresh-agent.md),
-[ADR-0102](docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md)).
-Who could reach the change is the **Security reviewer**'s question, and whether
-it is built well for maintaining is the **Refactoring reviewer**'s, not its.
-_Avoid_: review agent (see the Acceptance Gate)
-
-**Bug reviewer** (thegraph):
-The fresh agent [`check-it`](check-it/) starts for correctness bugs in whatever
-the change makes run: code, scripts, configuration, and commands written in
-documents. Its brief is [`check-it/reviewers/bug.md`](check-it/reviewers/bug.md);
-it edits nothing, and the **Proving agent** reproduces its findings. It runs
-where the **Decision model** picks it
-([ADR-0102](docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md), #105, #112).
-_Avoid_: `/review` (the command bundled with Claude Code that `check-it` ran
-before #105, which also reported rules and cleanups)
-
-**Security reviewer** (thegraph):
-The fresh agent [`check-it`](check-it/) starts for security defects where
-untrusted input reaches what the change makes run, or where it handles
-authentication, permissions or secrets; commands in documents included. Its
-brief is [`check-it/reviewers/security.md`](check-it/reviewers/security.md),
-which names who controls each input rather than which channel carries it; it
-edits nothing, and the **Proving agent** reproduces its findings. It runs where
-the **Decision model** picks it
-([ADR-0102](docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md), #105, #112).
-_Avoid_: `/security-review` (the bundled command `check-it` ran before #105,
-which read only commits and no markdown)
+The fresh agent [`check-it`](check-it/) starts on every change, unless the
+person removes it at the confirm stop. It reads the whole diff, the issue and
+the repository's records, and goes through five items, each applied where the
+diff triggers it: correctness, whether the change does what the issue asked,
+whether it keeps what the repository wrote down, security where untrusted
+input reaches it or it handles authentication, permissions or secrets, and the
+comment rule where it adds or changes a comment or suppression. Its brief is
+[`check-it/reviewers/reviewer.md`](check-it/reviewers/reviewer.md); it edits
+nothing, and the **Proving agent** reproduces its findings
+([ADR-0102](docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md),
+amended on 2026-12-15). What the change left out against its siblings is
+`lens`'s, and whether it re-makes what exists or is built well for maintaining
+is the **Refactoring reviewer**'s, not its.
+_Avoid_: review agent (see the Acceptance Gate); spec and rules reviewer, bug
+reviewer, security reviewer (the separate reviews it replaced); `/review` and
+`/security-review` (the bundled commands `check-it` ran before #105)
 
 **Refactoring reviewer** (thegraph):
 The fresh agent [`check-it`](check-it/) starts to ask whether the change re-makes
@@ -304,9 +288,9 @@ what the repository has, could be simpler, wastes visible work, is too general o
 too narrow, or is hard to maintain. Each finding gives a file, a line and its
 cost. Its brief is
 [`check-it/reviewers/refactoring.md`](check-it/reviewers/refactoring.md); it
-edits nothing, and the **Proving agent** reproduces its findings. It runs where
-the **Decision model** picks it
-([ADR-0102](docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md), #105, #112).
+edits nothing, and the **Proving agent** reproduces its findings. It runs on
+every change, unless the person removes it at the confirm stop
+([ADR-0102](docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md), #105).
 It reads the **Refactoring standard** and marks a proposal the standard settles
 against rather than leaving it out (#150).
 _Avoid_: design reviewer (read as a review of a screen); `/simplify` (the
@@ -321,35 +305,11 @@ accepted at `check-it`'s question, and the **Refactoring reviewer** reads it
 
 **Proving agent** (thegraph):
 The fresh agent [`check-it`](check-it/) starts last of its reviews. It reproduces
-each finding of the **Refactoring reviewer**, the **Bug reviewer**, the **Security reviewer** and `lens`, and returns each as
+each finding of the **Refactoring reviewer**, the **Reviewer** and `lens`, and returns each as
 *passed*, *dropped* with why, or *unproven* for a person where no run here can
 show it. Its brief is
 [`check-it/reviewers/proving.md`](check-it/reviewers/proving.md) ([ADR-0102](docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md)).
 _Avoid_: finding vote (the name before it was decided to reproduce rather than vote)
-
-**Decision model** (thegraph):
-The fresh agent [`check-it`](check-it/) starts to pick its reviews, on Haiku 5.5 from
-Claude Code and on Codex from Codex (#158). It
-answers six fixed questions about the change, each with the lines that ground the
-answer and an answer it could not settle marked so and put to the person
-before the reviews run, then picks the reviews with one line of
-reason each, from
-[`check-it/reviewers/decision-model.md`](check-it/reviewers/decision-model.md).
-It runs once, at `check-it`'s start, on the real diff; a review the person
-added or removed in words at the confirm stop holds whatever it picks. The
-**Review floor** is added to its pick
-([ADR-0102](docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md),
-#112).
-_Avoid_: default review, offered review (the per-change choice before #112)
-
-**Review floor** (thegraph):
-The reviews that run whatever the **Decision model** picks: the reviewer always,
-and the **Proving agent** whenever the report of a review it proves holds a
-finding: the refactoring, bug or security reviewer's or `lens`'s, and the
-reviewer's or `comment-it`'s on Codex. With no finding to reproduce it does not
-start. A person can still remove one in words at the confirm stop;
-`check-it`'s start does not add it back, and reports it removed by the person
-(#112).
 
 **Brief** (thegraph):
 The three kinds of thing `lens` needs, named in
@@ -678,7 +638,7 @@ nothing else (ADR-0103).
   |---|---|
   | [`read-it`](read-it/) | `firsthand` (`spine` absorbed, ADR-0090) |
   | [`make-it`](make-it/) | `ki-tdd` (`redden` absorbed, ADR-0090); `design-it` for a new screen (ADR-0097); `encode-it` for a check-adding change (#80); `ki-writing-for-agents` for a skill, an agent definition or an instruction file |
-  | [`check-it`](check-it/) | `lens`, `sweep`, `comment-it` (#75); its own refactoring, bug and security reviewers, each a fresh agent (ADR-0102, #105) (`bare` and `boundary` absorbed, ADR-0090; `assay` and `silt` absorbed, ADR-0092; the spec and rules reviewer and the proving agent, ADR-0095, ADR-0102) |
+  | [`check-it`](check-it/) | `lens`, `sweep` (#75); its own reviewer and refactoring reviewer, each a fresh agent (ADR-0102, #105; the reviewer holds what its spec and rules, bug and security reviewers and `comment-it` held, ADR-0102 amended on 2026-12-15) (`bare` and `boundary` absorbed, ADR-0090; `assay` and `silt` absorbed, ADR-0092; the proving agent, ADR-0095, ADR-0102) |
   | [`ask-it`](ask-it/) | — (`envelope` and `byartifact` were absorbed, ADR-0089) |
 
   The seam is the same every time: **a method governs work of its kind anywhere;

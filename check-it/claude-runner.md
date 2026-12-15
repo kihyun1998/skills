@@ -1,6 +1,6 @@
 # check-it — a review on Claude
 
-Read this where a review's row names Claude as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Claude Code every row but those that name Codex, the decision model's and the proving agent's included, and from Codex or Antigravity a row the person changed to Claude.
+Read this where a review's row names Claude as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Claude Code every row but the one that names Codex, the proving agent's included, and from Codex or Antigravity a row the person changed to Claude.
 
 **A review whose row's runner is Claude runs through the script**, from
 every product (#218), which prints the report's path and its cost line;
@@ -67,9 +67,8 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   `--issue-file`, as for any review.
 - **It probes in a copy.** The hook lets a shell
   command outside the repository copy the files git lists into the review's
-  own folder in the run folder and run there, so the spec and rules
-  reviewer's and `comment-it`'s findings carry their own evidence, unlike on
-  Codex. It has no file-writing tool, so it
+  own folder in the run folder and run there, so a review makes the copy the
+  brief offers, unlike on Codex. It has no file-writing tool, so it
   writes its probes with the shell.
 - **The proving agent on Claude writes only in a copy**, made, named in its
   prompt and deleted as on Codex ([codex.md](codex.md)). For it `--tools`

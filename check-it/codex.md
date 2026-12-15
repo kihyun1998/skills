@@ -1,6 +1,6 @@
 # check-it — a review on Codex
 
-Read this where a review's row names Codex as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Claude Code the rows that say so, from Codex every row, the decision model's and the proving agent's included, and from Antigravity a row the person changed to Codex.
+Read this where a review's row names Codex as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Claude Code the rows that say so, from Codex every row, the proving agent's included, and from Antigravity a row the person changed to Codex.
 
 **A review whose row's runner is Codex runs from the same prompt** a Claude
 reviewer gets, through the script, which prints the report's path and its cost
@@ -76,9 +76,8 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   `--issue-file`, as for a Claude review (*Briefing the fresh agents* in
   [SKILL.md](SKILL.md)).
 - **It is a static review.** It cannot make the copy the brief offers for a
-  probe, so every finding of a review run on Codex goes to the proving agent
-  (11), the spec and rules reviewer's and `comment-it`'s included, which on
-  Claude carry their own evidence (#141).
+  probe, so its findings reach the proving agent (8) without a reproduction
+  of their own (#141).
 - **The proving agent on Codex is the one review that writes, and only in a
   copy** (#158). Before Codex starts, the script copies the files `git
   ls-files -co --exclude-standard` lists to `<run folder>/proving/tree`, with
@@ -136,9 +135,8 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
 
 ## From Codex
 
-A Codex caller starts the reviews with `review --caller codex` and the
-decision model with `run pick --caller codex` (*Briefing the fresh agents* in
-[SKILL.md](SKILL.md)), each on its row; it waits for each, reads the report
+A Codex caller starts the reviews with `review --caller codex` (*Briefing
+the fresh agents* in [SKILL.md](SKILL.md)), each on its row; it waits for each, reads the report
 the script saved, and puts the cost line it printed in the result. A row the
 person changed to Claude or Antigravity runs with `--runner claude` or
 `--runner agy` ([claude-runner.md](claude-runner.md),

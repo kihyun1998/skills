@@ -35,7 +35,7 @@ writeFileSync(join(repo, 'src', 'new file.c'), 'int fresh;\n');
 const top = resolve(git(repo, 'rev-parse', '--show-toplevel').trim());
 const runFolder = join(scratch, 'run');
 mkdirSync(runFolder);
-writeFileSync(join(scratch, 'run.bug.md'), 'BUG FINDING ONE\n');
+writeFileSync(join(scratch, 'run.reviewer.md'), 'BUG FINDING ONE\n');
 
 const call = (entry, args, cwd = repo, env = process.env) =>
   spawnSync(process.execPath, [join(entry, 'check-it.mjs'), ...args], { cwd, encoding: 'utf8', windowsHide: true, env });
@@ -64,7 +64,7 @@ for (const [name, entry] of [['directly', here], ['through a link', linked]]) {
 
   test(`every review's prompt assembles from the real skill files when run ${name}`, () => {
     for (const review of Object.keys(REVIEWS)) {
-      const extra = review === 'proving' ? ['--findings', join(scratch, 'run.bug.md')] : [];
+      const extra = review === 'proving' ? ['--findings', join(scratch, 'run.reviewer.md')] : [];
       const text = promptOf(call(entry, ['prompt', review, ...brief, ...extra]), review);
       assert.match(text, /^# How you work\n/, review);
       assert.doesNotMatch(text, /Read when `check-it`|`check-it`'s script puts this first/, review);
@@ -82,14 +82,10 @@ for (const [name, entry] of [['directly', here], ['through a link', linked]]) {
     assert.doesNotMatch(text, /^name: lens$/m);
   });
 
-  test(`the decision model's prompt names its role when run ${name}`, () => {
-    const text = promptOf(call(entry, ['prompt', 'pick', ...brief]), 'pick');
-    assert.match(text, /^\*\*You are the decision model\.\*\*/m);
-  });
 
   test(`two prompts of one run, through the real script, are two files whose end lines differ, when run ${name}`, () => {
-    const one = promptOf(call(entry, ['prompt', 'bug', ...brief]), 'bug');
-    const two = promptOf(call(entry, ['prompt', 'bug', ...brief]), 'bug');
+    const one = promptOf(call(entry, ['prompt', 'reviewer', ...brief]), 'reviewer');
+    const two = promptOf(call(entry, ['prompt', 'reviewer', ...brief]), 'reviewer');
     const last = (t) => t.trimEnd().split('\n').at(-1);
     assert.notEqual(last(one), last(two));
     const masked = (t) => t.replaceAll(last(t).slice(-16), '<token>');
@@ -567,8 +563,8 @@ function fakeCodex(name, script) {
   return { ...process.env, PATH: `${bin}${delimiter}${process.env.PATH}` };
 }
 
-const runBug = (env) => call(here, ['run', 'bug', '--caller', 'claude', '--runner', 'codex', '--model', 'gpt-x', ...brief], repo, env);
-const bugReport = join(runFolder, 'check-it.bug.md');
+const runBug = (env) => call(here, ['run', 'reviewer', '--caller', 'claude', '--runner', 'codex', '--model', 'gpt-x', ...brief], repo, env);
+const bugReport = join(runFolder, 'check-it.reviewer.md');
 
 test('run, through the real script, hands a codex found on PATH the prompt on stdin and saves its report', (t) => {
   t.after(() => rmSync(bugReport, { force: true }));
@@ -580,12 +576,12 @@ fs.writeFileSync(args[args.indexOf('-o') + 1], 'SAW ' + (input.startsWith('# How
 console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1234, cached_input_tokens: 0, output_tokens: 5 } }));`);
   const r = runBug(env);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /cost: bug on Codex gpt-x: \d+ s, 1,234 input tokens \(0 cached\), 5 output tokens/);
+  assert.match(r.stdout, /cost: reviewer on Codex gpt-x: \d+ s, 1,234 input tokens \(0 cached\), 5 output tokens/);
   const [saw, end] = readFileSync(bugReport, 'utf8').split('\n');
   assert.equal(saw, `SAW the prompt in ${top}`);
-  const token = /^End of this brief: check-it\.bug\.([0-9a-f]{16})$/.exec(end)?.[1];
+  const token = /^End of this brief: check-it\.reviewer\.([0-9a-f]{16})$/.exec(end)?.[1];
   assert.ok(token, end);
-  const sent = readFileSync(join(runFolder, `check-it.bug.${token}.prompt.md`), 'utf8');
+  const sent = readFileSync(join(runFolder, `check-it.reviewer.${token}.prompt.md`), 'utf8');
   assert.equal(sent.trimEnd().split('\n').at(-1), end);
   assert.doesNotMatch(sent, /report's path/, 'a prompt run hands names no report path, since run saves the report');
 });
@@ -599,7 +595,7 @@ fs.writeFileSync(args[args.indexOf('-o') + 1], 'A REPORT THAT READ THE START ONL
 console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1 } }));`);
   const r = runBug(env);
   assert.equal(r.status, 4, r.stderr);
-  assert.match(r.stderr, /^check-it: Codex's report on bug does not quote its brief's end line, `End of this brief: check-it\.bug\.[0-9a-f]{16}`, so the review did not read its brief .*check-it\.bug\.[0-9a-f]{16}\.prompt\.md to its end\. /);
+  assert.match(r.stderr, /^check-it: Codex's report on reviewer does not quote its brief's end line, `End of this brief: check-it\.reviewer\.[0-9a-f]{16}`, so the review did not read its brief .*check-it\.reviewer\.[0-9a-f]{16}\.prompt\.md to its end\. /);
   assert.ok(!existsSync(bugReport));
   assert.ok(!existsSync(`${bugReport}.part`));
 });
@@ -638,7 +634,7 @@ const quote = fs.readFileSync(0, 'utf8').trimEnd().split('\\n').at(-1);
 fs.writeFileSync(args[args.indexOf('-o') + 1], JSON.stringify({ quote, seen, git: fs.existsSync(path.join(tree, '.git')), moved: fs.existsSync(path.join(tree, 'src/moved.c')), writable, effort: args[args.indexOf('-m') + 3], du }));
 console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 9, cached_input_tokens: 0, output_tokens: 1 } }));`);
   const before = existsSync(ledger) ? readFileSync(ledger, 'utf8') : '';
-  const r = call(here, ['run', 'proving', '--caller', 'codex', '--runner', 'codex', '--model', 'gpt-x', '--effort', 'high', ...brief, '--findings', join(scratch, 'run.bug.md')], repo, env);
+  const r = call(here, ['run', 'proving', '--caller', 'codex', '--runner', 'codex', '--model', 'gpt-x', '--effort', 'high', ...brief, '--findings', join(scratch, 'run.reviewer.md')], repo, env);
   assert.equal(r.status, 0, r.stderr);
   const { du, quote, ...seen } = JSON.parse(readFileSync(report, 'utf8'));
   assert.match(quote, /^End of this brief: check-it\.proving\.[0-9a-f]{16}$/);
@@ -668,7 +664,7 @@ function fakeAgy(name, script) {
 test('run from Antigravity, through the real script, starts agy in a hook folder whose deny hook refuses a write and a model run, and saves the response as the report (test double for agy)', { skip: process.platform === 'win32' && 'the agy test double is a POSIX script; agy is agy.exe on Windows' }, (t) => {
   t.after(() => rmSync(bugReport, { force: true }));
   const ledger = join(scratch, 'run.made.md');
-  const folder = join(runFolder, 'check-it.bug.agy');
+  const folder = join(runFolder, 'check-it.reviewer.agy');
   const env = fakeAgy('ok', `
 const fs = require('node:fs');
 const { execSync } = require('node:child_process');
@@ -687,31 +683,31 @@ const decisions = {
 const report = JSON.stringify({ quote, cwd: process.cwd(), mode: args[args.indexOf('--mode') + 1], matcher: hooks.matcher, prompt: sent.event === 'user' && sent.message.content.startsWith('# How you work'), repo, decisions });
 console.log(JSON.stringify({ event: 'result', result: { status: 'SUCCESS', response: report, usage: { input_tokens: 1234, output_tokens: 5, cache_read_tokens: 34 } } }));`);
   const before = existsSync(ledger) ? readFileSync(ledger, 'utf8') : '';
-  const r = call(here, ['run', 'bug', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-x-high', ...brief], repo, env);
+  const r = call(here, ['run', 'reviewer', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-x-high', ...brief], repo, env);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /cost: bug on Antigravity gemini-x-high: \d+ s, 1,234 input tokens \(34 cached\), 5 output tokens/);
+  assert.match(r.stdout, /cost: reviewer on Antigravity gemini-x-high: \d+ s, 1,234 input tokens \(34 cached\), 5 output tokens/);
   const { quote, ...seen } = JSON.parse(readFileSync(bugReport, 'utf8'));
-  assert.match(quote, /^End of this brief: check-it\.bug\.[0-9a-f]{16}$/);
+  assert.match(quote, /^End of this brief: check-it\.reviewer\.[0-9a-f]{16}$/);
   assert.deepEqual(seen, {
     cwd: folder, mode: 'plan', matcher: '*', prompt: true, repo: top,
     decisions: { write: 'deny', model: 'deny', hookRewrite: 'deny', read: 'auto_approve' },
   });
   assert.ok(!existsSync(folder));
   const added = readFileSync(ledger, 'utf8').slice(before.length).split('\n').filter((l) => l !== '');
-  assert.equal(added[0], `${folder} | check-it run bug | hook folder | step end`);
-  assert.match(added[1], /check-it\.bug\.agy \| deleted, /);
+  assert.equal(added[0], `${folder} | check-it run reviewer | hook folder | step end`);
+  assert.match(added[1], /check-it\.reviewer\.agy \| deleted, /);
 });
 
 test('run from Antigravity, through the real script, reports a run that ends without SUCCESS as not run and saves nothing (test double for agy)', { skip: process.platform === 'win32' && 'the agy test double is a POSIX script; agy is agy.exe on Windows' }, () => {
   const env = fakeAgy('waiting', `
 console.log(JSON.stringify({ event: 'result', result: { status: 'WAITING', response: 'Implementation Plan: ...', usage: { input_tokens: 1, output_tokens: 1 } } }));`);
-  const r = call(here, ['run', 'bug', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-x-high', ...brief], repo, env);
+  const r = call(here, ['run', 'reviewer', '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-x-high', ...brief], repo, env);
   assert.equal(r.status, 4, r.stderr);
-  const kept = /^check-it: Antigravity exited 0 on bug but gave no report \(status WAITING\)\. Its brief and output are kept in (\S+)\. Antigravity has no other product to fall back to, so bug did not run\n$/.exec(r.stderr);
+  const kept = /^check-it: Antigravity exited 0 on reviewer but gave no report \(status WAITING\)\. Its brief and output are kept in (\S+)\. Antigravity has no other product to fall back to, so reviewer did not run\n$/.exec(r.stderr);
   assert.ok(kept, r.stderr);
   assert.match(readFileSync(join(kept[1], 'output.txt'), 'utf8'), /WAITING/);
   assert.ok(!existsSync(bugReport));
-  assert.ok(!existsSync(join(runFolder, 'check-it.bug.agy')));
+  assert.ok(!existsSync(join(runFolder, 'check-it.reviewer.agy')));
 });
 
 const gitDir = (process.env.PATH ?? '').split(delimiter).find((d) => d !== '' && existsSync(join(d, 'git')));
@@ -768,13 +764,13 @@ test('each of the six caller and other-product pairings, through the real script
   for (const [caller, runner] of [['claude', 'codex'], ['claude', 'agy'], ['codex', 'claude'], ['codex', 'agy'], ['antigravity', 'claude'], ['antigravity', 'codex']]) {
     const name = `${caller} -> ${runner}`;
     const unverified = caller === 'claude' && runner === 'codex' ? [] : ['--unverified'];
-    const args = ['run', 'bug', '--caller', caller, '--runner', runner, ...STAND_INS[runner].model, ...unverified, ...brief];
-    const fallBack = `bug falls back to ${ON_OWN[caller]} in check-it's table\n`;
+    const args = ['run', 'reviewer', '--caller', caller, '--runner', runner, ...STAND_INS[runner].model, ...unverified, ...brief];
+    const fallBack = `reviewer falls back to ${ON_OWN[caller]} in check-it's table\n`;
 
     const present = call(here, args, repo, standIn(runner, 'present'));
     assert.equal(present.status, 0, `${name}: ${present.stderr}`);
-    assert.match(present.stdout, new RegExp(`^report: .*\\ncost: bug on ${STAND_INS[runner].ran.replace(/[()]/g, '\\$&')}: \\d+ s, `), name);
-    assert.match(readFileSync(bugReport, 'utf8'), /^PAIR REPORT End of this brief: check-it\.bug\.[0-9a-f]{16}$/, name);
+    assert.match(present.stdout, new RegExp(`^report: .*\\ncost: reviewer on ${STAND_INS[runner].ran.replace(/[()]/g, '\\$&')}: \\d+ s, `), name);
+    assert.match(readFileSync(bugReport, 'utf8'), /^PAIR REPORT End of this brief: check-it\.reviewer\.[0-9a-f]{16}$/, name);
     rmSync(bugReport);
 
     for (const state of ['absent', 'failing']) {
@@ -800,11 +796,11 @@ test('review from Claude Code, through the real script, runs its reviews as proc
   t.after(() => rmSync(lensReport, { force: true }));
   const env = standIn('claude', 'review', `${READ_END}
 console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'FINE\\nFindings: 0\\n' + end, modelUsage: { 'claude-x': { inputTokens: 10, outputTokens: 2 } } }));`);
-  const r = call(here, ['review', 'bug', 'lens', '--caller', 'claude', ...brief], repo, env);
+  const r = call(here, ['review', 'reviewer', 'lens', '--caller', 'claude', ...brief], repo, env);
   assert.equal(r.status, 0, r.stderr);
-  assert.match(r.stdout, /^fell back: bug from codex: .*so bug did not run on Codex\. /m);
-  assert.match(r.stdout, new RegExp(`^report: bug ${bugReport.replace(/[.\\]/g, '\\$&')}$`, 'm'));
-  assert.match(r.stdout, /^cost: bug on Claude opus high \(ran as claude-x\): \d+ s, /m);
+  assert.match(r.stdout, /^fell back: reviewer from codex: .*so reviewer did not run on Codex\. /m);
+  assert.match(r.stdout, new RegExp(`^report: reviewer ${bugReport.replace(/[.\\]/g, '\\$&')}$`, 'm'));
+  assert.match(r.stdout, /^cost: reviewer on Claude opus high \(ran as claude-x\): \d+ s, /m);
   assert.match(r.stdout, /^cost: lens on Claude opus high \(ran as claude-x\): /m);
   assert.match(r.stdout, /^proving: not needed, no finding to reproduce in /m);
   assert.match(readFileSync(lensReport, 'utf8'), /Findings: 0/);
@@ -841,7 +837,7 @@ const decisions = {
 const tools = args[args.indexOf('--tools') + 1];
 const allowed = args.slice(args.indexOf('--allowedTools') + 1, args.indexOf('--disallowedTools'));
 console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: JSON.stringify({ quote, decisions, tools, allowed, copy, linked: copy !== real }), modelUsage: { 'claude-x': { inputTokens: 9, outputTokens: 1 } } }));`);
-  const r = call(here, ['run', 'proving', '--caller', 'codex', '--runner', 'claude', '--model', 'opus', '--unverified', '--issue', 'owner/repo#7', '--run-folder', link, '--ledger', join(scratch, 'run.made.md'), '--findings', join(scratch, 'run.bug.md')], repo, env);
+  const r = call(here, ['run', 'proving', '--caller', 'codex', '--runner', 'claude', '--model', 'opus', '--unverified', '--issue', 'owner/repo#7', '--run-folder', link, '--ledger', join(scratch, 'run.made.md'), '--findings', join(scratch, 'run.reviewer.md')], repo, env);
   assert.equal(r.status, 0, r.stderr);
   const seen = JSON.parse(readFileSync(report, 'utf8'));
   assert.match(seen.quote, /^End of this brief: check-it\.proving\.[0-9a-f]{16}$/);

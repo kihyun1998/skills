@@ -185,8 +185,8 @@ outside Plan mode as numbered plain-text questions that end the turn. The
 question tool takes
 at most four questions a call: the reading goes first, then the conductor's model where it is asked, then the children's models
 in order, then the permission mode, in as many calls as that
-takes. The reviews are not a question at all: `check-it` picks them in the
-worker (below). The worker runs on what the person's
+takes. The reviews are not a question at all: `check-it` runs every one in
+the worker (below). The worker runs on what the person's
 answers leave standing. Any other model or effort runs only where the person names
 it.
 
@@ -220,14 +220,14 @@ keep-as-tab and close controls.
 **`check-it`'s table of each review's runner and model goes before the
 reading question** (*Each review's runner and model*), with what that section
 says about changing a row, a runner changed in the same words as a model.
-Which reviews run is picked at `check-it`'s start in the worker, from the diff
-(its *Choosing the reviews*): nothing about the reviews is asked here, and
-the person may name reviews to add or remove in their answer. What they named
+Every review runs in the worker (`check-it`'s *Choosing the reviews*):
+nothing about the reviews is asked here, and the person may name reviews to
+remove in their answer. What they named
 goes into that worker's brief, and so does the path of the issue's text this
 session writes then (`….<slug>.issue.md`).
 
 Check `confirm` on the sheet with what it changed written under it, the
-permission mode, each review the person added or removed in words for each
+permission mode, each review the person removed in words for each
 issue, and any review runner or model changed included.
 
 ### 3. Follow the route
@@ -441,7 +441,7 @@ What the earlier workers changed that bears on this: <or "nothing">
 Corrections received so far in this run, which hold for this work too: <each with whether it was a repeat, or "none">
 Earlier attempts at this issue: <or "none": what each tried and why it fell short>
 Left in the tree for you: <or "nothing": the files the person handed over>
-Reviews the person named at the confirm stop: <each review the person added or removed in words, or "none"; check-it picks the rest at its start, from the diff>
+Reviews the person removed at the confirm stop: <each review the person removed in words, or "none"; check-it runs the rest>
 Review runners and models changed at the confirm stop: <each row of check-it's runner and model table the person changed, its runner or its model, or "none">
 Issue file: <its ….<slug>.issue.md>, the issue's body and decision comments; give it to every check-it prompt and run call as --issue-file
 Report file: <its report file>
@@ -456,7 +456,7 @@ Read these sections of thegraph and hold them for this work: The signals that do
 not wait for their turn, What holds everywhere, Habits.
 
 Call make-it, then check-it. The reading is confirmed: read-it and its stop are
-done. check-it starts its reviews and its decision model through its script,
+done. check-it starts its reviews through its script,
 as its *Briefing the fresh agents* says. Commit locally when check-it passes, as thegraph's
 *Every commit names its paths* says: write the message to a file in the run folder and run
 `node <check-it>/scripts/check-it.mjs commit --run-folder <run folder> -F <message file>`.

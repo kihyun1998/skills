@@ -253,8 +253,8 @@ folder, nothing in the guidance files, no refactoring standard.
 
 A comment is written on every edit, most of them made outside `thegraph`, so
 the rule has to sit where every session reads it: the guidance file
-[`read-it`'s guidance.md](../read-it/guidance.md) writes a rule to. This is the one place anything writes it there. `comment-it` reads it from there on
-every code change `check-it` measures, and holds no copy.
+[`read-it`'s guidance.md](../read-it/guidance.md) writes a rule to. This is the one place anything writes it there. `check-it`'s reviewer reads it from there on
+every change `check-it` measures, and `comment-it` when a person runs it; neither holds a copy.
 
 **Look for a territory map first.** Where there is none, **make its folder** —
 setup does not build a map and does not ask whether to. The rule below needs a

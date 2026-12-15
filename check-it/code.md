@@ -1,26 +1,25 @@
 # check-it — where the change compiles or runs
 
-Read this where the change compiles or runs, or where `comment-it` ran.
+Read this where the change compiles or runs, or where the reviewer (5) reported a finding on a comment.
 
-## Cost (10) and comments (9)
+## Cost (7) and comments
 
-**Cost (10)**: no defect without a number. A slowdown that was measured, with
+**Cost (7)**: no defect without a number. A slowdown that was measured, with
 something to compare it against, is a defect. A shape nobody measured is a
 question, and it is asked as one. **Read [benchmark.md](benchmark.md) when** the
 change claims a performance effect, a review flags a possible slowdown, or the
 repository's build guidance names the path as needing a benchmark; otherwise it
 is not read. The reviews run beside this check, so where a finding of theirs is
-the first to flag a slowdown, run (10) again with the method once it arrives.
+the first to flag a slowdown, run (7) again with the method once it arrives.
 
-**Comments (9)** come back as findings, and go into the report. A finding the
+**Comments** come back as the reviewer's findings, and go into the report. A finding the
 person keeps is fixed in this change, through `make-it`: a comment outside the
 repository's list is deleted; where it explained a workaround or a surprise in
 this repository's own code, the code is fixed instead, and a fix outside this
 change's scope is carried to `ask-it`, never written back as a comment. A
 constraint on our own code — *do not remove*, *talk to X first* — is deleted and
 carried to `ask-it` as a check candidate for `encode-it`. A suppression of a
-correctness or safety rule is fixed through `make-it`. A report of contributor
-mode or of a missing rule is passed on as it came.
+correctness or safety rule is fixed through `make-it`.
 
 ## Proving it works
 

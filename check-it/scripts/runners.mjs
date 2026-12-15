@@ -87,7 +87,7 @@ export const CALLERS = {
   claude: {
     name: 'Claude Code',
     own: 'claude',
-    ownOnly: ['proving', 'pick'],
+    ownOnly: ['proving'],
     onOwn: 'with --runner claude on its Claude model',
   },
   codex: {
@@ -110,34 +110,22 @@ const row = (runner, model, effort, fallback) => ({ runner, model, ...(effort &&
 
 export const ROWS = {
   claude: {
+    reviewer: row('codex', 'gpt-6.1-sol', undefined, { model: 'opus', effort: 'high' }),
     refactoring: row('claude', 'opus', 'medium'),
-    'spec-rules': row('codex', 'gpt-6.1-sol', undefined, { model: 'opus', effort: 'high' }),
-    bug: row('codex', 'gpt-6.1-sol', undefined, { model: 'opus', effort: 'high' }),
-    security: row('claude', 'opus', 'high'),
     lens: row('claude', 'opus', 'high'),
-    'comment-it': row('codex', 'gpt-6-luna', undefined, { model: 'sonnet', effort: 'medium' }),
     proving: row('claude', 'opus', 'medium'),
-    pick: row('claude', 'haiku', 'medium'),
   },
   codex: {
+    reviewer: row('codex', 'gpt-6.1-sol', 'high'),
     refactoring: row('codex', 'gpt-6.1-sol', 'medium'),
-    'spec-rules': row('codex', 'gpt-6.1-sol', 'high'),
-    bug: row('codex', 'gpt-6.1-sol', 'high'),
-    security: row('codex', 'gpt-6.1-sol', 'high'),
     lens: row('codex', 'gpt-6.1-sol', 'high'),
-    'comment-it': row('codex', 'gpt-6-luna', 'medium'),
     proving: row('codex', 'gpt-6.1-sol', 'medium'),
-    pick: row('codex', 'gpt-6-luna', 'medium'),
   },
   antigravity: {
+    reviewer: row('agy', 'gemini-4-neon-high'),
     refactoring: row('agy', 'gemini-4-neon-medium'),
-    'spec-rules': row('agy', 'gemini-4-neon-high'),
-    bug: row('agy', 'gemini-4-neon-high'),
-    security: row('agy', 'gemini-4-neon-high'),
     lens: row('agy', 'gemini-4-neon-high'),
-    'comment-it': row('agy', 'gemini-4-hydrogen-medium'),
     proving: row('agy', 'gemini-4-neon-medium'),
-    pick: row('agy', 'gemini-4-hydrogen-medium'),
   },
 };
 

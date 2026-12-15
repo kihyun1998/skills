@@ -49,7 +49,9 @@
 > `check-it` adds without asking a review its diff gives cause for.
 > Since 2026-12-09 (ADR-0102) there is no pick at the confirm stop: the
 > worker's `check-it` picks once, on its diff, and the brief carries only the
-> reviews the person added or removed in words.
+> reviews the person added or removed in words. Since 2026-12-15 (ADR-0102)
+> nothing picks: the worker's `check-it` runs every review, and the brief
+> carries only the reviews the person removed.
 
 > **Amended by [ADR-0102](0102-check-it-reviews-are-a-catalog-chosen-per-change.md),
 > for #102.** The default reviews asked at the confirm stop include `check-it`'s

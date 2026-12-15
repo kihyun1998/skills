@@ -11,14 +11,11 @@ const CHECK_IT = join(SKILLS, 'check-it');
 function fakeDeps({ files = {}, tracked = [], untracked = [], diffs = {}, dirs = ['/work/run'], onDisk = [], hashes = {}, links = [], aliases = {} } = {}) {
   const base = {
     [join(CHECK_IT, 'reviewers/brief.md')]: 'BRIEF repo={{repo}} issue={{issue}} run={{run_folder}} ledger={{ledger}} rules={{skills}}/clean-it\nfolder: {{own_folder}}\nchange: {{change}}',
-    [join(CHECK_IT, 'reviewers/bug.md')]: 'BUG PART',
+    [join(CHECK_IT, 'reviewers/reviewer.md')]: 'REVIEWER PART',
     [join(CHECK_IT, 'reviewers/lens.md')]: 'LENS ARG from {{skill_dir}}',
-    [join(CHECK_IT, 'reviewers/comment-it.md')]: 'COMMENT ARG root {{repo}} dir {{skill_dir}}',
     [join(CHECK_IT, 'reviewers/proving.md')]: 'PROVING PART',
-    [join(CHECK_IT, 'reviewers/decision-model.md')]: 'QUESTIONS',
     [join(CHECK_IT, 'SKILL.md')]: '---\nname: check-it\n---\n\n## Before\n\nx\n\n## Whose is it — the question\n\nWHOSE BODY\n\n## After\n\ny\n',
     [join(SKILLS, 'lens', 'SKILL.md')]: '---\nname: lens\n---\n\n1. **First step.** kept\n\n2. **A second reader, by stance.** dropped\n   dropped too\n\nLENS BODY\n',
-    [join(SKILLS, 'comment-it', 'SKILL.md')]: '---\r\nname: comment-it\r\n---\r\n\r\nCOMMENT BODY\r\n',
   };
   const all = { ...base, ...files };
   const calls = [];
@@ -96,7 +93,7 @@ test('the diff is git diff HEAD without renames plus untracked files, both NUL-s
 test('an empty diff stops the range and every prompt that reads it', () => {
   const { deps } = fakeDeps();
   throwsCheck(() => run(['range'], deps), /the diff is empty/);
-  throwsCheck(() => prompt('bug', deps), /the diff is empty/);
+  throwsCheck(() => prompt('reviewer', deps), /the diff is empty/);
 });
 
 test('a file name with a newline or backtick is shown quoted, so it cannot add lines to the prompt', () => {
@@ -106,47 +103,47 @@ test('a file name with a newline or backtick is shown quoted, so it cannot add l
 
 test('a review prompt is the brief filled in, then the review file, written whole to a file in the run folder that ends with its end line, and only its path is printed', () => {
   const { deps, written } = fakeDeps({ tracked: ['src/a.js'] });
-  const out = run(['prompt', 'bug', ...base], deps);
-  const path = join(resolve('/work/run'), 'check-it.bug.0000000000000001.prompt.md');
+  const out = run(['prompt', 'reviewer', ...base], deps);
+  const path = join(resolve('/work/run'), 'check-it.reviewer.0000000000000001.prompt.md');
   assert.equal(out, `${path}\n`);
   assert.deepEqual(Object.keys(written), [path]);
   assert.equal(written[path], [
     `BRIEF repo=${REPO} issue=owner/repo#7 run=${resolve('/work/run')} ledger=${resolve('/work/run.md')} rules=${SKILLS}/clean-it`,
-    `folder: ${join(resolve('/work/run'), 'bug.0000000000000001')}`,
+    `folder: ${join(resolve('/work/run'), 'reviewer.0000000000000001')}`,
     'change: `git diff HEAD` in the repository, plus every untracked file, so a new file is in it. The files it touches:',
     '',
     '- `src/a.js`',
     '',
-    'BUG PART',
-    'End of this brief: check-it.bug.0000000000000001',
+    'REVIEWER PART',
+    'End of this brief: check-it.reviewer.0000000000000001',
     '',
   ].join('\n'));
 });
 
 test("a prompt names the review's own folder, named by its end line's value, and no report path, since the script saves the report (#199, #218)", () => {
   const { deps } = fakeDeps({ tracked: ['a.js'] });
-  const bug = prompt('bug', deps);
-  assert.match(bug, new RegExp(`^folder: ${join(resolve('/work/run'), 'bug.0000000000000001').replace(/[\\\\.]/g, '\\$&')}$`, 'm'));
-  assert.doesNotMatch(bug, /report's path/);
-  throwsCheck(() => prompt('bug', deps, ['--sheet', '/s/run.md']), /^prompt takes no --sheet/);
+  const reviewer = prompt('reviewer', deps);
+  assert.match(reviewer, new RegExp(`^folder: ${join(resolve('/work/run'), 'reviewer.0000000000000001').replace(/[\\\\.]/g, '\\$&')}$`, 'm'));
+  assert.doesNotMatch(reviewer, /report's path/);
+  throwsCheck(() => prompt('reviewer', deps, ['--sheet', '/s/run.md']), /^prompt takes no --sheet/);
   throwsCheck(() => run(['saved', 'x'], deps), /^unknown command saved/);
 });
 
 test('two prompt files of one run end with different end lines, each its last line, and are never written over', () => {
   const { deps, written } = fakeDeps({ tracked: ['a.js'], files: { [resolve('/work/c.md')]: 'ISSUE AND STATEMENTS' } });
-  const paths = [run(['prompt', 'bug', ...base], deps), run(['prompt', 'bug', ...base], deps), run(['prompt', 'pick', ...base], deps)].map((o) => o.trimEnd());
+  const paths = [run(['prompt', 'reviewer', ...base], deps), run(['prompt', 'reviewer', ...base], deps), run(['prompt', 'lens', ...base], deps)].map((o) => o.trimEnd());
   assert.equal(new Set(paths).size, 3);
   const ends = paths.map((p) => written[p].trimEnd().split('\n').at(-1));
   assert.deepEqual(ends, [
-    'End of this brief: check-it.bug.0000000000000001',
-    'End of this brief: check-it.bug.0000000000000002',
-    'End of this brief: check-it.pick.0000000000000003',
+    'End of this brief: check-it.reviewer.0000000000000001',
+    'End of this brief: check-it.reviewer.0000000000000002',
+    'End of this brief: check-it.lens.0000000000000003',
   ]);
   for (const p of paths) assert.ok(written[p].endsWith(`${written[p].trimEnd().split('\n').at(-1)}\n`), p);
   const again = fakeDeps({ tracked: ['a.js'] });
   again.deps.token = () => 'abcdefabcdefabcd';
-  run(['prompt', 'bug', ...base], again.deps);
-  throwsCheck(() => run(['prompt', 'bug', ...base], again.deps), /could not write the prompt file .*check-it\.bug\.abcdefabcdefabcd\.prompt\.md: EEXIST/);
+  run(['prompt', 'reviewer', ...base], again.deps);
+  throwsCheck(() => run(['prompt', 'reviewer', ...base], again.deps), /could not write the prompt file .*check-it\.reviewer\.abcdefabcdefabcd\.prompt\.md: EEXIST/);
 });
 
 test('a review name that is not one of the reviews writes no prompt file, whatever an object carries by that name', () => {
@@ -157,16 +154,12 @@ test('a review name that is not one of the reviews writes no prompt file, whatev
   }
 });
 
-test('lens and comment-it carry their skill body below the frontmatter, their folder, then their argument', () => {
+test('lens carries its skill body below the frontmatter, its folder, then its argument', () => {
   const { deps } = fakeDeps({ tracked: ['a.js'] });
   const lens = prompt('lens', deps);
   assert.match(lens, /LENS BODY\n\nLENS ARG from .*lens$/m);
   assert.doesNotMatch(lens, /name: lens/);
   assert.ok(lens.indexOf('BRIEF') < lens.indexOf('LENS BODY'));
-  const comments = prompt('comment-it', deps);
-  assert.ok(comments.includes(`COMMENT ARG root ${REPO} dir ${join(SKILLS, 'comment-it')}`));
-  assert.ok(comments.includes('COMMENT BODY'));
-  assert.doesNotMatch(comments, /name: comment-it/);
 });
 
 test("lens's prompt leaves out its second-reader step, which a review cannot run, and keeps the steps around it", () => {
@@ -174,8 +167,7 @@ test("lens's prompt leaves out its second-reader step, which a review cannot run
   assert.match(lens, /1\. \*\*First step\.\*\* kept\n\nLENS BODY/);
   assert.doesNotMatch(lens, /by stance|dropped/);
   assert.match(lens, /without the step a review cannot run \(A second reader\)/);
-  const comments = prompt('comment-it', fakeDeps({ tracked: ['a.js'] }).deps);
-  assert.doesNotMatch(comments, /without the step/);
+  assert.doesNotMatch(prompt('reviewer', fakeDeps({ tracked: ['a.js'] }).deps), /without the step/);
 });
 
 test("a lens body without the second-reader step stops the prompt, so a renamed step is not read as gone", () => {
@@ -195,12 +187,12 @@ test("the real lens SKILL.md has the second-reader step, and dropping it keeps t
 test('an empty skill body or review file stops the prompt', () => {
   const lensSkill = join(SKILLS, 'lens', 'SKILL.md');
   throwsCheck(() => prompt('lens', fakeDeps({ tracked: ['a'], files: { [lensSkill]: '---\nname: lens\n---\n\n  \n' } }).deps), /lens.SKILL\.md is empty/);
-  throwsCheck(() => prompt('bug', fakeDeps({ tracked: ['a'], files: { [join(CHECK_IT, 'reviewers/bug.md')]: '\n' } }).deps), /bug\.md is empty/);
+  throwsCheck(() => prompt('reviewer', fakeDeps({ tracked: ['a'], files: { [join(CHECK_IT, 'reviewers/reviewer.md')]: '\n' } }).deps), /reviewer\.md is empty/);
 });
 
 test('a missing review file stops the prompt with the path', () => {
   const { deps } = fakeDeps({ tracked: ['a'] });
-  throwsCheck(() => prompt('security', deps), /security\.md could not be read/);
+  throwsCheck(() => prompt('refactoring', deps), /refactoring\.md could not be read/);
 });
 
 test('a skill file without frontmatter is not taken as a body', () => {
@@ -210,11 +202,11 @@ test('a skill file without frontmatter is not taken as a body', () => {
 
 test('every piece of the brief is required', () => {
   const { deps } = fakeDeps({ tracked: ['a'] });
-  throwsCheck(() => run(['prompt', 'bug', '--run-folder', '/work/run', '--ledger', '/l'], deps), /needs --issue/);
-  throwsCheck(() => run(['prompt', 'bug', '--issue', 'x', '--ledger', '/l'], deps), /needs --run-folder/);
-  throwsCheck(() => run(['prompt', 'bug', '--issue', 'x', '--run-folder', '/work/run'], deps), /needs --ledger/);
-  throwsCheck(() => run(['prompt', 'bug', '--issue', '', '--run-folder', '/work/run', '--ledger', '/l'], deps), /--issue needs a value/);
-  throwsCheck(() => run(['prompt', 'bug', '--issue', 'x', '--run-folder', '/work/nope', '--ledger', '/l'], deps), /is not a folder/);
+  throwsCheck(() => run(['prompt', 'reviewer', '--run-folder', '/work/run', '--ledger', '/l'], deps), /needs --issue/);
+  throwsCheck(() => run(['prompt', 'reviewer', '--issue', 'x', '--ledger', '/l'], deps), /needs --run-folder/);
+  throwsCheck(() => run(['prompt', 'reviewer', '--issue', 'x', '--run-folder', '/work/run'], deps), /needs --ledger/);
+  throwsCheck(() => run(['prompt', 'reviewer', '--issue', '', '--run-folder', '/work/run', '--ledger', '/l'], deps), /--issue needs a value/);
+  throwsCheck(() => run(['prompt', 'reviewer', '--issue', 'x', '--run-folder', '/work/nope', '--ledger', '/l'], deps), /is not a folder/);
 });
 
 test('a placeholder the script does not fill stops the prompt', () => {
@@ -229,14 +221,14 @@ test('a value is not expanded again, so an issue text cannot pull in another pla
 test('with --issue-file the issue text ends the prompt, and the brief says where it is', () => {
   const brief = { [join(CHECK_IT, 'reviewers/brief.md')]: 'BRIEF {{issue}}\ntext: {{issue_text}}.' };
   const given = fakeDeps({ tracked: ['a'], files: { ...brief, [resolve('/work/s.issue.md')]: '\uFEFFTHE BODY\r\n\r\nDECISION COMMENT\r\n' } });
-  const out = prompt('bug', given.deps, ['--issue-file', 's.issue.md']);
-  assert.equal(out, `BRIEF owner/repo#7\ntext: at the end of this prompt, as the caller wrote it from the tracker into \`${resolve('/work/s.issue.md')}\`: its body and its decision comments. Read the tracker only for what it links to.\n\nBUG PART\n\n# The issue's text\n\nTHE BODY\n\nDECISION COMMENT\n`);
+  const out = prompt('reviewer', given.deps, ['--issue-file', 's.issue.md']);
+  assert.equal(out, `BRIEF owner/repo#7\ntext: at the end of this prompt, as the caller wrote it from the tracker into \`${resolve('/work/s.issue.md')}\`: its body and its decision comments. Read the tracker only for what it links to.\n\nREVIEWER PART\n\n# The issue's text\n\nTHE BODY\n\nDECISION COMMENT\n`);
   const proving = prompt('proving', fakeDeps({ tracked: ['a'], files: { ...brief, [resolve('/work/s.issue.md')]: 'THE BODY', [resolve('/work/s.bug.md')]: 'BUG FINDINGS' } }).deps, ['--findings', 's.bug.md', '--issue-file', 's.issue.md']);
   assert.match(proving, /BUG FINDINGS\n\n# The issue's text\n\nTHE BODY\n$/);
-  const without = prompt('bug', fakeDeps({ tracked: ['a'], files: brief }).deps);
-  assert.equal(without, 'BRIEF owner/repo#7\ntext: not given: read the issue from the tracker.\n\nBUG PART\n');
-  throwsCheck(() => prompt('bug', fakeDeps({ tracked: ['a'], files: brief }).deps, ['--issue-file', 'missing.md']), /the issue file .*missing\.md could not be read/);
-  throwsCheck(() => prompt('bug', fakeDeps({ tracked: ['a'], files: { ...brief, [resolve('/work/e.md')]: ' \n' } }).deps, ['--issue-file', 'e.md']), /the issue file .*e\.md is empty/);
+  const without = prompt('reviewer', fakeDeps({ tracked: ['a'], files: brief }).deps);
+  assert.equal(without, 'BRIEF owner/repo#7\ntext: not given: read the issue from the tracker.\n\nREVIEWER PART\n');
+  throwsCheck(() => prompt('reviewer', fakeDeps({ tracked: ['a'], files: brief }).deps, ['--issue-file', 'missing.md']), /the issue file .*missing\.md could not be read/);
+  throwsCheck(() => prompt('reviewer', fakeDeps({ tracked: ['a'], files: { ...brief, [resolve('/work/e.md')]: ' \n' } }).deps, ['--issue-file', 'e.md']), /the issue file .*e\.md is empty/);
 });
 
 test('the issue file is named beside the run sheet, per child in a cluster', () => {
@@ -254,19 +246,12 @@ test('the proving agent gets Whose is it whole and every report it proves', () =
   assert.ok(out.indexOf('BUG FINDINGS') < out.indexOf('LENS FINDINGS'));
   throwsCheck(() => prompt('proving', deps), /needs --findings/);
   throwsCheck(() => prompt('proving', deps, ['--findings', 'missing.md']), /could not be read/);
-  throwsCheck(() => prompt('bug', deps, ['--findings', 's.bug.md']), /--findings applies only to proving/);
+  throwsCheck(() => prompt('reviewer', deps, ['--findings', 's.bug.md']), /--findings applies only to proving/);
 });
 
 test('section stops where the next level-two heading starts, and a missing one stops the prompt', () => {
   assert.equal(section('## A\nx\n### sub\ny\n## B\nz', 'A', 'f'), '## A\nx\n### sub\ny');
   throwsCheck(() => section('## B\n', 'A', 'f'), /no section "## A"/);
-});
-
-test('the decision model reads the diff, and takes no planned change in its place', () => {
-  const { deps } = fakeDeps({ tracked: ['a.js'], files: { [resolve('/work/c.md')]: 'ISSUE AND STATEMENTS' } });
-  assert.match(prompt('pick', deps), /- `a\.js`\n\nQUESTIONS\n$/);
-  throwsCheck(() => prompt('pick', deps, ['--change', 'c.md']), /--change applies only to lens/);
-  throwsCheck(() => prompt('pick-confirm', deps), /no review named pick-confirm/);
 });
 
 test('lens on an open decision weighs the options in --change and reads no diff; without it, the diff as before', () => {
@@ -276,27 +261,27 @@ test('lens on an open decision weighs the options in --change and reads no diff;
   assert.match(out, /LENS ARG from .*lens\n\n# The options\n\nISSUE AND OPTIONS\n\n# The issue's text\n\nISSUE TEXT\n$/);
   assert.ok(!calls.some((c) => c.args[0] === 'diff'), 'an open decision reads no diff');
   throwsCheck(() => prompt('lens', deps), /the diff is empty/);
-  throwsCheck(() => prompt('bug', deps, ['--change', 'o.md']), /--change applies only to lens/);
+  throwsCheck(() => prompt('reviewer', deps, ['--change', 'o.md']), /--change applies only to lens/);
   throwsCheck(() => prompt('lens', deps, ['--change', 'missing.md']), /could not be read/);
 });
 
 test('a report is named after the run sheet, the child before the name in a cluster', () => {
   const deps = { cwd: resolve('/work'), isDir: (p) => p === resolve('/work/run') };
-  assert.equal(reportPath('bug', { sheet: 'run.114.md' }, deps), `${resolve('/work/run.114')}.bug.md`);
+  assert.equal(reportPath('reviewer', { sheet: 'run.114.md' }, deps), `${resolve('/work/run.114')}.reviewer.md`);
   assert.equal(reportPath('issue', { sheet: '/s/run.md', child: '#38' }, deps), `${resolve('/s/run')}.38.issue.md`);
   assert.equal(reportPath('change', { sheet: '/s/run.md', child: '0003-foo.md' }, deps), `${resolve('/s/run')}.0003-foo.change.md`);
-  assert.equal(reportPath('pick', { 'run-folder': 'run' }, deps), join(resolve('/work/run'), 'check-it.pick.md'));
-  assert.equal(reportPath('bug', { sheet: '/s/run.md', child: '#38' }, deps), `${resolve('/s/run')}.38.bug.md`, 'a cluster child names its own review reports, so one child does not overwrite another (#218)');
+  assert.equal(reportPath('lens', { 'run-folder': 'run' }, deps), join(resolve('/work/run'), 'check-it.lens.md'));
+  assert.equal(reportPath('reviewer', { sheet: '/s/run.md', child: '#38' }, deps), `${resolve('/s/run')}.38.reviewer.md`, 'a cluster child names its own review reports, so one child does not overwrite another (#218)');
   assert.equal(reportPath('findings', { sheet: '/s/run.md', child: '38' }, deps), `${resolve('/s/run')}.38.findings.md`);
 });
 
 test('a report name, a run sheet or a child that cannot be one stops the naming', () => {
   const deps = { cwd: '/w', isDir: () => false };
   throwsCheck(() => reportPath('bugs', { sheet: 's.md' }, deps), /no report named bugs/);
-  throwsCheck(() => reportPath('bug', {}, deps), /give --sheet/);
-  throwsCheck(() => reportPath('bug', { sheet: 's.md', 'run-folder': '/r' }, deps), /not both/);
-  throwsCheck(() => reportPath('bug', { 'run-folder': '/r' }, deps), /the run folder .* is not a folder/);
-  throwsCheck(() => reportPath('bug', { sheet: 's.txt' }, deps), /does not end in \.md/);
+  throwsCheck(() => reportPath('reviewer', {}, deps), /give --sheet/);
+  throwsCheck(() => reportPath('reviewer', { sheet: 's.md', 'run-folder': '/r' }, deps), /not both/);
+  throwsCheck(() => reportPath('reviewer', { 'run-folder': '/r' }, deps), /the run folder .* is not a folder/);
+  throwsCheck(() => reportPath('reviewer', { sheet: 's.txt' }, deps), /does not end in \.md/);
   throwsCheck(() => reportPath('change', { sheet: 's.md', child: '../x' }, deps), /not an issue number/);
   throwsCheck(() => reportPath('change', { 'run-folder': '/r', child: '3' }, deps), /--child needs --sheet/);
 });
@@ -357,29 +342,29 @@ test('skillBody keeps everything after the closing fence, CRLF included', () => 
 test("a review file's title reaches the prompt, and the paragraph after it, for its maintainers, does not", () => {
   const { deps } = fakeDeps({
     tracked: ['a.js'],
-    files: { [join(CHECK_IT, 'reviewers/bug.md')]: '# The bug reviewer (6)\n\nRead when check-it runs it. A note for whoever\nmaintains this file.\n\n## What you look for\n\nBUG RULES\n' },
+    files: { [join(CHECK_IT, 'reviewers/reviewer.md')]: '# The reviewer\n\nRead when check-it runs it. A note for whoever\nmaintains this file.\n\n## What you look for\n\nBUG RULES\n' },
   });
-  const out = briefText(run(['prompt', 'bug', '--issue', '#1', '--run-folder', '/work/run', '--ledger', '/work/run.md'], deps), deps);
-  assert.match(out, /# The bug reviewer \(6\)\n\n## What you look for\n\nBUG RULES/);
+  const out = briefText(run(['prompt', 'reviewer', '--issue', '#1', '--run-folder', '/work/run', '--ledger', '/work/run.md'], deps), deps);
+  assert.match(out, /# The reviewer\n\n## What you look for\n\nBUG RULES/);
   assert.doesNotMatch(out, /Read when|whoever/);
   assert.equal(ownPart('NO TITLE\n\nkept'), 'NO TITLE\n\nkept');
 });
 
 test('a review file that is only a title and its note stops the prompt as empty', () => {
-  const { deps } = fakeDeps({ tracked: ['a.js'], files: { [join(CHECK_IT, 'reviewers/bug.md')]: '# Title\n\nOnly a note.\n' } });
-  const err = assert.throws(() => run(['prompt', 'bug', '--issue', '#1', '--run-folder', '/work/run', '--ledger', '/work/run.md'], deps), CheckItError);
+  const { deps } = fakeDeps({ tracked: ['a.js'], files: { [join(CHECK_IT, 'reviewers/reviewer.md')]: '# Title\n\nOnly a note.\n' } });
+  const err = assert.throws(() => run(['prompt', 'reviewer', '--issue', '#1', '--run-folder', '/work/run', '--ledger', '/work/run.md'], deps), CheckItError);
 });
 
 test('a file saved with a byte-order mark reaches the prompt without it, and a SKILL.md with one keeps its frontmatter read', () => {
   const { deps } = fakeDeps({
     tracked: ['a.js'],
     files: {
-      [join(CHECK_IT, 'reviewers/bug.md')]: '\uFEFFBUG PART',
+      [join(CHECK_IT, 'reviewers/reviewer.md')]: '\uFEFFREVIEWER PART',
       [join(SKILLS, 'lens', 'SKILL.md')]: '\uFEFF' + '---\nname: lens\n---\n\n1. **First step.** kept\n\n2. **A second reader, by stance.** dropped\n   dropped too\n\nLENS BODY\n',
     },
   });
-  const bug = briefText(run(['prompt', 'bug', '--issue', '#1', '--run-folder', '/work/run', '--ledger', '/work/run.md'], deps), deps);
-  assert.doesNotMatch(bug, /\uFEFF/);
+  const reviewer = briefText(run(['prompt', 'reviewer', '--issue', '#1', '--run-folder', '/work/run', '--ledger', '/work/run.md'], deps), deps);
+  assert.doesNotMatch(reviewer, /\uFEFF/);
   const lens = briefText(run(['prompt', 'lens', '--issue', '#1', '--run-folder', '/work/run', '--ledger', '/work/run.md'], deps), deps);
   assert.match(lens, /LENS BODY/);
   assert.doesNotMatch(lens, /\uFEFF/);
@@ -463,12 +448,12 @@ test('a record made for another repository stops instead of leaving files out', 
 test('a diff whose only untracked files were all left out is empty, and says how many were left out', () => {
   const { deps } = fakeDeps({ untracked: ['.DS_Store'], hashes: { '.DS_Store': H('a') }, files: { [RECORDED]: recordOf({ '.DS_Store': H('a') }) } });
   throwsCheck(() => run(['range', '--run-folder', '/work/run'], deps), /^the diff is empty: git diff HEAD prints nothing, and the 1 untracked file git ls-files --others --exclude-standard lists is left out as unchanged since .*check-it\.untracked\.json was made$/);
-  throwsCheck(() => prompt('bug', deps), /the diff is empty/);
+  throwsCheck(() => prompt('reviewer', deps), /the diff is empty/);
 });
 
 test("a review prompt reads its run folder's record and names what it left out", () => {
   const { deps } = fakeDeps({ tracked: ['src/a.js'], untracked: ['.DS_Store'], hashes: { '.DS_Store': H('a') }, files: { [RECORDED]: recordOf({ '.DS_Store': H('a') }) } });
-  const out = prompt('bug', deps);
+  const out = prompt('reviewer', deps);
   assert.ok(out.includes([
     'change: `git diff HEAD` in the repository, plus every untracked file not left out below, so a new file is in it. The files it touches:',
     '',
@@ -477,9 +462,8 @@ test("a review prompt reads its run folder's record and names what it left out",
     `Left out: untracked before the run began and unchanged since, as ${RECORDED} records:`,
     '- `.DS_Store`',
     '',
-    'BUG PART',
+    'REVIEWER PART',
   ].join('\n')), out);
-  assert.match(prompt('pick', deps), /Left out: .*\n- `\.DS_Store`\n\nQUESTIONS/);
 });
 
 test('verify leaves out the files the record leaves out', () => {
@@ -628,7 +612,7 @@ test('claim needs a path inside the repository and a run folder', () => {
 test('a claim of its own does not narrow the change: a changed file this run did not claim stays in it', () => {
   const { deps } = fakeDeps({ tracked: ['mine.c', 'generated.lock'], untracked: ['new.c'], onDisk: ['generated.lock'], files: { [CLAIMED]: claimOf(['mine.c', 'new.c', 'committed.c']) } });
   assert.equal(run(['range', '--run-folder', '/work/run'], deps), '- `mine.c`\n- `generated.lock`\n- `new.c` (untracked)\n');
-  assert.match(prompt('bug', deps), /plus every untracked file, so a new file is in it\. The files it touches:\n\n- `mine\.c`\n- `generated\.lock`\n- `new\.c` \(untracked\)\n/);
+  assert.match(prompt('reviewer', deps), /plus every untracked file, so a new file is in it\. The files it touches:\n\n- `mine\.c`\n- `generated\.lock`\n- `new\.c` \(untracked\)\n/);
   assert.equal(run(['verify', '--covered', 'generated.lock', '--covered', 'mine.c', '--run-folder', '/work/run'], deps), 'mine.c\ngenerated.lock\n');
 });
 
@@ -898,7 +882,7 @@ test('a change whose every file is left out as there before the run is empty, an
 
 test('a review prompt and verify leave out a tracked file modified before the run and unchanged', () => {
   const { deps } = fakeDeps({ tracked: ['pre.c', 'mine.c'], onDisk: ['pre.c'], diffs: { 'pre.c': 'P' }, files: { [RECORDED]: recordWith({}, { 'pre.c': sha('P') }) } });
-  assert.match(prompt('bug', deps), /plus every untracked file not left out below, so a new file is in it\. The files it touches:\n\n- `mine\.c`\n\nLeft out: modified before the run began.*\n- `pre\.c`\n\nBUG PART/);
+  assert.match(prompt('reviewer', deps), /plus every untracked file not left out below, so a new file is in it\. The files it touches:\n\n- `mine\.c`\n\nLeft out: modified before the run began.*\n- `pre\.c`\n\nREVIEWER PART/);
   assert.equal(run(['verify', '--covered', 'pre.c', '--covered', 'mine.c', '--run-folder', '/work/run'], deps), 'mine.c\n');
 });
 

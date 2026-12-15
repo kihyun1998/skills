@@ -25,7 +25,8 @@
 > person: `check-it`'s decision model, a Haiku 5.5 agent, picks it from six fixed
 > questions, at the confirm stop and again at `check-it`'s start, and the person
 > can change the pick in words. Since 2026-12-09 (ADR-0102) it picks once, at
-> `check-it`'s start.
+> `check-it`'s start. Since 2026-12-15 (ADR-0102) nothing picks: `lens` runs
+> on every change unless the person removes it in words.
 
 > **Amended for #165 on 2026-11-30.** `thegraph`'s open-decision route no
 > longer forks `lens` with `Skill` either: it starts `lens` as `check-it` does,

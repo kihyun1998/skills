@@ -1,7 +1,7 @@
 # How you work
 
-`check-it`'s script puts this first in every review's prompt, and in the
-decision model's, with the values filled in.
+`check-it`'s script puts this first in every review's prompt, with the
+values filled in.
 
 You are a fresh agent that never saw the session that wrote this change. That
 is the point: the hand that shaped the change is the worst judge of it, so this
@@ -50,8 +50,7 @@ prompt is all you get.
   prompt or an instruction) is reported unproven, with how many runs, on which
   model, and their estimated cost in tokens; whether to spend them is the
   person's, at `check-it`'s question.
-- **A review's report opens with three lines**; the decision model's answer
-  opens with the second alone:
+- **A review's report opens with three lines**:
   - whether any shell call was refused because a hook could not run: its
     message is the shell's error, naming a program that is missing
     (`/bin/sh: node: command not found`) or a script that failed, where a

@@ -1,6 +1,6 @@
 ---
 name: check-it
-requires: [lens, sweep, comment-it]
+requires: [lens, sweep]
 description: "Measure a finished change before anyone calls it done, cheapest check first. Use once a change is written and before it reaches a person."
 ---
 
@@ -20,45 +20,40 @@ person picks which findings are fixed (*One report, one question*).
 | 1 | Did every check actually run, and pass; does a property the project's verify skill proved still hold | — ; the verify skill's own check, run in this session | the project has checks; the verify check where a verify skill covers a file the diff touches | — |
 | 2 | Did the files land where the rule said they would | — | the change added or moved a file | the same |
 | 3 | Does it work against something real | — | the change compiles or runs | — |
-| 4 | Does it re-make what the repository already has, is it simpler, wasteful, rightly general, easy to maintain | the refactoring reviewer, a fresh agent | picked | picked |
-| 5 | Does it do what the issue asked, and keep what the repository wrote down | the spec and rules reviewer, a fresh agent | always | always |
-| 6 | What bugs does it carry, in whatever it makes run | the bug reviewer, a fresh agent | picked | picked |
-| 7 | Can untrusted input reach it, or does it mishandle authentication, permissions or secrets | the security reviewer, a fresh agent | picked | picked |
-| 8 | What did it leave out or do differently from its siblings and the prior art | `lens`, a fresh agent given its skill's body | picked | picked |
-| 9 | Do the new comments and lint suppressions keep the repository's comment rule | `comment-it`, a fresh agent given its skill's body | picked | picked |
-| 10 | Will it get slower | `benchmark.md`, when it applies | the change adds state, loops, or I/O | — |
-| 11 | Which findings of 4, 6, 7 and 8 hold, and of 5 and 9 where they ran on Codex | the proving agent, a fresh agent | whenever one of those reports holds a finding | the same |
-| 12 | Which surfaces now describe it wrongly | `sweep` | always | always |
+| 4 | Does it re-make what the repository already has, is it simpler, wasteful, rightly general, easy to maintain | the refactoring reviewer, a fresh agent | always | always |
+| 5 | Does it do what the issue asked and keep what the repository wrote down; what bugs does it carry; can untrusted input reach it; do its comments keep the comment rule | the reviewer, a fresh agent | always | always |
+| 6 | What did it leave out or do differently from its siblings and the prior art | `lens`, a fresh agent given its skill's body | always | always |
+| 7 | Will it get slower | `benchmark.md`, when it applies | the change adds state, loops, or I/O | — |
+| 8 | Which findings of 4 to 6 hold | the proving agent, a fresh agent | whenever one of those reports holds a finding | the same |
+| 9 | Which surfaces now describe it wrongly | `sweep` | always | always |
 
-Rows 4 to 9 and 11 are the reviews, and none of them is asked per change
-(*Choosing the reviews*). *Always* and *whenever one of those reports holds a
-finding* are the floor; *picked* means it runs where the decision model picked it, or a person
-added it in words. `sweep` (12) is not a review, since the surfaces a change
-leaves wrong are kept in line through it (ADR-0055), and the verify check is not
-one either, since it is part of (1). A review the person removed in words is
-reported as removed by the person, one not picked as not picked with the
-decision model's reason, and any other skip with its reason; neither of the
-first two is a skip (ADR-0102, amended for #112).
+Rows 4 to 6 and 8 are the reviews, and none of them is asked per change
+(*Choosing the reviews*). `sweep` (9) is not a review, since the surfaces a
+change leaves wrong are kept in line through it (ADR-0055), and the verify
+check is not one either, since it is part of (1). A review the person removed
+in words is reported as removed by the person, and any other skip with its
+reason; the first is not a skip (ADR-0102, amended for #112 and on
+2026-12-15).
 
 **The order is cost, then what each step needs.** A red gate makes every
-expensive pass below it a waste, so 1 to 3 go first. Then 4 to 10 run at the
+expensive pass below it a waste, so 1 to 3 go first. Then 4 to 7 run at the
 same time: they read the same diff and ask different questions, which is not
-splitting material but the opposite. The proving agent (11) runs last of the
+splitting material but the opposite. The proving agent (8) runs last of the
 reviews, since it works on their findings. Then every finding goes into one
 report and one question (*One report, one question*), the findings the person
-picks are fixed, and `sweep` (12) runs on the change as it then stands.
+picks are fixed, and `sweep` (9) runs on the change as it then stands.
 
-**What each review cost goes in the result**, one line per review that ran,
-and one per call of the decision model: the runner and the model it ran on,
-its wall-clock time and its tokens. Each runs through this skill's script,
-which prints its cost line, naming the runner and the model, and on Claude
-also the model the CLI says it ran (*A review on Codex*, *A review on
-Antigravity*, *A review on Claude*). A review that fell back says so in its
-line, with the runner it was meant for. A person weighs the pick against these
-numbers, so a line left out is a call whose cost nobody can weigh.
+**What each review cost goes in the result**, one line per review that ran:
+the runner and the model it ran on, its wall-clock time and its tokens. Each
+runs through this skill's script, which prints its cost line, naming the
+runner and the model, and on Claude also the model the CLI says it ran (*A
+review on Codex*, *A review on Antigravity*, *A review on Claude*). A review
+that fell back says so in its line, with the runner it was meant for. A person
+weighs the reviews against these numbers, so a line left out is a call whose
+cost nobody can weigh.
 
 **A prose change has no gates to run and no round trip to prove**: it runs 2
-where it added or moved a file, its reviews, and 12. A run that reports those as
+where it added or moved a file, its reviews, and 9. A run that reports those as
 passed has reported on work it did not do.
 
 **Running the checks (1).** The list is the project's CI workflow, or the gate
@@ -82,7 +77,7 @@ does, and the recheck after the fix is then the last. A fuzz lane
 never ends by itself, so it is the kept inputs replayed, or the time the
 workflow gives it; what the run adds that the repository does not keep (new
 corpus entries, crash artifacts) goes as [`clean-it`'s rules](../clean-it/RULES.md) say.
-A benchmark has no pass or fail of its own, so it is read through (10). Never move a threshold, narrow a scope or bypass a hook to turn
+A benchmark has no pass or fail of its own, so it is read through (7). Never move a threshold, narrow a scope or bypass a hook to turn
 one green, and report a check not run, with why. **The same
 failure surviving three fixes stops the repairs** and goes to a person as a
 design question. **Where a verify skill covers a file the diff touches, its
@@ -92,68 +87,35 @@ found, run and read.
 
 ### Choosing the reviews
 
-**No review is asked per change.** A fresh agent, **the decision model**,
-answers six fixed questions about the change and picks the reviews from them;
-the floor is added to its pick (ADR-0102, amended for #112). It runs once, at
-this skill's start, before (1), on the real diff: `git diff HEAD` plus every
-untracked file, less those the run folder's record or a claim leaves out
-(*Briefing the fresh agents*). It does not run at a confirm stop: a pick made
-there, from the planned change, picked reviews the diff then did not need, and
-the start could only add to it (ADR-0102, amended on 2026-12-09).
+**No review is asked per change, and none is picked.** The refactoring
+reviewer (4), the reviewer (5) and `lens` (6) run on every change, and the
+proving agent (8) whenever one of their reports holds a finding (ADR-0102,
+amended on 2026-12-15). One reviewer holds what the spec and rules, bug,
+security and `comment-it` reviews held, each as an item it applies where the
+diff triggers it; `lens` and the refactoring reviewer stay apart, since a
+reviewer given their items as well found none of the refactoring findings the
+catalog found (`docs/research/check-it-review-catalog.md`, 2026-12-15).
 
-**A person's words come before the pick.** At `thegraph`'s or
-`thegraph-herdr`'s confirm stop the person may name reviews to add or remove,
-in words; nothing about the reviews is asked there. What they named reaches this
-step on the run sheet or in the worker's brief, and a direct `/check-it` takes
-it from the request that started it. A review they added runs, and one they
-removed does not, whatever the pick says; words that name no review change
-nothing. Each start on an issue picks again
-from the diff as it then stands, the person's words still holding.
+**A person's words come first.** At `thegraph`'s or `thegraph-herdr`'s
+confirm stop the person may name reviews to remove, in words;
+nothing about the reviews is asked there. What they named reaches this step on
+the run sheet or in the worker's brief, and a direct `/check-it` takes it from
+the request that started it. A review they removed does not run; words that
+name no review change nothing.
 
-**Its questions, the reviews' descriptions and its answer's shape are
-[reviewers/decision-model.md](reviewers/decision-model.md)**, which the script
-puts in its prompt. It holds six questions, each answered yes or no with the lines that
-ground it, or the search that found nothing, an answer it could not settle
-marked `(could not tell: …)` with what is unclear and why, then a `pick:` list
-with one line of reason for each review, picked or not.
-
-**An answer it could not settle goes to the person before any review runs.**
-Every marked answer goes into one question: for each, what is unclear and why,
-the review it points to, and the decision model's answer as the
-recommendation, with its reason. It is put as *One report, one question* puts
-its question: through the conductor in a `thegraph-herdr` worker, directly
-anywhere else. The person's answer decides those reviews, and the result names
-it. A pick with no marked answer asks nothing.
-
-**The floor is added after the pick, whatever the pick says**: the spec and
-rules reviewer (5) always runs, and the proving agent (11) runs whenever the
-report of a review it proves holds a finding: the refactoring, bug, security
-or `lens` reviewer's, or the spec and rules reviewer's or `comment-it`'s where
-it ran on Codex (#141). **Where every such report found nothing, the proving
-agent does not start**, since it has nothing to reproduce; the result names it
-as not needed, with the reports that found nothing, and it is not a skip
-(ADR-0102, amended on 2026-12-09). Only the person removes a
-floor review, in words (above). **The answer is read for gaps**, and a gap is
-never filled with a guess: a question left unanswered, an answer with neither a
-line nor a search grounding it, or a review the `pick:` list leaves out runs
-the decision model once more, started as before. Where a gap is still there, or a call returns no answer or fails, the person
-is asked, as for an answer it could not settle, which reviews run: each gap
-with the review it points to, and the call's failure as it was reported.
-
-**The decision model runs with `run pick`** (*Briefing the fresh agents*),
-and the script saves its answer where *Save each report* names it. Its cost
-line goes in the result with the reviews'.
-
-**A review the person removed is removed by the person**, the floor's
-included. A removed proving agent leaves the findings of 4 and 6 to 8, and of
-5 and 9 run on Codex, unreproduced: each goes into the report as *unproven* with what would show it,
-and none is pre-ticked.
+**Where every report found nothing, the proving agent does not start**, since
+it has nothing to reproduce; the result names it as not needed, with the
+reports that found nothing, and it is not a skip (ADR-0102, amended on
+2026-12-09). **A review the person removed is removed by the person**, the
+proving agent included. A removed proving agent leaves the findings of 4 to 6
+unreproduced: each goes into the report as *unproven* with what would show
+it, and none is pre-ticked.
 
 ### Each review's runner and model
 
 **Each review runs on a runner and a model fixed for its role and for the
 product calling this skill, whatever model the session runs on** (ADR-0102,
-amended for #86, #141, #158, #162 and #164): a session on a smaller model would otherwise
+amended for #86, #141, #158, #162 and #164, and on 2026-12-15): a session on a smaller model would otherwise
 hand its reviews that model too. The calling product is the CLI this skill
 runs in, Claude Code, Codex or Antigravity, and it picks the column; the runner
 is the CLI a review runs in, Claude, Codex or Antigravity, each started by
@@ -164,13 +126,9 @@ row is Antigravity.
 | Review | From Claude Code: runner, model, effort | From Codex: runner, model, effort (proposed) | From Antigravity: runner, model (proposed) |
 |---|---|---|---|
 | the refactoring reviewer (4) | Claude, Opus 5.5, `medium` | Codex, `gpt-6.1-sol`, `medium` | Antigravity, `gemini-4-neon-medium` |
-| the spec and rules reviewer (5) | Codex, `gpt-6.1-sol`; falls back to Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
-| the bug reviewer (6) | Codex, `gpt-6.1-sol`; falls back to Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
-| the security reviewer (7) | Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
-| `lens` (8) | Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
-| `comment-it` (9) | Codex, `gpt-6-luna`; falls back to Claude, Sonnet 5.5, `medium` | Codex, `gpt-6-luna`, `medium` | Antigravity, `gemini-4-hydrogen-medium` |
-| the proving agent (11) | Claude, Opus 5.5, `medium` | Codex, `gpt-6.1-sol`, `medium` | Antigravity, `gemini-4-neon-medium` |
-| the decision model (*Choosing the reviews*) | Claude, Haiku 5.5, `medium` | Codex, `gpt-6-luna`, `medium` | Antigravity, `gemini-4-hydrogen-medium` |
+| the reviewer (5) | Codex, `gpt-6.1-sol`; falls back to Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
+| `lens` (6) | Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
+| the proving agent (8) | Claude, Opus 5.5, `medium` | Codex, `gpt-6.1-sol`, `medium` | Antigravity, `gemini-4-neon-medium` |
 
 **The script holds this table** as `ROWS` in
 [scripts/runners.mjs](scripts/runners.mjs), and `check-it.mjs rows --caller
@@ -179,28 +137,25 @@ it where the call names no runner and model.
 
 **The Codex column is a proposal, to be confirmed** from the real Codex runs
 (#169): each model is one `codex debug models` listed on 2026-11-28
-(codex-cli 0.172.0) with that effort among its levels, the Opus rows on
-`gpt-6.1-sol` and the Sonnet and Haiku rows on `gpt-6-luna` as the Claude Code
-column's Codex rows already run, and each effort the Claude Code column's.
-Those Codex rows name no effort, so Codex runs them at the model's own
-default.
+(codex-cli 0.172.0) with that effort among its levels, every row on
+`gpt-6.1-sol` as the Claude Code column's Codex row already runs, and each
+effort the Claude Code column's. That Codex row names no effort, so Codex runs
+it at the model's own default.
 
 **The Antigravity column is a proposal too, to be confirmed** from the real
 Antigravity runs (#169), since `agy` is not installed where it was written.
 Each slug is one in the `agy models` listing Antigravity's headless-mode
-documentation prints (read 2026-11-29): the Opus rows on Gemini 4 Neon, the
+documentation prints (read 2026-11-29): every row on Gemini 4 Neon, the
 model that documentation lists first and its models page calls the default for
-new conversations, and the Sonnet and Haiku rows on Gemini 4 Hydrogen, the one
-its models page offers on every plan and names for fast everyday work, each at
-the Claude Code column's effort. An `agy` slug carries its effort
+new conversations, each at the Claude Code column's effort. An `agy` slug carries its effort
 (`gemini-4-neon-high`), so these rows name none apart from it. Gemini 4 Neon
 is on Google AI Pro and Ultra only; on another plan the listing does not name
 it, and those rows are refused until the person changes them.
 
-**A Claude row is a model alias and an effort**, `model: "opus"`,
-`"sonnet"` or `"haiku"`, passed to `claude -p` by the script from every
-product (#218). `lens`'s and `comment-it`'s frontmatter also names a model,
-for a caller that runs them with `Skill`; here the row sets it.
+**A Claude row is a model alias and an effort**, such as `model: "opus"`,
+passed to `claude -p` by the script from every product (#218). `lens`'s
+frontmatter also names a model, for a caller that runs it with `Skill`; here
+the row sets it.
 
 **A row may name another product's runner** (#164): the Claude Code column's
 Codex rows do, and any row changes to another product's runner where the person
@@ -222,18 +177,17 @@ exit 1 and starts nothing; that review then runs on the calling product, its
 row's model in that product's column, and the result says it ran there because
 the other runner is unsupported. A verification run (#171) starts an unverified
 pairing with `--unverified`; nothing else passes it. From Claude Code, the
-proving agent and the decision model run only on Claude, whatever their row
-says: from Claude Code, Claude is there, and the person kept them on it at the
-#163-#165 run's ask-it. The verify
+proving agent runs only on Claude, whatever its row says: from Claude Code,
+Claude is there, and the person kept it on it at the #163-#165 run's ask-it. The verify
 check has no row: it is part of (1), runs the project's own command in this
 session, and its reading follows that project's skill.
 
 `thegraph` and `thegraph-herdr` show this table at their confirm stop, before
-the reading question. A direct `/check-it` shows it with
-the pick, as lines before its reviews start, asking nothing, and again in its
+the reading question. A direct `/check-it` shows it as lines before its
+reviews start, asking nothing, and again in its
 result. **A row changes only where the person asks**, its runner as its model:
 at a confirm stop in
-the same words that add or remove a review, and in a direct run where the request that
+the same words that remove a review, and in a direct run where the request that
 started it says so. The changed row reaches this step the way those words do. A
 changed row takes effect for that run, given to `review` as `--row
 <review>=<runner>:<model>[:<effort>]`. A Codex model and effort
@@ -276,25 +230,17 @@ of the brief is a file beside this one, which the script puts in its prompt
 whole. None of them edits.
 
 - the refactoring reviewer (4): [reviewers/refactoring.md](reviewers/refactoring.md)
-- the spec and rules reviewer (5): [reviewers/spec-rules.md](reviewers/spec-rules.md).
-  Who could reach the change is the security reviewer's question (7); where 7
-  did not run, nothing asked it, and the result says so.
-- the bug reviewer (6): [reviewers/bug.md](reviewers/bug.md)
-- the security reviewer (7): [reviewers/security.md](reviewers/security.md)
-- `lens` (8) and `comment-it` (9): their skill's body, then
-  [reviewers/lens.md](reviewers/lens.md) or
-  [reviewers/comment-it.md](reviewers/comment-it.md) as its argument
-- the proving agent (11): [reviewers/proving.md](reviewers/proving.md), then
-  *Whose is it* whole and every finding of 4, 6, 7 and 8, and of 5 and 9 where
-  they ran on Codex, each returned passed, dropped or unproven. Run on Claude,
-  the reviewer's findings (5) and `comment-it`'s (9) carry their own evidence
-  and do not go through it.
+- the reviewer (5): [reviewers/reviewer.md](reviewers/reviewer.md)
+- `lens` (6): its skill's body, then [reviewers/lens.md](reviewers/lens.md)
+  as its argument
+- the proving agent (8): [reviewers/proving.md](reviewers/proving.md), then
+  *Whose is it* whole and every finding of 4 to 6, each returned passed,
+  dropped or unproven.
 
 ### One report, one question
 
-**After the proving agent (11), every finding goes into one numbered report**:
-those of the refactoring reviewer (4), the reviewer (5), the bug reviewer (6),
-the security reviewer (7), `lens` (8) and `comment-it` (9). Save it as
+**After the proving agent (8), every finding goes into one numbered report**:
+those of the refactoring reviewer (4), the reviewer (5) and `lens` (6). Save it as
 `findings` (*Save each report*), and write its path on the run sheet; a `thegraph-herdr` worker, whose run sheet does
 not exist, writes it in its report file's `## Question` and `## Result`. The
 numbers run once through the whole report, **one number for one defect**: where
@@ -303,29 +249,23 @@ highest group any of them reaches, as `ask-it` counts several sightings of one
 gap as one item. The groups are four:
 
 1. **To fix, pre-ticked**: reproduced here and introduced by this change. A
-   finding of 4, 6, 7 or 8, or of 5 or 9 run on Codex, the proving agent passed as introduced by this change
+   finding of 4 to 6 the proving agent passed as introduced by this change
    and asking for no decision; a refactoring proposal (4) asks for none only
    where the change **re-made something that already existed** (a duplicated
    copy of existing code, or a rule written a second time in a second place)
    and its fix changes no behaviour, even where that fix edits a file outside
-   the diff; a finding of 5 graded *violation* whose command,
-   re-run here, printed what it carries, on what this change wrote; a finding
-   of 9 on a comment or suppression the diff adds or changes. This group is what
+   the diff. This group is what
    *Going back, and stopping* sends to `make-it` (ADR-0102, amended for #105
    and #149).
 2. **Passed, not pre-ticked**: reproduced, but this change did not introduce it,
-   or it asks for a decision; a finding of 5 graded *judgement*, or graded
-   *violation* and marked *not run*; a report of 9 on contributor mode or a
-   missing rule. Every refactoring proposal group 1 does not take is here.
+   or it asks for a decision. Every refactoring proposal group 1 does not take is here.
    **A proposal the repository's refactoring standard
    (`docs/agents/refactoring.md`) settles against is never pre-ticked and
    never hidden**: it is here, marked *against the standard, line N*, as a
    recommendation the person can take, and can change the standard over.
 3. **Unproven**: with what would show it.
 4. **Dropped**: each with its ground, as `ask-it` treats a drop: the proving
-   agent's drops with why, the reviewer's *already decided* with the record,
-   and a reviewer's finding whose command, re-run here, did not print what it
-   carries, with what it printed.
+   agent's drops with why.
 
 Each line gives its number, the review it came from, the file and line, the
 finding in one sentence, its evidence (the command and what it printed, or the
@@ -382,13 +322,13 @@ names neither an option nor a number, fixes nothing: the run stops there,
 uncommitted, and the result says so. The run is not done, so its run sheet is
 kept and the report stays where it points. A `thegraph-herdr` worker reports
 this as `stuck`, its brief's way to say the issue cannot proceed. *Fix nothing*
-is an answer: the run goes on to `sweep` (12) with nothing
+is an answer: the run goes on to `sweep` (9) with nothing
 fixed.
 
 **After the answer**, each picked finding is fixed through `make-it`, called
 again with `Skill` (from Codex or Antigravity, as [codex.md](codex.md) and
 [antigravity.md](antigravity.md) say), then `check-it`
-is called again the same way for 1 to 3 only, the test suite and the lanes running only where this recheck is the last (*Running the checks (1)*): that call starts no decision model, and a review runs again only where a
+is called again the same way for 1 to 3 only, the test suite and the lanes running only where this recheck is the last (*Running the checks (1)*): a review runs again only where a
 fix opened a surface it did not walk (*Going back, and stopping*). The two
 calls are what the thegraph-panel mod reads as the fix and the recheck (#152). **A passed finding the person left
 unfixed is carried to `ask-it`**, with its number and evidence, marked as the
@@ -415,9 +355,9 @@ reasoning from where the files happen to be, which only ratifies them.
 
 ### Where the change compiles or runs
 
-**Read [code.md](code.md) where the change compiles or runs, or where `comment-it`
-(9) ran**: it holds cost (10), comments (9) and proving it works. A prose change
-that ran no `comment-it` does not read it.
+**Read [code.md](code.md) where the change compiles or runs, or where the
+reviewer (5) reported a finding on a comment**: it holds cost (7), comments
+and proving it works.
 
 ## Whose is it — the question that runs through all of it
 
@@ -481,8 +421,7 @@ does not fire. Anything genuinely ambiguous goes out as a question, not a verdic
 ## Briefing the fresh agents
 
 **Every review runs in a fresh agent** that never saw this session (ADR-0091,
-ADR-0095, ADR-0102), 4 to 9 and 11, and so does the decision model that picks
-them. That is the point: the hand that shaped the change is the worst judge of
+ADR-0095, ADR-0102), 4 to 6 and 8. That is the point: the hand that shaped the change is the worst judge of
 it. So the brief is all it gets: the prompt of a new process this skill's
 script starts on its row's runner, model and effort, from every product (*A
 review on Codex*, *A review on Antigravity*, *A review on Claude*; ADR-0102,
@@ -587,9 +526,9 @@ of reading text, accepted with #131's renamed copy (#147).
 node <check-it>/scripts/check-it.mjs review <review> ... --caller <product> --issue <issue> [--issue-file <issue file>] --run-folder <run folder> --ledger <ledger> [--sheet <run sheet> [--child <child>]] [--row <review>=<runner>:<model>[:<effort>] ...] [--without-proving]
 ```
 
-- `<review> ...` is each of 4 to 9 that the pick and the person's words leave
-  to run. The proving agent is not named: `review` starts it itself. The
-  decision model runs before, with `run pick` (below).
+- `<review> ...` is each of 4 to 6 that the person's words leave to run:
+  `refactoring`, `reviewer` and `lens`. The proving agent is not named:
+  `review` starts it itself.
 - `<product>` is the product running this skill: `claude`, `codex` or
   `antigravity`.
 - `--row` is a row the person changed (*Each review's runner and model*).
@@ -622,8 +561,7 @@ calling product's own row; both are printed as `fell back: <review> from
 failed on the calling product's own runner, is printed as `not run: <review>:
 <what the script said>`, and nothing runs in its place. Then it reads each
 report's `Findings:` line and starts the proving agent on the reports that
-hold a finding, a report without the line counted as holding one (*Choosing
-the reviews*), or prints `proving: not needed, no finding to reproduce in
+hold a finding, a report without the line counted as holding one, or prints `proving: not needed, no finding to reproduce in
 <reports>`. It prints each report's path as `report: <review> <path>`, and
 each cost line. **A run that fails once started keeps its brief and its
 output** in `<run folder>/failed/<review>.<16 hex digits>/`, as `prompt.md`
@@ -632,8 +570,8 @@ script did not save, and its message names that folder, so a person can read
 why. Its line in the ledger says it goes at the run's end, the person asked
 first, as [`clean-it`'s rules](../clean-it/RULES.md) say.
 
-**One review on its own, the decision model, and `lens` on `thegraph`'s
-open-decision route** run with `run`, as each runner's file says, on the
+**One review on its own, and `lens` on `thegraph`'s open-decision route**
+run with `run`, as each runner's file says, on the
 review's row where the call names no `--runner` and `--model`:
 
 ```
@@ -641,7 +579,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <product> --issue <is
 ```
 
 `<review>` is one of the names the script's usage lists (run it with no
-command), `pick` for the decision model. `proving` takes `--findings <report>`
+command). `proving` takes `--findings <report>`
 for each report it proves. `lens` takes `--change <file>` only on the
 open-decision route, where it holds the issue and the options, read in place
 of the diff, since nothing is written yet.
@@ -658,8 +596,8 @@ prompt is how a review got a wrong skill folder (#158) and a condensed method
 **The file's last line is its end line**, `End of this brief:
 check-it.<review>.<16 hex digits>`, the value drawn fresh for each file, so two
 files never end alike and no reviewer can write the line without reading to
-the end. The brief asks every report to quote it among its opening lines, the
-decision model's answer first of all. **A report that does not quote its
+the end. The brief asks every report to quote it among its opening lines.
+**A report that does not quote its
 prompt's end line is a review that did not read its brief**: `run` saves no
 report without the line and exits 4, as a run that did not finish, and the
 review falls back as that run would, or is reported as not run, never as a
@@ -681,8 +619,8 @@ paths stops it before anything is staged, since it would be committed; on an
 empty change or a git failure it makes no commit, leaves the untracked files
 untracked and says why. `thegraph` holds when a commit is made), then the
 review's own part (*Each review's own brief*), each file's title kept and the paragraph after it, for its maintainers, left out.
-`lens`'s and `comment-it`'s carry their skill's folder as an absolute path,
-since a body's links do not resolve from the agent's own folder.
+`lens`'s carries its skill's folder as an absolute path, since a body's links
+do not resolve from the agent's own folder.
 
 **A file that was untracked or modified before the run began is not the
 change's** (#119, #148). `node <check-it>/scripts/check-it.mjs record --run-folder <run folder>`
@@ -738,7 +676,7 @@ not assemble has not started: fix what the error names and run it again, or
 report the review as not run with the error as the reason. A prompt written by
 hand around the error is not that review.
 
-**Never start `lens` or `comment-it` through `Skill`.** Their method is in the
+**Never start `lens` through `Skill`.** Its method is in the
 prompt, so nothing is handed on and nothing can arrive empty. Calling them
 through an agent that was to call `Skill` is what failed before (#87,
 `docs/research/check-it-subagent-models.md` Part A): a quarter of `lens` forks
@@ -758,16 +696,13 @@ usage the one list: the review's, `verify` for the verify check of (1),
 `change` for the options `lens` reads. In
 `thegraph-herdr` the run sheet is the per-issue one; in a `thegraph` cluster
 the name takes `--child <child>`, the child's issue number as its `## Children`
-line names it, or its issue file's name. **The script saves each review's report there**, and the
-decision model's answer, from the run's own output; the caller writes none of
+line names it, or its issue file's name. **The script saves each review's report there**, from the run's own output; the caller writes none of
 it, since three runs whose caller saved a review's report kept it condensed,
 citations kept, not verbatim (#199). The caller writes `verify`, `findings`, `change` and
-`issue` itself. Then **re-run each command a kept finding carries that no
-proving agent reproduced**, a finding of 5 or 9 that did not run on Codex,
-before it goes into the report's first group: a finding is a candidate until it
-was reproduced. A finding the proving agent passed goes in on the evidence its
-reproduction printed, and is not run again here, since that run shows the same
-output a second time. An *unproven* finding is carried to a person with what would
+`issue` itself. **A finding is a candidate until the proving agent reproduced
+it**: one it passed goes in on the evidence its reproduction printed, and is
+not run again here, since that run shows the same output a second time. An
+*unproven* finding is carried to a person with what would
 show it. A skip, such as a two-sentence change with nothing for the reviewer to
 read, is reported with its reason, never silent.
 
@@ -789,7 +724,7 @@ reported as not run**, with what the script said, and it is never a pass.
 | What happened | Where it goes |
 |---|---|
 | a red check, or a red the baseline does not produce (1 to 3) | back to `make-it` |
-| a slowdown (10) measured against something to compare it with, that this change introduced | back to `make-it` |
+| a slowdown (7) measured against something to compare it with, that this change introduced | back to `make-it` |
 | a review's finding of a real defect **this change introduced** | the report, pre-ticked; back to `make-it` where the person's answer keeps it (*One report, one question*). Re-read only if the fix **opened a surface the pass did not walk** — otherwise it is covered by that pass's own claim, and say which of the two it was |
 | the same failure surviving three fixes | **a person**, as a design question, not a fourth repair |
 | a defect this change **revealed or did not touch** | **not fixed here** unless the person picks it. The report, not pre-ticked, with the measurement |
