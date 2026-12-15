@@ -65,7 +65,13 @@ passed has reported on work it did not do.
 list its guidance names where CI gates nothing, plus whatever those do not
 reach. Run each one **bare**: no pipe, no `| tail`, no filter, since a
 pipeline's exit status is the last command's and a red check reads green
-through it. Read every result. **The repository's own property, fuzz and
+through it. Read every result. **A check the gate list marks as run once, on
+the tree that is committed** (a suite that takes minutes), runs once: after the
+person's answer at *One report, one question*, in the last recheck where
+something was fixed and before the commit where nothing was. Every pass before
+it runs the narrower check the list names in its place, and reports the marked
+one as deferred to that tree, not skipped; where the list names none, nothing
+stands in for it. A list that marks nothing runs whole at every pass. **The repository's own property, fuzz and
 benchmark lanes are part of the list**, nightly-only ones included: reproduce
 them locally, as long as the repository's own workflow runs them. A fuzz lane
 never ends by itself, so it is the kept inputs replayed, or the time the
@@ -377,7 +383,7 @@ fixed.
 **After the answer**, each picked finding is fixed through `make-it`, called
 again with `Skill` (from Codex or Antigravity, as [codex.md](codex.md) and
 [antigravity.md](antigravity.md) say), then `check-it`
-is called again the same way for 1 to 3 only: that call starts no decision model, and a review runs again only where a
+is called again the same way for 1 to 3 only, a check the gate list marks as run once running only where this recheck is the last (*Running the checks (1)*): that call starts no decision model, and a review runs again only where a
 fix opened a surface it did not walk (*Going back, and stopping*). The two
 calls are what the thegraph-panel mod reads as the fix and the recheck (#152). **A passed finding the person left
 unfixed is carried to `ask-it`**, with its number and evidence, marked as the
