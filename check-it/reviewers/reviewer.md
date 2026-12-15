@@ -36,4 +36,8 @@ skip an item it does not trigger, and name the items you skipped in one line.
 - **important**, **nit** or **pre-existing** (a defect this change did not
   write, only reaches).
 
+**What a record already settled is not a finding**: a point the issue's
+decision comments or a decision record decided goes under *Already decided*,
+one line each with the record, and is left out of the `Findings:` count.
+
 A clean answer is a result: say what you read and that you found nothing.

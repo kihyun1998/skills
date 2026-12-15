@@ -50,7 +50,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   runner's hook refuses in a shell: an AI CLI, a kill by image name, a non-read inside the
   repository or naming a path inside it from anywhere (#147), any `gh` or `glab` command but a tracker read, and a rewrite of
   the run's ledger
-  ([SKILL.md](SKILL.md), *Briefing the fresh agents*). On
+  ([review-hook.md](review-hook.md)). On
   Windows it reads the command as PowerShell, which Codex runs it in though it
   names it `Bash`. The hook is passed with `-c` and runs only with
   `--dangerously-bypass-hook-trust`, since Codex skips a hook nobody trusted
