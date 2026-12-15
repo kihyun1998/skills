@@ -382,3 +382,50 @@ each are not enough to rank the arms. The keys were chosen from defects the
 catalog had found, two of them by `lens`, so the set favours A and `lens` in
 particular. A full run with keys from other reviews and from defects
 `check-it` missed would answer it.
+
+## The catalog against `lens` plus one reviewer, six cases (2026-12-15)
+
+**The arms.** A as in the pilot above. C: `lens`, started as the catalog
+starts it, beside one reviewer given the pilot's merged brief less its
+siblings item, which `lens` holds; both on Opus 5.5 `high`, then the proving
+agent. A's runs on #198 and #148 are the pilot's, the setup unchanged. Codex
+was not installed, so A's spec and rules and bug reviews ran on Claude.
+
+**The keys**, fixed before the run: 18 defects in six past changes, each
+fixed by a later commit. 14 were found by an earlier `check-it`; four were
+not (#148 K2, #166 K4 and K5, #139 K1) and came from later issues (#174,
+#190, #209, #214). #148 K2 was added after the pilot, where A and B both
+found it.
+
+| Case | Change | Keys | A found | C found |
+|---|---|---|---|---|
+| #198 | `66c85af` | 2 | 2 (K1 spec and rules, bug, `lens`; K2 `lens`) | 2 (both `lens`) |
+| #148 | `7b94046` | 2 | 2 (K1 `lens`; K2 bug) | 2 (K1 `lens`; K2 reviewer and `lens`) |
+| #166 | `cad304a` | 5 | 2 (K1, K2 refactoring) | 0 (`lens` named K5 as inert) |
+| #187 | `bd61942` | 4 | 4 (K1 spec and rules, `lens`; K2 spec and rules, `lens`; K3, K4 refactoring) | 2 (K1, K2 reviewer and `lens`) |
+| #182 | `719a5c0` | 3 | 2 (K1 refactoring; K3 `lens`); K2 only as a duplication across files | 1 (K3 `lens`) |
+| #139 | `df2f6f9` | 2 | 2 (K1 bug; K2 refactoring) | 1 (K1 reviewer and `lens`) |
+| | | **18** | **14** | **8** |
+
+| Arm | Input tokens (uncached) | Output tokens | Wall, summed over cases |
+|---|---|---|---|
+| A | 47.7 M (2.56 M) | 763 k | 3,524 s |
+| C | 29.4 M (1.42 M) | 413 k | 2,992 s |
+
+**What it shows.** Every key C missed and A found, six of them, was a
+refactoring reviewer's finding in A: a check or a table written twice, an
+alias, a second table, a duplicated item, a restated procedure. C's merged
+brief carried a re-make item, and its reviewer reported none of them. Each of
+the other keys A found, C found too: the merged reviewer and `lens` covered
+what A's spec and rules and bug reviews found. In A, no key was found by the
+security review (picked on five cases) or by the spec and rules review alone;
+`comment-it` was never picked. C cost about 0.6 of A's input and 0.54 of its
+output tokens. A's refactoring review was its cheapest, 68 to 112 s and 0.12 to
+0.44 M input tokens a case. A and C each found one of the four defects the
+original runs missed (#148 K2 by both, #139 K1 by both); #166 K3, K4 and K5
+were missed by both.
+
+**What it does not show.** One run per arm per case, keys drawn mostly from
+what the catalog found, and Codex absent: the numbers say where the arms
+differed on these cases, not how they rank in general. An arm of `lens`, the
+refactoring reviewer and one reviewer for the rest was not run.
