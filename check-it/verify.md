@@ -1,7 +1,8 @@
 # A project's verify skill, in (1)
 
-Read when the repository has a `.claude/skills/` or `.agents/skills/` folder at
-its root: this is how `check-it` finds a verify skill there, puts its check on (1)'s list, runs it and reads it.
+Read when `check-it.mjs verify` with no `--covered` named a skill: this is how
+`check-it` confirms it is a verify skill, puts its check on (1)'s list, runs it
+and reads it.
 
 A **verify skill** is defined in `GLOSSARY.md`: the project-local skill
 `create-formal-verification-skill` writes, under the repository's
@@ -25,8 +26,12 @@ review, so nobody removes it (ADR-0102,
 amended for #105). A skill that covers only some functions of a file
 still counts the file: whether the change reaches a covered function is the
 verify skill's own first step, and the check runs either way. The candidates are
-found by reading each `.claude/skills/*/SKILL.md` and `.agents/skills/*/SKILL.md`,
-a folder that resolves to one already read counted once: one that names the files it
+what `check-it.mjs verify --run-folder <run folder>` prints with no `--covered`:
+each `.claude/skills/*/SKILL.md` and `.agents/skills/*/SKILL.md`, a folder that
+resolves to one already listed counted once, that writes a commit hash and the
+path of a file the change touches. A covered file is written as its path from
+the repository's root, as `--covered` takes it, so a skill covering a touched
+file is never left off. Read each one it names: one that names the files it
 covers and the commit it was confirmed at (its sync commit) is a verify skill,
 wherever in it it writes them, and one without both is not.
 

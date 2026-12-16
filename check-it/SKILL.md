@@ -88,9 +88,12 @@ A benchmark has no pass or fail of its own, so it is read through (7). Never mov
 one green, and report a check not run, with why. **The same
 failure surviving three fixes stops the repairs** and goes to a person as a
 design question. **Where a verify skill covers a file the diff touches, its
-check is on the list**, run without being asked: where the repository has a
-`.claude/skills/` or `.agents/skills/` folder, read [verify.md](verify.md), which says how it is
-found, run and read.
+check is on the list**, run without being asked. Whether one may cover it is
+the script's to say: `node <check-it>/scripts/check-it.mjs verify --run-folder
+<run folder>` names each project skill that writes a commit hash and the path
+of a file the change touches. Only where it names one, read
+[verify.md](verify.md), which says how it is confirmed, run and read; `none`
+ends it, and nothing else is read for it.
 
 ### Choosing the reviews
 

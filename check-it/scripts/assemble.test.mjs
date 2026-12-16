@@ -307,6 +307,23 @@ test('a covered path that is not a file in the tree stops the match instead of p
   }
 });
 
+test('verify without --covered names each project skill that writes a commit and a touched path, and none where no skill does', () => {
+  const skill = (folder, name) => join(REPO, folder, name, 'SKILL.md');
+  const dirs = ['.claude/skills/tokens', '.claude/skills/notes', '.claude/skills/other', '.agents/skills/tokens-link', '.agents/skills/win'].map((d) => join(REPO, d));
+  const files = {
+    [skill('.claude/skills', 'tokens')]: '---\nname: verify-tokens\n---\nCovered: `src/tokens.rs`. Synced at 6caf14d.\n',
+    [skill('.claude/skills', 'notes')]: '---\nname: notes\n---\nTouches src/tokens.rs but names no commit.\n',
+    [skill('.claude/skills', 'other')]: '---\nname: verify-other\n---\nCovered: src/other.rs, synced at abcdef1234.\n',
+    [skill('.agents/skills', 'tokens-link')]: 'same file',
+    [skill('.agents/skills', 'win')]: '---\nname: verify-win\n---\nCovered: src\\tokens.rs, synced at 1234567.\n',
+  };
+  const aliases = { [skill('.agents/skills', 'tokens-link')]: skill('.claude/skills', 'tokens') };
+  const { deps } = fakeDeps({ tracked: ['src/tokens.rs'], dirs: [...dirs, '/work/run'], files, aliases });
+  assert.equal(run(['verify'], deps), '.claude/skills/tokens/SKILL.md\n.agents/skills/win/SKILL.md\n');
+  assert.equal(run(['verify'], fakeDeps({ tracked: ['README.md'], dirs: [...dirs, '/work/run'], files, aliases }).deps), 'none\n');
+  assert.equal(run(['verify'], fakeDeps({ tracked: ['src/tokens.rs'] }).deps), 'none\n');
+});
+
 test('verify prints the matches, or none', () => {
   const { deps } = fakeDeps({ tracked: ['a.c'] });
   assert.equal(run(['verify', '--covered', 'a.c'], deps), 'a.c\n');

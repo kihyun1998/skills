@@ -96,6 +96,10 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
   name <report> (--sheet <run sheet> | --run-folder <dir>) [--child <issue>]
                                 where a report is saved; <report> is one of
                                 ${REPORTS.join(', ')}
+  verify [--run-folder <dir>]
+                                each .claude/skills/*/SKILL.md and .agents/skills/*/SKILL.md that writes a
+                                commit hash and the path of a file the diff touches, the verify skills
+                                that may cover the change, or none
   verify --covered <file> ... [--run-folder <dir>]
                                 the files the diff touches that a verify skill covers, or none
   prompt <review> --issue <issue> [--issue-file <file>] --run-folder <dir> --ledger <file> [--findings <report> ...] [--change <file>]
@@ -523,6 +527,27 @@ const normal = (path, repo) => {
   return p.replaceAll('\\', '/').replace(/^(\.\/)+/, '');
 };
 
+const SKILL_FOLDERS = ['.claude/skills', '.agents/skills'];
+const COMMIT = /\b[0-9a-f]{7,40}\b/;
+
+export function verifySkills(files, repo, deps) {
+  const touched = [...files.tracked, ...files.untracked];
+  const seen = new Set();
+  const found = [];
+  for (const folder of SKILL_FOLDERS) {
+    for (const name of [...deps.listDir(join(repo, folder))].sort()) {
+      const path = join(repo, folder, name, 'SKILL.md');
+      if (!deps.isFile(path)) continue;
+      const real = deps.realPath(path);
+      if (seen.has(real)) continue;
+      seen.add(real);
+      const text = deps.readFile(path).replaceAll('\\', '/');
+      if (COMMIT.test(text) && touched.some((f) => text.includes(f))) found.push(`${folder}/${name}/SKILL.md`);
+    }
+  }
+  return found;
+}
+
 export function matchCovered(files, covered, repo, isFile) {
   if (!covered?.length) fail('give each covered file with --covered <file>');
   const want = new Set(covered.map((c) => normal(c, repo)));
@@ -883,7 +908,8 @@ export function run(argv, deps) {
     case 'verify': {
       extra(0);
       const repo = repoRoot(opts, deps);
-      const matched = matchCovered(changeIn(repo, opts, deps), opts.covered, repo, deps.isFile);
+      const files = changeIn(repo, opts, deps);
+      const matched = opts.covered === undefined ? verifySkills(files, repo, deps) : matchCovered(files, opts.covered, repo, deps.isFile);
       return matched.length ? `${matched.join('\n')}\n` : 'none\n';
     }
     case 'prompt': {
