@@ -64,19 +64,26 @@ through it. Read every result. **The repository's own property, fuzz and
 benchmark lanes are part of the list**, nightly-only ones included: reproduce
 them locally, as long as the repository's own workflow runs them.
 
-**The test suite and those lanes run once, on the tree the change ends with**:
-after the person's answer at *One report, one question*, in the last recheck
-where something was fixed, and otherwise right after the answer, before any
-commit. No mark in the list is needed for it. Every pass before that runs the
-rest of the list (a typecheck, a lint, a build) and, in the suite's place, the
-tests that cover the files the change touched, named in the result, and
-reports the suite and the lanes as deferred to that tree, not skipped. Where
-the suite's runner cannot be told to run only some tests, nothing stands in
-for it before that run. A red in that run goes back to `make-it` as any red
-does, and the recheck after the fix is then the last. A fuzz lane
+**The test suite and those lanes run only on the person's yes**, asked at
+*One report, one question*: they hold the whole machine, and several sessions
+run on it. Every pass runs the rest of the list (a typecheck, a lint, a build)
+and, in the suite's place, the tests that cover the files the change touched,
+named in the result. On a yes they run once, on the tree the change ends
+with: in the last recheck where something was fixed, and otherwise right after
+the answer, before any commit. On a no, the result reports them as not run, by
+the person's word, with the tests that stood in. Where the suite's runner
+cannot be told to run only some tests, nothing stands in for it. A red in that
+run goes back to `make-it` as any red does, and the suite runs again only on
+another yes. A fuzz lane
 never ends by itself, so it is the kept inputs replayed, or the time the
 workflow gives it; what the run adds that the repository does not keep (new
 corpus entries, crash artifacts) goes as [`clean-it`'s rules](../clean-it/RULES.md) say.
+
+**Called with `no-test`, or asked in words for no tests, no test runs**: not
+the suite, not a lane, not the touched-file tests, and the question asks
+nothing about them. The rest of the list still runs, and the result reports
+every test as not run, by the person's word.
+
 A benchmark has no pass or fail of its own, so it is read through (7). Never move a threshold, narrow a scope or bypass a hook to turn
 one green, and report a check not run, with why. **The same
 failure surviving three fixes stops the repairs** and goes to a person as a
@@ -280,6 +287,10 @@ how that was measured.
 - **fix nothing**: nothing is fixed, and the tree stays as the reviews found it;
 - **pick by number**: the person types the numbers to fix, from any group; a
   dropped finding picked is reopened and fixed.
+
+**Where the suite or a lane is still to run, a second question in the same
+call asks whether to run it**, naming each command and the time the
+repository gives for it; a `no-test` run asks nothing.
 
 The question names the report's path and lists group 1's numbers, each with its
 one-line finding and, for a refactoring fix that edits a file outside the diff,

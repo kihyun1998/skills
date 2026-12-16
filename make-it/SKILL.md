@@ -129,7 +129,8 @@ nothing to redden, and none of the above applies. Everything below still does.
 
 **Typecheck and run the nearby tests often. The whole suite is not run here,
 nor the repository's own lanes (a blackbox harness, a fuzz or property lane)**:
-`check-it` runs them once, as its gates (1), on the tree the change ends with.
+`check-it` runs them once, as its gates (1), on the tree the change ends with,
+and only on the person's yes.
 Running them at this step's end too runs them on a tree that is not yet the
 one committed.
 
