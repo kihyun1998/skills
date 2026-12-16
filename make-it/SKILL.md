@@ -127,10 +127,11 @@ nothing to redden, and none of the above applies. Everything below still does.
 
 ## The rhythm
 
-**Typecheck and run the nearby tests often. The whole suite is not run here**:
-`check-it` runs it once, as its gates (1), on the tree the change ends with.
-Running it at this step's end too runs the same suite on a tree that is not
-yet the one committed.
+**Typecheck and run the nearby tests often. The whole suite is not run here,
+nor the repository's own lanes (a blackbox harness, a fuzz or property lane)**:
+`check-it` runs them once, as its gates (1), on the tree the change ends with.
+Running them at this step's end too runs them on a tree that is not yet the
+one committed.
 
 The full suite at every step is slow enough that it stops being run; the nearby
 tests are what keeps a problem attributable to the edit that made it.
