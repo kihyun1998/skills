@@ -214,6 +214,15 @@ open it:
 
 Writing one, and the checks: [`herdr-mods/README.md`](herdr-mods/README.md).
 
+Every Rust build on a machine can share one set of dev-profile debug settings,
+[`docs/environment/cargo-config.toml`](docs/environment/cargo-config.toml), which
+`~/.cargo/config.toml` includes; why, and what it leaves out, is in
+[`docs/environment/cargo.md`](docs/environment/cargo.md):
+
+```sh
+./scripts/install-cargo.sh         # Git Bash / macOS / Linux; --dry-run
+```
+
 | Mod | What it does |
 | --- | --- |
 | [`session-restore`](herdr-mods/session-restore/) | After a reboot or a core restart, reopens the Claude sessions each terminal held, in place: conductors before their workers, each resumed with its flags and never its task prompt. A chip, a small kept window on the person's own layout, saves the live sessions when Save is pressed and unfolds a Sessions panel that lists them by space ([ADR-0101](docs/adr/0101-herdr-mods-hold-herdr-app-mods-and-session-restore-is-the-first.md)). |
@@ -223,7 +232,7 @@ Writing one, and the checks: [`herdr-mods/README.md`](herdr-mods/README.md).
 ```
 .
 ├── .claude-plugin/ marketplace.json — generated from mods/ by install-mods; do not edit
-├── scripts/        install scripts — sync.sh runs three: symlink skills for Claude Code and Codex, for Antigravity, install mods; install-herdr-mods.sh runs alone — and check-links.mjs, which CI runs on every push and pull request
+├── scripts/        install scripts — sync.sh runs three: symlink skills for Claude Code and Codex, for Antigravity, install mods; install-herdr-mods.sh and install-cargo.sh run alone — and check-links.mjs, which CI runs on every push and pull request
 ├── docs/agents/    config the Matt Pocock engineering skills read for this repo
 ├── AGENTS.md       this repo's guidance, for every coding agent
 ├── CLAUDE.md       `@AGENTS.md`, so Claude Code loads the same guidance
