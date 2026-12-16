@@ -21,7 +21,7 @@ Code 2.1.339. `<scope>` is the folders or files to audit, written in the
 request (`thegraph thegraph-herdr check-it ask-it read-it make-it`); with none,
 the whole working directory is the scope. The target model is the one the
 request names, else the session's model: name it where the files are read by
-another model, as the decision model runs on Haiku.
+another model.
 
 **Neither audit edits by default.** Each returns a report (`file:line`,
 pattern, confidence, action) and a proposed diff, and applies it only where
