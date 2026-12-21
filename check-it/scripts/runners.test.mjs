@@ -27,9 +27,10 @@ const CATALOG = JSON.stringify({ models: [
 const isListing = (args) => args.at(-1) === 'models';
 
 const endOf = (input) => /End of this brief: check-it\.[a-z-]+\.[0-9a-f]{16}/.exec(input ?? '')?.[0];
-const quoting = (line) => (text) => (line === undefined || text.trim() === '' ? text : `${line}\n${text}`);
-function signed(args, files, stdout, line) {
-  const sign = quoting(line);
+const opening = (review) => `End of this brief: check-it.${review}.0000000000000001\n${review === 'proving' ? '' : 'Unread: none\n'}`;
+const quoting = (line, unread) => (text) => (line === undefined || text.trim() === '' ? text : `${line}\n${line.includes('.proving.') || unread === null ? '' : `${unread}\n`}${text}`);
+function signed(args, files, stdout, line, unread) {
+  const sign = quoting(line, unread);
   const out = args.indexOf('-o');
   if (out >= 0 && typeof files[args[out + 1]] === 'string') files[args[out + 1]] = sign(files[args[out + 1]]);
   return stdout.split('\n').map((l) => {
@@ -51,7 +52,7 @@ const printedBrief = (args, deps) => deps.readFile(run(args, deps).trimEnd());
 const asRunSends = (text) => text
   .replace(/^(- Your own folder: `.*[\\/][a-z-]+\.)[0-9a-f]{16}`/m, '$1<token>`');
 
-function fakeDeps({ located = { command: 'codex', args: [] }, locatedBy, outcome, listing = () => ({ stdout: CATALOG }), realParts = false, quotes = true } = {}) {
+function fakeDeps({ located = { command: 'codex', args: [] }, locatedBy, outcome, listing = () => ({ stdout: CATALOG }), realParts = false, quotes = true, unread = 'Unread: none' } = {}) {
   const files = realParts ? {} : {
     [join(CHECK_IT, 'reviewers/brief.md')]: 'BRIEF repo={{repo}} issue={{issue}}\nchange: {{change}}',
     [join(CHECK_IT, 'reviewers/reviewer.md')]: 'REVIEWER PART',
@@ -102,7 +103,7 @@ function fakeDeps({ located = { command: 'codex', args: [] }, locatedBy, outcome
       spawned.push({ command, args, opts, copyThere: [...dirs].filter((d) => d.startsWith(join(RUN, 'proving'))), hooks: Object.entries(files).filter(([p]) => p.endsWith('hooks.json')) });
       const o = outcome({ args, files, input: opts.input });
       clock += o.ms ?? 0;
-      const stdout = quotes ? signed(args, files, o.stdout ?? '', endOf(opts.input)) : (o.stdout ?? '');
+      const stdout = quotes ? signed(args, files, o.stdout ?? '', endOf(opts.input), unread) : (o.stdout ?? '');
       return { status: o.error ? null : (o.status ?? 0), stdout, stderr: o.stderr ?? '', ...(o.error && { error: o.error }) };
     },
     now: () => clock,
@@ -190,8 +191,41 @@ test('a report that does not quote its brief\'s end line is a review that did no
     assert.equal(guessed.files[REPORT], undefined, runner);
     const read = fakeDeps(options);
     assert.match(run(['run', 'reviewer', ...args, ...base], read.deps), /^report: /, runner);
-    assert.equal(read.files[REPORT], `${line}\nA FULL-LOOKING REPORT`, runner);
+    assert.equal(read.files[REPORT], `${opening('reviewer')}A FULL-LOOKING REPORT`, runner);
   }
+});
+
+test('a report that names something unread, or has no Unread line, is a failed run: exit 4, no report saved, and the kept report named for its findings', () => {
+  const kept = join(RUN, 'failed', 'reviewer.0000000000000001', 'report.part');
+  for (const [unread, why] of [
+    ['Unread: src/big.js, cut twice', /^Codex's report on reviewer says it did not read src\/big\.js, cut twice, so /],
+    ['- `Unread: AGENTS.md`', /says it did not read AGENTS\.md, so /],
+    [null, /^Codex's report on reviewer has no Unread: line, so /],
+    ['Unread:', /has no Unread: line, so /],
+  ]) {
+    const f = fakeDeps({ unread, outcome: writes('Findings: 0\nTHE REPORT', completed(1, 0, 1)) });
+    assert.throws(() => runBug(f.deps), (err) => err instanceof RunnerFailed && err.exitCode === 4 && why.test(err.message)
+      && /reviewer falls back to Claude Code/.test(err.message) && err.partial === kept, String(unread));
+    assert.equal(f.files[REPORT], undefined, String(unread));
+    assert.match(f.files[kept], /THE REPORT/, String(unread));
+  }
+});
+
+test('an Unread: none line passes with the marks reports put around their opening lines', () => {
+  for (const unread of ['Unread: none', '- Unread: none', '- `Unread: none`', '3. Unread: none', '**Unread:** none', 'Unread: None.']) {
+    const f = fakeDeps({ unread, outcome: writes('R', completed(1, 0, 1)) });
+    assert.match(runBug(f.deps), /^report: /, unread);
+  }
+});
+
+test('the first Unread line is the report\'s own, so a finding that quotes another does not fail it', () => {
+  const f = fakeDeps({ outcome: writes('Findings: 1\nUnread: src/a.js', completed(1, 0, 1)) });
+  assert.match(runBug(f.deps), /^report: /);
+});
+
+test('a run that fails for another reason names no partial report', () => {
+  const f = fakeDeps({ outcome: writes('HALF', completed(1, 0, 1), { status: 1 }) });
+  assert.throws(() => runBug(f.deps), (err) => err instanceof RunnerFailed && err.partial === undefined);
 });
 
 test('the hook command is node and the script unquoted, and none where either path would need quotes', () => {
@@ -242,14 +276,14 @@ test('the report is moved to the name check-it gives it, and the cost line sums 
   const { deps, files, moved } = fakeDeps({ outcome: writes('THE REPORT', stdout, { ms: 61_400 }) });
   const out = runBug(deps);
   assert.deepEqual(moved, [[`${REPORT}.part`, REPORT]]);
-  assert.equal(files[REPORT], 'End of this brief: check-it.reviewer.0000000000000001\nTHE REPORT');
+  assert.equal(files[REPORT], `${opening('reviewer')}THE REPORT`);
   assert.equal(out, `report: ${REPORT}\ncost: reviewer on Codex gpt-6.1-sol: 61 s, 136 input tokens (45 cached), 10 output tokens\n`);
 });
 
 test('with --sheet the report goes beside the run sheet, as name prints it', () => {
   const { deps, files } = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
   const out = runBug(deps, ['--sheet', '/work/sheet.md']);
-  assert.ok(files[resolve('/work/sheet.reviewer.md')] === 'End of this brief: check-it.reviewer.0000000000000001\nR', out);
+  assert.ok(files[resolve('/work/sheet.reviewer.md')] === `${opening('reviewer')}R`, out);
   assert.match(out, /^report: .*sheet\.reviewer\.md\n/);
 });
 
@@ -440,7 +474,7 @@ test('from Codex, every review and the proving agent, runs as codex exec through
     assert.ok(args.includes('--dangerously-bypass-hook-trust'), review);
     assert.ok(opts.input.startsWith('# How you work'), review);
     const report = join(RUN, `check-it.${review}.md`);
-    assert.equal(f.files[report], `End of this brief: check-it.${review}.0000000000000001\nREPORT OF ${review}`, review);
+    assert.equal(f.files[report], `${opening(review)}REPORT OF ${review}`, review);
     assert.equal(out, `report: ${report}\ncost: ${review} on Codex gpt-6.1-sol high: 0 s, 10 input tokens (0 cached), 2 output tokens\n`, review);
   }
 });
@@ -639,7 +673,7 @@ test('from Antigravity, every review and the proving agent, runs as agy in plan 
     if (review !== 'proving') assert.equal(asRunSends(unsigned(sent.message.content)), asRunSends(unsigned(printedBrief(['prompt', review, ...base, ...(NEEDS[review] ?? [])], f.deps))), review);
     assert.deepEqual(hooks, [[join(folder, '.agents', 'hooks.json'), hooksFile(folder, writable)]], review);
     const report = join(RUN, `check-it.${review}.md`);
-    assert.equal(f.files[report], `End of this brief: check-it.${review}.0000000000000001\nREPORT OF ${review}`, review);
+    assert.equal(f.files[report], `${opening(review)}REPORT OF ${review}`, review);
     assert.equal(out, `report: ${report}\ncost: ${review} on Antigravity gemini-4-neon-high: 0 s, 100 input tokens (40 cached), 7 output tokens\n`, review);
     assert.ok(![...f.dirs].some((d) => d.startsWith(folder) || d.startsWith(COPY)), review);
     const lines = f.ledger.map(([p, text]) => (assert.equal(p, ledgerFile), text));
@@ -921,7 +955,7 @@ test('a Claude review is claude -p as a fresh process: its tools cut by the CLI 
     assert.equal(opts.input, f.files[join(RUN, `check-it.${review}.0000000000000001.prompt.md`)], review);
     if (!proving) assert.equal(asRunSends(unsigned(opts.input)), asRunSends(unsigned(printedBrief(['prompt', review, ...base, ...(NEEDS[review] ?? [])], f.deps))), review);
     const report = join(RUN, `check-it.${review}.md`);
-    assert.equal(f.files[report], `End of this brief: check-it.${review}.0000000000000001\nCLAUDE REPORT`, review);
+    assert.equal(f.files[report], `${opening(review)}CLAUDE REPORT`, review);
     assert.equal(out, `report: ${report}\ncost: ${review} on Claude opus high (ran as claude-opus-5-5): 0 s, 100 input tokens (50 cached), 9 output tokens\n`, review);
   }
 });
@@ -1147,7 +1181,7 @@ test('each of the six caller and other-product pairings runs on the runner chose
     const present = pairDeps(runner, 'present');
     const out = run([...args, ...verified], present.deps);
     assert.deepEqual(present.spawned.map((s) => s.command), [LOCATED[runner].command], name);
-    assert.equal(present.files[REPORT], 'End of this brief: check-it.reviewer.0000000000000001\nPAIR REPORT', name);
+    assert.equal(present.files[REPORT], `${opening('reviewer')}PAIR REPORT`, name);
     assert.match(out, new RegExp(`^report: .*\\ncost: reviewer on ${OUTCOMES[runner].ran.replace(/[()]/g, '\\$&')}: `), name);
 
     const absent = pairDeps(runner, 'absent');

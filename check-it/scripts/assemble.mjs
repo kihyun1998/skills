@@ -8,6 +8,11 @@ export class CheckItError extends Error {}
 
 export class RunnerFailed extends CheckItError {
   exitCode = 4;
+
+  constructor(message, partial) {
+    super(message);
+    this.partial = partial;
+  }
 }
 
 export class OutOfUsage extends RunnerFailed {
@@ -33,6 +38,7 @@ const PROMPT_OPTIONS = ['repo', 'issue', 'issue-file', 'run-folder', 'ledger', '
 export const REVIEW_PASSED = ['repo', 'issue', 'issue-file', 'run-folder', 'ledger', 'sheet', 'child'];
 
 const endLine = (review, token) => `End of this brief: check-it.${review}.${token}`;
+const UNREAD_LINE = /^[ \t]*(?:(?:[-*]|\d+\.)[ \t]+)?[`*]*Unread:[`*]*[ \t]*(.*?)[ \t`*]*\r?$/m;
 const promptName = (review, token) => `check-it.${review}.${token}.prompt.md`;
 const ownFolderName = (review, token) => `${review}.${token}`;
 
@@ -115,9 +121,12 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 route refuses runs on <product>'s own row from the start, and a review
                                 whose runner is another product's and fails with exit 3 or 4 runs again
                                 on that row at once, both printed as fell back:; one refused with exit 1,
-                                or failed on <product>'s own runner, is printed as not run:. Then,
+                                or failed on <product>'s own runner, is printed as not run:, with a partial: line
+                                for each report of it that did not read the whole change and may hold
+                                a finding. Then,
                                 unless --without-proving, where a report's Findings: line counts any
-                                finding, or it has none, proving runs on those reports; otherwise it prints
+                                finding, or it has none, proving runs on those reports, the partial: ones
+                                among them; otherwise it prints
                                 proving: not needed. proving is not named here. Prints each report:
                                 and cost: line run prints
   rows --caller <product>       the runner, model and effort each review and proving run on from <product>,
@@ -133,7 +142,9 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 verified that pairing (#171), unless --unverified is given, for a
                                 verification run. A model or effort the runner does not name is
                                 refused before anything starts. A report that does not quote the prompt
-                                file's end line is not saved, exit 4; a run that fails once started keeps its brief and
+                                file's end line, or, proving aside, has no Unread: none line, is not
+                                saved, exit 4, and for the second its kept path is printed as partial:;
+                                a run that fails once started keeps its brief and
                                 output in <dir>/failed/<review>.<16 hex>/, with its line in the ledger. proving reproduces in a copy the
                                 script makes in <dir>/proving and deletes after. Exit 3: the runner is
                                 out of usage; exit 4: it failed otherwise; either way the review falls
@@ -755,6 +766,7 @@ export function runReview(review, opts, deps) {
   let left = '';
   let brief;
   let printed;
+  let keptReport;
   const keep = () => {
     if (printed === undefined) return '';
     const folder = join(runFolder, 'failed', ownFolderName(review, token));
@@ -763,16 +775,19 @@ export function runReview(review, opts, deps) {
       deps.appendFile(ledger, `${folder} | check-it run ${review} | failed run's brief and output | run end, the person asked first\n`);
       deps.moveFile(brief.path, join(folder, 'prompt.md'));
       deps.saveFile(join(folder, 'output.txt'), `${printed.stdout ?? ''}\n--- stderr ---\n${printed.stderr ?? ''}`);
-      if (deps.isFile(part)) deps.moveFile(part, join(folder, 'report.part'));
+      if (deps.isFile(part)) {
+        deps.moveFile(part, join(folder, 'report.part'));
+        keptReport = join(folder, 'report.part');
+      }
       return ` Its brief and output are kept in ${folder}.`;
     } catch (err) {
       return ` Its brief and output could not be kept in ${folder} (${err.message}).`;
     }
   };
-  const failed = (why) => {
+  const failed = (why, { partial = false } = {}) => {
     const kept = keep();
     deps.removeFile(part);
-    throw new RunnerFailed(`${why}.${kept} ${fallBack}${left && `.${left}`}`);
+    throw new RunnerFailed(`${why}.${kept} ${fallBack}${left && `.${left}`}`, partial ? keptReport : undefined);
   };
   const located = deps.locate(opts.runner);
   if (!located) failed(`${opts.runner} is not on PATH, so ${review} did not run on ${runner.name}`);
@@ -825,17 +840,26 @@ export function runReview(review, opts, deps) {
   }
   if (!usage) failed(`${runner.name} printed no ${runner.usageEvent} on ${review}, so its cost is unknown and the run did not finish`);
   if (!text.includes(brief.line)) failed(`${runner.name}'s report on ${review} does not quote its brief's end line, \`${brief.line}\`, so the review did not read its brief ${brief.path} to its end`);
+  if (spec.proved) {
+    const unread = UNREAD_LINE.exec(text)?.[1];
+    const counts = 'so it is not counted as a review of the whole change';
+    if (!unread) failed(`${runner.name}'s report on ${review} has no Unread: line, ${counts}`, { partial: true });
+    if (!/^none\.?$/i.test(unread)) failed(`${runner.name}'s report on ${review} says it did not read ${unread}, ${counts}`, { partial: true });
+  }
   deps.moveFile(part, report);
   const ranAs = models?.length ? ` (ran as ${models.join(', ')})` : '';
   return `${RUN_REPORT}${report}\ncost: ${review} on ${runner.name} ${opts.model}${opts.effort === undefined ? '' : ` ${opts.effort}`}${ranAs}: ${seconds} s, ${count(usage.input)} input tokens (${count(usage.cached)} cached), ${count(usage.output)} output tokens\n${left && `left: ${left.trim()}\n`}`;
 }
 
 const RUN_REPORT = 'report: ';
+const RUN_PARTIAL = 'partial: ';
+
+export const partialLine = (path) => `${RUN_PARTIAL}${path}\n`;
 
 export function readRun(stdout) {
   const lines = (stdout ?? '').split('\n');
-  const report = lines.find((l) => l.startsWith(RUN_REPORT))?.slice(RUN_REPORT.length);
-  return { report, cost: lines.filter((l) => l.startsWith('cost: ') || l.startsWith('left: ')) };
+  const after = (start) => lines.find((l) => l.startsWith(start))?.slice(start.length);
+  return { report: after(RUN_REPORT), partial: after(RUN_PARTIAL), cost: lines.filter((l) => l.startsWith('cost: ') || l.startsWith('left: ')) };
 }
 
 export function run(argv, deps) {

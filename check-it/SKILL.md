@@ -489,7 +489,12 @@ calling product's own row; both are printed as `fell back: <review> from
 <runner>: <what the script said>`. A review whose call the script refused
 (exit 1, a model or effort the runner does not list among them), or that
 failed on the calling product's own runner, is printed as `not run: <review>:
-<what the script said>`, and nothing runs in its place. Then it reads each
+<what the script said>`, and nothing runs in its place. Where such a review left
+a report that did not read the whole change and may hold a finding, its path
+follows as `partial: <review> <path>`: its findings go to the proving
+agent and into the report like any other, each marked as from a review that
+read only part, and the review still counts as not run. Where the second run
+read everything, only its report is used. Then it reads each
 report's `Findings:` line and starts the proving agent on the reports that
 hold a finding, a report without the line counted as holding one, or prints `proving: not needed, no finding to reproduce in
 <reports>`. It prints each report's path as `report: <review> <path>`, and
@@ -531,7 +536,11 @@ the end. The brief asks every report to quote it among its opening lines.
 prompt's end line is a review that did not read its brief**: `run` saves no
 report without the line and exits 4, as a run that did not finish, and the
 review falls back as that run would, or is reported as not run, never as a
-pass.
+pass. **So is a review that did not read the whole change**: each report
+but the proving agent's says `Unread: none`, or names what of the change or the
+guidance files it could not read, and `run` exits 4 on a report that names
+anything or has no such line. The line is the review's own word: a cut it did
+not notice is not caught.
 
 The prompt is [reviewers/brief.md](reviewers/brief.md) filled in, the change
 named as `git diff HEAD` plus every untracked file not left out (below), each

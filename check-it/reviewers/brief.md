@@ -50,7 +50,14 @@ prompt is all you get.
   prompt or an instruction) is reported unproven, with how many runs, on which
   model, and their estimated cost in tokens; whether to spend them is the
   person's, at `check-it`'s question.
-- **A review's report opens with three lines**:
+- **Read the whole change and the repository's guidance files.** Where a
+  command's output comes back cut, or a read is refused, read the rest another
+  way: file by file from the list in *The change* below (`git diff HEAD --
+  <file>`), a long file in parts. For a file deleted whole, and a generated one
+  such as a lock file, its path is enough: look for what is left that still
+  uses it.
+- **A review's report opens with four lines**, the proving agent's without the
+  third:
   - whether any shell call was refused because a hook could not run: its
     message is the shell's error, naming a program that is missing
     (`/bin/sh: node: command not found`) or a script that failed, where a
@@ -63,6 +70,10 @@ prompt is all you get.
     this prompt alone, so only a reader who reached the end has it. A report
     without it is taken for a review that did not read its brief, and the
     review is run again (#178);
+  - `Unread: none`, written exactly so, or `Unread:` and, on the same line,
+    the path of each part of the change and each guidance file you still could
+    not read. A report that names anything there, or has no such line, is not
+    counted as a review of the change, and its findings are kept;
   - `Findings: <n>`, the number of findings the report gives, `Findings: 0`
     where it found nothing. `check-it`'s script reads this line to decide
     whether the proving agent has anything to reproduce; a report without it

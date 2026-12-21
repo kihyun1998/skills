@@ -61,10 +61,11 @@ export async function reviewAll(names, opts, deps) {
   const own = CALLERS[opts.caller].own;
   const lines = [];
   const ran = new Map();
+  const partials = new Map();
 
   const runOne = async (review, row, findings) => {
     const [result] = await deps.runChildren([argvFor(review, row, opts, findings)]);
-    return result.status === 0 ? { ...readRun(result.stdout), status: 0 } : { failed: said(result), status: result.status };
+    return result.status === 0 ? { ...readRun(result.stdout), status: 0 } : { failed: said(result), status: result.status, partial: readRun(result.stdout).partial };
   };
   const chain = async (review, findings) => {
     const out = [];
@@ -75,22 +76,28 @@ export async function reviewAll(names, opts, deps) {
       row = ownRow(opts.caller, review);
     }
     let r = await runOne(review, row, findings);
+    const partial = [r.partial];
     if (!r.report && RUNNER_FAILED.has(r.status) && row.runner !== own) {
       out.push(`fell back: ${review} from ${row.runner}: ${r.failed}`);
       row = ownRow(opts.caller, review);
       r = await runOne(review, row, findings);
+      partial.push(r.partial);
     }
     if (r.report) {
       out.push(`report: ${review} ${r.report}`, ...r.cost);
       ran.set(review, { report: r.report });
-    } else out.push(`not run: ${review}: ${r.failed ?? `it printed no report path`}`);
+    } else {
+      const held = partial.filter((path) => path && holdsFinding(path, deps));
+      out.push(`not run: ${review}: ${r.failed ?? `it printed no report path`}`, ...held.map((path) => `partial: ${review} ${path}`));
+      partials.set(review, held);
+    }
     return out;
   };
 
   for (const out of await Promise.all(names.map((review) => chain(review)))) lines.push(...out);
 
   const reports = [...ran.values()].map((r) => r.report);
-  const withFindings = reports.filter((report) => holdsFinding(report, deps));
+  const withFindings = [...reports.filter((report) => holdsFinding(report, deps)), ...names.flatMap((name) => partials.get(name) ?? [])];
   if (opts['without-proving']) lines.push('proving: not run, removed by the person');
   else if (reports.length && withFindings.length === 0) {
     lines.push(`proving: not needed, no finding to reproduce in ${reports.join(', ')}`);

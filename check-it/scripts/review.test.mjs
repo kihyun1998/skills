@@ -33,6 +33,12 @@ const ok = (review, runner, findings) => ({
   file: [`/run/${review}.${runner}.md`, findings === undefined ? 'no findings line\n' : `x\nFindings: ${findings}\nrest\n`],
 });
 const failedRun = (code, said) => ({ status: code, stdout: '', stderr: `check-it: ${said}\n` });
+const partialRun = (review, runner, findings, said = `${runner} read only part`) => ({
+  status: 4,
+  stdout: `partial: /run/failed/${review}.${runner}/report.part\n`,
+  stderr: `check-it: ${said}\n`,
+  file: [`/run/failed/${review}.${runner}/report.part`, `Unread: a.js\nFindings: ${findings}\n`],
+});
 const filesOf = (...results) => Object.fromEntries(results.filter((r) => r.file).map((r) => r.file));
 const opt = (argv, key) => argv[argv.indexOf(key) + 1];
 const started = (calls) => calls.map((a) => `${a[1]} ${opt(a, '--runner')}`);
@@ -181,6 +187,44 @@ test('a finding goes to the proving agent whichever runner its review ran on', a
   await run(['review', 'refactoring', ...base], deps);
   assert.equal(calls[1][1], 'proving');
   assert.deepEqual(calls[1].filter((_, i) => calls[1][i - 1] === '--findings'), ['/run/refactoring.claude.md']);
+});
+
+test('a review that read only part runs again on the calling product, and a full second run drops the first one\'s findings', async () => {
+  const partial = partialRun('reviewer', 'codex', 2);
+  const back = ok('reviewer', 'claude', 0);
+  const { deps, calls } = fakeDeps([{ review: 'reviewer', runner: 'codex', result: partial }, { review: 'reviewer', runner: 'claude', result: back }], filesOf(partial, back));
+  const out = await run(['review', 'reviewer', ...base], deps);
+  assert.deepEqual(started(calls), ['reviewer codex', 'reviewer claude']);
+  assert.match(out, /^fell back: reviewer from codex: codex read only part$/m);
+  assert.doesNotMatch(out, /^partial:/m);
+  assert.match(out, /^proving: not needed/m);
+});
+
+test('a review that ends as not run prints each partial report that holds a finding, and the proving agent gets them', async () => {
+  const first = partialRun('reviewer', 'codex', 2);
+  const second = partialRun('reviewer', 'claude', 1);
+  const lens = partialRun('lens', 'claude', 0);
+  const proving = ok('proving', 'claude');
+  const { deps, calls } = fakeDeps([
+    { review: 'reviewer', runner: 'codex', result: first }, { review: 'reviewer', runner: 'claude', result: second },
+    { review: 'lens', result: lens }, { review: 'proving', result: proving },
+  ], filesOf(first, second, lens, proving));
+  const out = await run(['review', 'reviewer', 'lens', ...base], deps);
+  const both = ['/run/failed/reviewer.codex/report.part', '/run/failed/reviewer.claude/report.part'];
+  assert.match(out, /^not run: reviewer: claude read only part$/m);
+  assert.match(out, /^not run: lens: claude read only part$/m);
+  assert.deepEqual(out.split('\n').filter((l) => l.startsWith('partial: ')), both.map((p) => `partial: reviewer ${p}`));
+  assert.doesNotMatch(out, /^report: (reviewer|lens)/m);
+  const p = calls.at(-1);
+  assert.equal(p[1], 'proving');
+  assert.deepEqual(p.filter((_, i) => p[i - 1] === '--findings'), both);
+});
+
+test('a partial report is still shown where the second run fails for another reason', async () => {
+  const first = partialRun('reviewer', 'codex', 1);
+  const { deps } = fakeDeps([{ review: 'reviewer', runner: 'codex', result: first }, { review: 'reviewer', runner: 'claude', result: failedRun(3, 'Claude is out of usage') }], filesOf(first));
+  const out = await run(['review', 'reviewer', ...base, '--without-proving'], deps);
+  assert.match(out, /^not run: reviewer: Claude is out of usage\npartial: reviewer \/run\/failed\/reviewer\.codex\/report\.part$/m);
 });
 
 test('review refuses what it cannot run before anything starts', async () => {

@@ -8,7 +8,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
 import { delimiter, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CheckItError, SKILLS, run } from './assemble.mjs';
+import { CheckItError, SKILLS, partialLine, run } from './assemble.mjs';
 import { RUNNERS, spawnRunner } from './runners.mjs';
 
 function hash(path) {
@@ -154,7 +154,9 @@ async function main() {
   } catch (err) {
     if (!(err instanceof CheckItError)) throw err;
     realDeps.warn(err.message);
-    process.exit(err.exitCode ?? 1);
+    if (err.partial) process.stdout.write(partialLine(err.partial));
+    process.exitCode = err.exitCode ?? 1;
+    return;
   }
   process.stdout.write(out);
 }
