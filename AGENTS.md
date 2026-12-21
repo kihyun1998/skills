@@ -95,6 +95,18 @@ what-clause and a Use-when clause — and the numbers that still bind — how th
 catalog compares to three others, and four things measured and disproved — and
 nothing else.
 
+### What a skill's text names
+
+A skill runs in other repositories, where `#178` is that repository's issue. So
+a skill's markdown holds no issue number, no folder of one person's machine and
+no name of a repository the skill was tried on. Write the reason itself; the
+number goes in the commit message or an ADR, and an example number in backticks.
+Text from before 2026-12-22 still holds numbers.
+
+`node scripts/check-skill-text.mjs`, which CI runs, fails on a number or a
+folder a change adds. A repository's name is held by this section only: a list
+of the names to refuse would publish them.
+
 ### Replaying a skill in a target repository
 
 A replay that proves a skill here against a target repository leaves what it

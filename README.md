@@ -232,7 +232,7 @@ Every Rust build on a machine can share one set of dev-profile debug settings,
 ```
 .
 ├── .claude-plugin/ marketplace.json — generated from mods/ by install-mods; do not edit
-├── scripts/        install scripts — sync.sh runs three: symlink skills for Claude Code and Codex, for Antigravity, install mods; install-herdr-mods.sh and install-cargo.sh run alone — and check-links.mjs, which CI runs on every push and pull request
+├── scripts/        install scripts — sync.sh runs three: symlink skills for Claude Code and Codex, for Antigravity, install mods; install-herdr-mods.sh and install-cargo.sh run alone — and check-links.mjs and check-skill-text.mjs, which CI runs on every push and pull request
 ├── docs/agents/    config the Matt Pocock engineering skills read for this repo
 ├── AGENTS.md       this repo's guidance, for every coding agent
 ├── CLAUDE.md       `@AGENTS.md`, so Claude Code loads the same guidance

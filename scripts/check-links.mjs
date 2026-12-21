@@ -42,7 +42,7 @@ function blankInlineCode(text) {
   return out;
 }
 
-function stripCode(text) {
+export function stripCode(text) {
   return blankInlineCode(text
     .replace(/^ {0,3}(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^ {0,3}\1[`~]*[ \t]*$|(?![\s\S]))/gm, blank)
     .replace(/<!--[\s\S]*?-->/g, blank));

@@ -15,6 +15,14 @@
 > check on a fact this record did not have: each retirement so far broke links,
 > 21 of them in 10 decision records when it was measured (#121's Q6, #124).
 
+> **Amended on 2026-12-22.** A second check reads documents:
+> `scripts/check-skill-text.mjs`, run by `.github/workflows/skill-text.yml` on
+> every push and pull request, fails when a change adds an issue number or a
+> person's home folder to a skill's markdown. It compares no two copies of a
+> fact, the class this record removed. The maintainer chose it because the
+> number was written by following the text around it, which held about 220,
+> examples included, and a prose rule alone would lose to that example.
+
 **Status:** accepted.
 
 `scripts/check-skills.py` (1,149 lines) and `scripts/hooks/pre-commit` (78) are
