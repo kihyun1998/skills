@@ -12,7 +12,8 @@
 
 > **Amended by [ADR-0102](0102-check-it-reviews-are-a-catalog-chosen-per-change.md),
 > for #86.** `lens` no longer inherits the session's model: its frontmatter
-> sets Opus 5.5 at `high`, whatever the caller runs on.
+> sets Opus 5.5 at `high`, whatever the caller runs on. Since 2026-12-22
+> (ADR-0102) it names the alias `opus`, not a version.
 
 > **Amended by [ADR-0102](0102-check-it-reviews-are-a-catalog-chosen-per-change.md),
 > for #105.** In `check-it`, `lens` is no longer forked with `Skill`: `check-it`

@@ -132,10 +132,10 @@ row is Antigravity.
 
 | Review | From Claude Code: runner, model, effort | From Codex: runner, model, effort (proposed) | From Antigravity: runner, model (proposed) |
 |---|---|---|---|
-| the refactoring reviewer (4) | Claude, Opus 5.5, `medium` | Codex, `gpt-6.1-sol`, `medium` | Antigravity, `gemini-4-neon-medium` |
-| the reviewer (5) | Codex, `gpt-6.1-sol`; falls back to Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
-| `lens` (6) | Claude, Opus 5.5, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
-| the proving agent (8) | Claude, Opus 5.5, `medium` | Codex, `gpt-6.1-sol`, `medium` | Antigravity, `gemini-4-neon-medium` |
+| the refactoring reviewer (4) | Claude, Opus, `medium` | Codex, `gpt-6.1-sol`, `medium` | Antigravity, `gemini-4-neon-medium` |
+| the reviewer (5) | Codex, `gpt-6.1-sol`; falls back to Claude, Opus, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
+| `lens` (6) | Claude, Opus, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
+| the proving agent (8) | Claude, Opus, `medium` | Codex, `gpt-6.1-sol`, `medium` | Antigravity, `gemini-4-neon-medium` |
 
 **The script holds this table** as `ROWS` in
 [scripts/runners.mjs](scripts/runners.mjs), and `check-it.mjs rows --caller

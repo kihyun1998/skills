@@ -7,8 +7,8 @@ on 2026-12-09 after a prompt audit (the decision model's unsettled answer,
 and its pick made once), on 2026-12-10 for #218 (every review through the
 script, from Claude Code too), and on 2026-12-15 (one reviewer in place of the
 spec and rules, bug and security reviewers and `comment-it`, and no decision
-model). The file keeps its name, from when the reviews were picked per change,
-so links to it hold.
+model), and on 2026-12-22 (Claude models named by alias). The file keeps its
+name, from when the reviews were picked per change, so links to it hold.
 The amendment history is in git:
 `git log -p -- docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md`
 shows the record before the fold.
@@ -55,6 +55,13 @@ was decided, on what, and what would reopen it.
   confirm stop, and changed only where the person asks. The table is
   `check-it`'s. A Codex model or effort that `codex debug models` does not list
   is refused before Codex starts and never replaced by another (#158).
+  Since 2026-12-22 `lens`'s and `comment-it`'s frontmatter name a Claude model
+  by its alias (`opus`, `sonnet`), as the script's table already did, so a new
+  version is taken up with no edit here. The role still fixes the model family
+  and the effort. The cost: a version changes unannounced, and the efforts were
+  chosen on 5.5 figures; the cost line names the version that ran.
+  `read-it`'s evals keep a full model name
+  ([ADR-0087](0087-thegraph-reading-step-has-a-regression-suite.md)).
 - **Each review's runner** (#141): the table also names the CLI each review
   runs in, changed at the confirm stop as a model is. The reviewer defaults to
   Codex `gpt-6.1-sol`, as the spec and rules and bug reviewers it replaced did;

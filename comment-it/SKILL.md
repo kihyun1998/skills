@@ -4,7 +4,7 @@ disable-model-invocation: true
 description: "Judge the comments and lint suppressions in a scope against the repository's comment rule, and report each one that breaks it. /comment-it <repo root> <path or diff>, to survey the comments already there."
 context: fork
 background: false
-model: claude-sonnet-5-5
+model: sonnet
 effort: medium
 ---
 
