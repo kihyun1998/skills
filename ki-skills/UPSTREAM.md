@@ -11,8 +11,10 @@ maintainer's repositories with no `ki-` copy, and `ki-setup` turns the names it
 finds into `ki-` names.
 
 On 2026-12-07 all sixteen were brought up to upstream commit
-`3e16bfae7f8810fc16e49adce5e7fe0773c79762` (2026-12-06 19:35 +0000), the commit the
-rest of this file compares against, except the one file kept back below.
+`3e16bfae7f8810fc16e49adce5e7fe0773c79762` (2026-12-06 19:35 +0000), except the one
+file kept back below. On 2026-12-22 all seventeen were brought up to
+`6634aff3416b6cd9cc6ac825ab68349096ff35eb` (2026-12-19 08:54 +0000), the commit the
+rest of this file compares against, with the same exception.
 
 | Here | Upstream |
 |---|---|
@@ -45,12 +47,12 @@ To see what upstream changed since:
 
 ```sh
 git clone --filter=blob:none --no-checkout https://github.com/mattpocock/skills.git matt
-git -C matt log --oneline 3e16bfa..origin/main -- skills/engineering/tdd skills/engineering/pr skills/engineering/to-spec skills/productivity/grilling skills/engineering/domain-modeling skills/engineering/prototype skills/engineering/research skills/productivity/writing-for-agents skills/engineering/code-review skills/engineering/triage skills/engineering/grill-with-docs skills/engineering/to-tickets skills/engineering/codebase-design skills/engineering/setup-matt-pocock-skills skills/engineering/wayfinder skills/engineering/improve-codebase-architecture skills/productivity/teach
+git -C matt log --oneline 6634aff..origin/main -- skills/engineering/tdd skills/engineering/pr skills/engineering/to-spec skills/productivity/grilling skills/engineering/domain-modeling skills/engineering/prototype skills/engineering/research skills/productivity/writing-for-agents skills/engineering/code-review skills/engineering/triage skills/engineering/grill-with-docs skills/engineering/to-tickets skills/engineering/codebase-design skills/engineering/setup-matt-pocock-skills skills/engineering/wayfinder skills/engineering/improve-codebase-architecture skills/productivity/teach
 ```
 
 ## Changes from upstream
 
-Every file not listed is byte-identical to `3e16bfa`. A listed file with nothing
+Every file not listed is byte-identical to `6634aff`. A listed file with nothing
 after its path differs where a copied skill names itself or another of the seventeen,
 and only there, so the set calls
 itself and not the upstream skills: the `name:` line, and each such name as a
