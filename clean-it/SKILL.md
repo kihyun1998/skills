@@ -58,7 +58,7 @@ leaves its sheet too, so a marked run is asked about one by one, never skipped.
 
 - `target/` in each repository a ledger names, in the working directory's, and
   one level down from the working directory's parent (`<parent>/*/target`).
-- Shared build folders left from before #142, which no run uses or deletes now:
+- Shared build folders left from before 2026-11-24, which no run uses or deletes now:
   `<repository>.build/` beside each repository a ledger names and the working
   directory's, and `<parent>/*.build`.
 - Caches: `~/.cargo/registry` and `~/.cargo/git`, the pub cache

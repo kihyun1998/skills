@@ -262,7 +262,7 @@ followed.
 draft down **before opening any old note** — the file names seen when the mode
 was chosen are not a draft. Then read every old note, the hub included, and take
 each claim in it as a **lead**, keeping the lead's own provenance: *"decided on
-#1"*, *"the maintainer chose on #5"*, an ADR, a pinned reference — each is
+`#1`"*, *"the maintainer chose on `#5`"*, an ADR, a pinned reference — each is
 already a source. Revise the draft where a lead shows the system does something
 you missed.
 

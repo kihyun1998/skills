@@ -73,7 +73,7 @@ own vocabulary as difficult, which is exactly why the check has to be structural
 |---|---|
 | "the spine's hypothesis" | "the guess we wrote down" — or cut it |
 | "a conformance item" | "the next piece of this" |
-| "#592" *as the subject* | "stop the cursor blinking while typing Korean" |
+| "`#592`" *as the subject* | "stop the cursor blinking while typing Korean" |
 | "Step 4 proof" | "we checked it in a real browser" |
 
 **Numbers and links stay, but subordinate.** Name things by what they do; put the issue or PR number

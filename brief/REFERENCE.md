@@ -22,7 +22,7 @@ user can see or do:
 | Written | Rewritten |
 |---|---|
 | "the spine's central question is whether a timeout fits the precedence chain" | "does 'stop after a while' belong with the other conditions?" — or cut entirely; it decided nothing for them |
-| "#575 / #593 / #592" as subjects | "앱이 '깜빡이지 마'라고 하면 따르기" / "5분간 입력 없으면 멈추기" / "한글 조합 중엔 멈추기" |
+| "`#575` / `#593` / `#592`" as subjects | "앱이 '깜빡이지 마'라고 하면 따르기" / "5분간 입력 없으면 멈추기" / "한글 조합 중엔 멈추기" |
 | "the chain resolves blink only, not shape and visibility" | cut. It was true, and it answered a question they had not asked |
 | "conformance item under the record" | "다음 조각" |
 | "Step 4 real round-trip proof" | "실제 브라우저에서 확인했습니다" |

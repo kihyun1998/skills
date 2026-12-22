@@ -23,7 +23,7 @@ same as every MAP already in use, so maps written by either version read alike.
 - **Link a fact, never restate it.** A value another artifact owns — a record's
   status, a count, an issue's state — is linked. A tracker entry is cited as
   evidence that outlives it, never as a status that its closing makes false:
-  *"`dispose` cannot reach the loop — it is not on the port. Tracked: #606"*.
+  *"`dispose` cannot reach the loop — it is not on the port. Tracked: `#606`"*.
 - **A list of sites:** carry the command that produces the part a tool can see,
   hand-write the part no tool can see, and label the two halves.
 - **What a note keeps:** measured values, outside constraints, the reasons

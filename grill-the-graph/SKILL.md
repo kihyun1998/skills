@@ -302,9 +302,8 @@ only where it no longer matches the allow-list or the table's row: a destination
 moved (a map built since, a directory moved), or their wording changed.
 
 Show the lines and where they go, get approval, write them. The reasons and
-measurements behind the rule stay out of it; they are on
-[#75](https://github.com/kihyun1998/skills/issues/75), and a copy in every repo
-would drift from them.
+measurements behind the rule stay out of it; they are
+kept with this catalog, and a copy in every repo would drift from them.
 
 **Then the refactoring standard**: `docs/agents/refactoring.md`, which
 `check-it`'s refactoring reviewer reads, so a refactoring the person has

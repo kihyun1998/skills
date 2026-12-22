@@ -45,8 +45,8 @@ it is not a folder.
 
 **Each step works in a folder of its own inside it**, `<run folder>/<step>/`,
 since steps run at the same time: a `check-it` review started from a prompt
-file in `<run folder>/<review>.<16 hex digits>/`, the folder its prompt names
-(#199), and the proving agent `run` starts in `<run folder>/proving/`. **The run folder itself is no step's item**: a step deletes its own folder,
+file in `<run folder>/<review>.<16 hex digits>/`, the folder its prompt names,
+and the proving agent `run` starts in `<run folder>/proving/`. **The run folder itself is no step's item**: a step deletes its own folder,
 never the run folder, which goes only at the run's end.
 
 A folder a step has to make directly in the OS temp folder, because a tool
@@ -70,12 +70,12 @@ look for.
 - **An agent handed a ledger's path appends to that path as written**: a
   reviewer, a proving agent or a worker builds no ledger path from these names.
   A reviewer that wrote its lines to `<ledger>.made.md` left them out of the
-  run's (#182).
+  run's.
 - A process's `<path>` is its pid and the command line it was started with.
 - **The ledger is only appended to.** Every agent of a run shares it, so no
   line is edited and the file is never written whole: an agent that reads it
   and writes it back drops the lines another appended in between, as
-  concurrent `check-it` reviewers did in three runs (#138). A line goes on with `>>`
+  concurrent `check-it` reviewers did in three runs. A line goes on with `>>`
   (`Add-Content` in PowerShell). In a `check-it` review and in a
   `thegraph-herdr` worker a hook refuses a `Write` or `Edit` on a ledger and
   any shell write to one but an append (`check-it/SKILL.md`).
@@ -91,7 +91,7 @@ look for.
   `kept` or `moved` line names its path; `moved` is `thegraph`'s, for a
   worktree another run's ledger took over. A line made `kept` when the item was
   made, as `design-it`'s owner marker is, needs no second line. A ledger
-  written before #138 carries a deletion at the end of the item's own line
+  written before 2026-11-24 carries a deletion at the end of the item's own line
   (`… | <when deleted> | deleted, <size>`), which reads as the item's line and
   its `deleted` line at once, and a later `kept` in the item's own line, its
   path already the new one, which reads as kept.
@@ -106,7 +106,7 @@ probe before its number is written down.
 after every item still open has been deleted or kept. An item whose line ends
 `run end, the person asked first`, as the brief and output `check-it` keeps
 of a review run that failed, is put to the person first, with its size: kept,
-it is moved out as `kept` says; otherwise it is deleted with the rest (#218). The closing
+it is moved out as `kept` says; otherwise it is deleted with the rest. The closing
 report names the total freed and each kept item with its path. Then the ledger
 goes, with the run sheet in a `thegraph` run and with the run folder otherwise;
 a ledger found later is a run that did not end.
@@ -124,7 +124,7 @@ session closed before that leaves its ledger for `clean-it`.
 ### How a delete is written
 
 **An `rm` names its target as a literal absolute path, or as a variable
-written `"${VAR:?}"`** (#195), a glob after it outside the quotes
+written `"${VAR:?}"`**, a glob after it outside the quotes
 (`"${RF:?}"/*-prompt.txt`). Claude Code's own dangerous-rm check stops each form
 below at a permission prompt even with permissions bypassed
 (`--dangerously-skip-permissions`), and denies the delete after a while when
@@ -143,19 +143,19 @@ delete. Each form is given with the message that check gives it, read from the
   value known only when it runs*.
 
 `"${VAR:?}"` stops the command where the variable is empty, the check's own
-message offers it, and workers told to write it so met no prompt
-(kihyun1998/justjp2#7). `"${VAR:?}"` is bash's form: in PowerShell it names a
+message offers it, and workers told to write it so met no prompt.
+`"${VAR:?}"` is bash's form: in PowerShell it names a
 drive-qualified variable, which is empty (`$D = 'C:\x'; "[${D:?}]"` prints
 `[]`), so a PowerShell delete names its target as a literal absolute path.
 PowerShell's `Remove-Item` was not measured against the check.
 
 ### Builds
 
-**A build goes inside the tree it builds, and is deleted with that tree**
-(#142). Each tree then has one build folder of its own, so one tree is never
+**A build goes inside the tree it builds, and is deleted with that tree.**
+Each tree then has one build folder of its own, so one tree is never
 served another's binaries: two reviewers building different trees into one
 shared folder overwrote one test executable's name, and one of them ran a
-binary built before the change (reported on #142 by a worker, not reproduced).
+binary built before the change (reported by a worker, not reproduced).
 
 - **The main tree** builds into its own output (`target/`, `build/`,
   `.dart_tool/`), which is the repository's, not an item, and no run deletes.
@@ -169,7 +169,7 @@ No `CARGO_TARGET_DIR`, `--target-dir` or `build.target-dir` (read from
 build folder, points a build at a folder another tree builds into. A
 build a step starts runs with such a variable unset where the environment
 sets one: set to an empty string, `CARGO_TARGET_DIR` stops Cargo 1.96.0 with
-*the target directory is set to an empty string* (exit 101, tried 2026-11-24). The costs accepted on #142: several copies
+*the target directory is set to an empty string* (exit 101, tried 2026-11-24). The costs accepted for this: several copies
 building at once peak at about 2–3 GB, from 300–600 MB per copy; each copy
 builds in full, minutes for Rust; and a crashed run's builds stay until
 `clean-it` finds its ledger lines.
@@ -217,7 +217,7 @@ runner) and in a
 `thegraph-herdr` worker (`check-it/scripts/no-image-kill.mjs` on Claude Code,
 `thegraph-herdr/scripts/codex-hook.mjs` on Codex), and in a worker also a kill
 of its own process or one whose number the command does not hold, with the
-forms it catches listed in `check-it/review-hook.md` (#144); this rule is why,
+forms it catches listed in `check-it/review-hook.md`; this rule is why,
 and it holds where no hook runs.
 
 - Windows: `Get-CimInstance Win32_Process`, its `CommandLine` matched against
