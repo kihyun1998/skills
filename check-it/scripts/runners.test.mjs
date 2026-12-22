@@ -432,7 +432,7 @@ test('a runner entry carries how it is found, started and read, so another CLI i
 
 test('a timed-out run leaves no process behind on Windows, where codex.js starts codex.exe as a child', { skip: process.platform !== 'win32' && 'codex.js execs codex.exe in place elsewhere' }, (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'check-it-spawn-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
   const pidFile = join(dir, 'grandchild.pid');
   const parent = join(dir, 'parent.cjs');
   writeFileSync(parent, `const { spawn } = require('node:child_process');
