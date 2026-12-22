@@ -122,7 +122,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
   no `SUCCESS` result, an empty response, no usage or one without its input
   and output token counts. Either way the
   review did not run, the script says so, and the result reports it as not
-  run with what the script said, never as passed. A floor review not run
+  run with what the script said, never as passed. A review not run
   leaves the check incomplete, and the result says that too. Exit 1 is a call
   the script refused (above): fix the call and run it again. Out of usage is
   read with the Codex patterns; what `agy` prints when its quota is spent is

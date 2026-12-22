@@ -1,6 +1,6 @@
 ---
 name: check-it
-requires: [lens, sweep]
+requires: [make-it, lens, sweep]
 description: "Measure a finished change before anyone calls it done, cheapest check first. Use once a change is written and before it reaches a person."
 ---
 
@@ -646,12 +646,9 @@ report the review as not run with the error as the reason. A prompt written by
 hand around the error is not that review.
 
 **Never start `lens` through `Skill`.** Its method is in the
-prompt, so nothing is handed on and nothing can arrive empty. Calling them
-through an agent that was to call `Skill` is what failed before (#87,
-`docs/research/check-it-subagent-models.md` Part A): a quarter of `lens` forks
-and 30% of `comment-it` forks did nothing, 85 of those 89 under a
-general-purpose agent that held the brief in its own prompt and called `Skill`
-with no `args`, or with `"see task message"`. **A reply saying the brief was
+prompt, so nothing is handed on and nothing can arrive empty. An agent
+told to call `Skill` often hands it no brief, and the review then does nothing
+(measured, `docs/research/check-it-subagent-models.md` Part A). **A reply saying the brief was
 empty or missing is that check not run**, and it is reported as not run, with
 that reply as the reason. It is never a pass, and a pass done by some other
 agent in its place is not that check either.

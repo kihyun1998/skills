@@ -115,10 +115,10 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   product, as the script's message names: from Claude Code on its row's Claude
   model ([claude-runner.md](claude-runner.md)), and from Antigravity on its row's
   Antigravity model through the script; the result names it as fallen back,
-  with what the script said, so the floor review still runs (#141, #164).
+  with what the script said.
   **From Codex there is no other product to fall back to**: the same exits
   mean the review did not run, the script says so, and the result reports it
-  as not run with what the script said, never as passed. A floor review not
+  as not run with what the script said, never as passed. A review not
   run leaves the check incomplete, and the result says that too. Exit 1 is a
   call the script refused, such as a missing option or a model (above): fix
   the call and run it again. Out of usage is

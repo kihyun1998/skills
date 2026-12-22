@@ -57,3 +57,13 @@ with it.
   Codex runs. Not measurable yet: no worker's or conductor's tokens are
   recorded, so cost per finished issue cannot be computed. The Stop hook's
   `turn ended` on every worker turn is #216.
+- **2026-12-22, prompt-audit**, scope the six thegraph folders and `lens`
+  (`read-it/evals`' cases not read), target Opus 5.6. Seven findings applied,
+  all text the repository had outgrown: `ask-it` could fix unasked what the
+  person left unfixed at `check-it`'s question; `lens` described an earlier way
+  it was started; "floor review" outlived the floor; `requires:` lacked
+  `make-it` in `check-it` and `encode-it` in `ask-it`; `thegraph` called itself
+  short and held facts true of this repository only, the example path left on
+  2026-12-09 among them; two rules carried the incident behind them. Left: 120
+  issue numbers in 15 of the files, from before the rule against them; the
+  evals pinned to Opus 5.5 by ADR-0087; and the other three left on 2026-12-09.

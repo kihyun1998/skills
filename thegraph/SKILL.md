@@ -8,9 +8,9 @@ description: "Take one change from an issue to done: read it, write it, measure 
 # thegraph — one change, from an issue to done
 
 Four skills in order, the signals that interrupt it, and the habits that hold
-throughout. **Everything else lives in the skills this calls** — this file is
-short on purpose, because what it holds is the part that has no home inside any
-one step.
+throughout. **How each step is done lives in the skill it calls**; this file holds
+what has no home inside any one step, the run sheet and a run alongside another
+among it.
 
 For a codebase whose identity is a **boundary**: an engine, library or core that
 stays correct by *not* absorbing the concerns of the things that consume it.
@@ -166,8 +166,7 @@ last child is committed, no line reads `under way`.
 ### A run alongside another
 
 **In a worktree**, the run works beside the repository on its drive, at
-`<repo>.worktrees/<run id>/` (for this catalog
-`D:\github\skills.worktrees\<run id>\`), `<run id>` being the 8 hex digits
+`<repo>.worktrees/<run id>/`, `<run id>` being the 8 hex digits
 at the end of the sheet's name. It is made once the run folder and ledger are,
 on a branch of its own taken from the branch the main tree has checked out
 (`git -C <repo> branch --show-current`):
@@ -179,9 +178,8 @@ git -C <repo> worktree add -b tg-<run id> <repo>.worktrees/<run id> <branch>
 It gets its ledger line (`worktree`, `run end`) as it is made, and the sheet's
 `tree` line names it; `repo` stays the main tree, so a later run's look finds
 this one. Every step then works in the worktree: its commands run there, its
-files are written there, and `record` is run there. A worktree of this
-repository is about 2.1 MB of tracked files, the git objects shared (measured
-2026-11-23, #136); a build in it goes inside it and is deleted with it
+files are written there, and `record` is run there. A worktree
+shares the git objects and holds its own copy of the tracked files; a build in it goes inside it and is deleted with it
 ([`clean-it`'s rules](../clean-it/RULES.md), *Builds*).
 
 **A run that moves into a worktree after its run folder was made** already
@@ -192,10 +190,8 @@ first), and from then on gives `check-it` that folder as its run folder: in
 `thegraph-herdr`, the brief's run folder. It goes with the run folder.
 
 **Each issue's commit goes into the main tree's branch as it lands**, and so
-does each commit `ask-it` makes, not once at the run's end: conflicts stay small and early, and the installed skills stay
-current, since each product's skills folder links into the main tree (for this
-catalog `~/.claude/skills`, `~/.agents/skills` and `~/.gemini/config/skills`,
-as its README says). Once the commit is in
+does each commit `ask-it` makes, not once at the run's end: conflicts stay small and early, and skills
+installed as links into the main tree stay current. Once the commit is in
 the worktree and `git -C <worktree> status --porcelain` is empty:
 
 1. `git -C <worktree> rebase <branch>`.

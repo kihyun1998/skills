@@ -222,10 +222,7 @@ method bodies and a handler that is there reads as absent. Pin a runtime value
 with a throwaway probe rather than reasoning about what the code must do.
 
 **Read what is reachable; mark only what is not.** Unconfirmed is a gap, not an
-absence, and it becomes a question, never a premise. The measured misses were
-all of this kind (#47): an SDK floor stated from memory, a platform rule
-asserted unchecked, and a CLI default left as *"could not confirm"* while its
-docs were reachable.
+absence, and it becomes a question, never a premise.
 
 ### A call that is the maintainer's
 

@@ -15,8 +15,8 @@ the brief, passed as this skill's argument: the subject, the corpora as paths or
 commands, and the deliberate-divergence list with its records. A caller passes
 it whole in `Skill`'s `args`, directly, never through an agent started to call
 `Skill`: from its caller, only those arguments reach the fork (#87). `check-it`
-instead starts an agent whose prompt names a file holding this body and the
-brief, and the brief there is the argument. Where the brief
+instead puts this body and the brief in one prompt, and the brief there is the
+argument. Where the brief
 lacks one of the three, say so first, and read what was given. Where the arguments are empty, or
 only point elsewhere (*"see task message"*), say the brief was empty and stop:
 that is the check not run, and the caller reports it so. **The report is the
@@ -33,10 +33,8 @@ before the report returns, its size in the report, a build inside the copy
 going with it, as
 [`clean-it`'s rules](../clean-it/RULES.md) say. The fork still has editing tools (a
 `disallowed-tools` key does not reach it, measured), so these sentences are what
-keep the pass read-only. Where the brief names a path for your report, save
-the report there, whole, as your last act, and return it (#199); otherwise the
-caller saves it. The caller re-opens every `CONFIRMED` citation before acting
-on it.
+keep the pass read-only. The caller saves the report, and re-opens every
+`CONFIRMED` citation before acting on it.
 
 ## Goal
 

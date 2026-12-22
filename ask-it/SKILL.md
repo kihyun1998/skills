@@ -1,5 +1,6 @@
 ---
 name: ask-it
+requires: [encode-it]
 description: "Put everything that has been carried in front of a person, once, and file only what they keep. Use at the end of a change, once anything has accumulated for a person."
 ---
 
@@ -33,7 +34,9 @@ is a technical question asked of them, which is **offloading**.
 cause is found and the fix's shape is known, do it now as its own commit and
 report it; *"file it"* is not an option beside it. The context that makes it
 cheap is loaded now, and a filed item pays the reading again. Filing is for an
-item a judgement still holds open.
+item a judgement still holds open. A finding the person chose not to fix at
+`check-it`'s question is not done here unasked: it goes to them as an item,
+with that choice named.
 
 **Collect, and do not file as you go.** Several sightings of one gap are one
 item, with the rest as evidence under it. **Only what is real now**: a
