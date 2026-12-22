@@ -113,14 +113,20 @@ as they are.
   each `worker.mjs note` or `send` (`….<slug>.text.txt`). So every one of them
   is named after the run sheet.
 - **The run's hooks** are two, which `worker.mjs launch` gives every worker.
-  The `Stop` hook makes each turn a worker ends say so to this session. The
+  The `Stop` hook makes each turn a worker ends say so to this session, except,
+  on Claude Code, a turn that ends while the worker's own `check-it.mjs review`
+  runs in the background: the worker goes on when that ends. The
   `PreToolUse` hook refuses a shell command that kills processes by image name
-  (#144), and a write other than an append on the run's ledger, which every
+  (#144), one that kills the worker's own process or one it runs under, or does
+  not write the number of the process it kills, and a write other than an append on the run's ledger, which every
   worker and reviewer of the run shares (#138); the repository, model-run and
   tracker rules of a review's hook are not a worker's, since a worker edits
   the tree and runs what it needs.
   - **On Claude Code** they are a file, the run sheet's path without `.md`,
-    then `.stop-hook.json`, passed with `--settings`; its `PreToolUse` hook
+    then `.stop-hook.json`, passed with `--settings`; its `Stop` hook sends
+    unless [scripts/waits-on-review.mjs](scripts/waits-on-review.mjs) finds that
+    review among the background tasks Claude Code lists in the hook's input, so
+    a script that fails sends; its `PreToolUse` hook
     runs `check-it`'s `scripts/no-image-kill.mjs` at its installed link, on
     `Bash`, `PowerShell`, `Write` and `Edit`, with `<node>` the absolute path
     of the node running `worker.mjs`, since the PATH `hc` starts programs with
@@ -130,7 +136,7 @@ as they are.
     unquoted backslash and again refuses every call, and node's path there
     may hold a space (`…\AppData\Local\Author Software\nvm\…`):
     ```json
-    {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"hc send <$HC_TERMINAL_ID> 'turn ended'"}]}],"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit","hooks":[{"type":"command","command":"\"<node>\" \"$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs\"","onFailure":"block"}]}]}}
+    {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"<node>\" \"$HOME/.claude/skills/thegraph-herdr/scripts/waits-on-review.mjs\" || hc send <$HC_TERMINAL_ID> 'turn ended'"}]}],"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit","hooks":[{"type":"command","command":"\"<node>\" \"$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs\"","onFailure":"block"}]}]}}
     ```
   - **On Codex** they are `-c hooks.Stop=[…]` and `-c hooks.PreToolUse=[…]`
     on the worker's command line, with `--dangerously-bypass-hook-trust`,
@@ -343,7 +349,8 @@ For each issue:
 4. **End the turn, and let the workers' news come to this session.** `hc` types
    into this session, tagged `<hc …>`, every report a worker sends with `hc send`,
    a note when a worker is blocked or exits, and the run's Stop hook's `turn ended`
-   each time a worker's turn ends. So no `hc wait` holds the session, and the person
+   each time a worker's turn ends, but for one that waits on its own reviews
+   (*The run's hooks*). So no `hc wait` holds the session, and the person
    can talk to it while workers run: close the turn naming the workers that are
    running. A worker still at `turn` 0 is in its first turn, which stays at
    `turn` 0 until it ends, or at a startup dialog, which sends nothing unless

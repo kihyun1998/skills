@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startsAiCli, killsByImageName, decide, WORKER_RULES } from './model-run-check.mjs';
+import { startsAiCli, killsByImageName, decide, ownProcesses, WORKER_RULES } from './model-run-check.mjs';
 
 const REPO = 'D:/repo';
 const COPY = 'C:/Temp/run/copy';
@@ -788,4 +788,68 @@ test('a NotebookEdit is held as a Write is: by the ledger rule, and with no note
   assert.equal(at(LEDGERS[0], WORKER_RULES).code, 2);
   assert.equal(decide(JSON.stringify({ tool_name: 'NotebookEdit', cwd: REPO, tool_input: {} }), { env, fs }).code, 2);
   assert.deepEqual(at('C:/Temp/a.ipynb', WORKER_RULES), { code: 0 });
+});
+
+const asWorker = (command, tool = 'Bash', options = {}) =>
+  decide(JSON.stringify({ tool_name: tool, cwd: 'C:/Temp/run', tool_input: { command } }), { env: {}, rules: WORKER_RULES, who: 'thegraph-herdr worker', ancestors: () => new Set([500, 600]), ...options });
+
+test('a kill by image name is read behind a PowerShell assignment and behind cmd //c', () => {
+  assert.equal(asWorker('$x = taskkill /IM node.exe', 'PowerShell').code, 2);
+  assert.equal(asWorker('cmd //c "taskkill /F /IM node.exe"').code, 2);
+});
+
+test('a worker is refused a kill of its own process or one above it, by number, in every form', () => {
+  for (const [tool, c] of [
+    ['Bash', 'kill 500'], ['Bash', 'kill -9 500'], ['Bash', 'kill -s KILL 7 600'], ['Bash', 'kill -9 -500'], ['Bash', 'kill -- -500'], ['Bash', 'sudo kill -TERM 500'],
+    ['Bash', 'kill 0'], ['Bash', 'taskkill //F //PID 500'], ['Bash', 'taskkill /PID 7 /PID 600 /T /F'], ['Bash', 'taskkill /F /FI "PID eq 500"'],
+    ['Bash', 'cd /tmp && kill 500'], ['Bash', 'powershell -NoProfile -Command "Stop-Process -Id 500 -Force"'],
+    ['PowerShell', 'Stop-Process -Id 500 -Force'], ['PowerShell', 'Stop-Process 500'], ['PowerShell', 'Stop-Process -Id 7,500 -ErrorAction SilentlyContinue'],
+    ['PowerShell', 'Stop-Process -Id:500'], ['PowerShell', 'spps -Force -Id 600'], ['PowerShell', 'kill 500'], ['PowerShell', 'if ($x) { Stop-Process -Id 500 }'],
+    ['PowerShell', 'wmic process where processid=500 delete'], ['Bash', 'wmic Process where ProcessId=500 delete'], ['PowerShell', 'wmic process 500 delete'],
+    ['PowerShell', '$r = taskkill /F /T /PID 500 2>&1'], ['PowerShell', '$r = Stop-Process -Id 500 -PassThru'], ['PowerShell', '$r=taskkill /PID 500'],
+    ['Bash', 'cmd //c "taskkill /F /PID 500"'], ['Bash', 'kill -9 -1'], ['Bash', 'kill -- -1'],
+  ]) {
+    const r = asWorker(c, tool);
+    assert.equal(r.code, 2, c);
+    assert.match(r.message, /this worker's own process or one it runs under/, c);
+  }
+});
+
+test('a worker is refused a kill whose process number is not in the command, and told to write the number', () => {
+  for (const [tool, c] of [
+    ['Bash', 'kill $PPID'], ['Bash', 'kill -9 $CLAUDE_PID'], ['Bash', 'kill $(lsof -ti:3000)'], ['Bash', 'pgrep -f node | xargs kill -9'], ['Bash', 'taskkill /F /PID $p'],
+    ['Bash', 'taskkill /F /FI "USERNAME eq someone"'], ['Bash', 'taskkill /F /FI "PID ge 7"'], ['Bash', 'wmic process where "commandline like \'%x%\'" delete'],
+    ['PowerShell', 'Stop-Process -Id $p -Force'], ['PowerShell', 'Stop-Process -Id @(7,8) -Force'], ['PowerShell', 'Get-Process -Id 500 | Stop-Process'],
+    ['PowerShell', 'Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "x" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }'],
+  ]) {
+    const r = asWorker(c, tool);
+    assert.equal(r.code, 2, c);
+    assert.match(r.message, /write its number/, c);
+  }
+});
+
+test('a worker still kills another process by number, and one its own command started, and reads no process list for any other command', () => {
+  for (const [tool, c] of [
+    ['Bash', 'kill 7'], ['Bash', 'kill -9 7 8 2>/dev/null || true'], ['Bash', 'taskkill //F //T //PID 7'], ['PowerShell', 'Stop-Process -Id 7,8 -Force -ErrorAction SilentlyContinue'],
+    ['PowerShell', 'if ($x) { Stop-Process -Id 7 -Force }'], ['Bash', 'kill 7 # the dev server'], ['PowerShell', 'Stop-Process -Id 7 # the dev server'], ['Bash', 'kill -1 7'],
+  ]) assert.deepEqual(asWorker(c, tool), { code: 0 }, c);
+  const unread = { ancestors: () => assert.fail('the process list was read') };
+  for (const [tool, c] of [
+    ['Bash', 'node server.js & kill $!'], ['Bash', 'node server.js & pid=$!; sleep 1; kill "$pid"'], ['Bash', 'kill %1'], ['Bash', 'kill -l'], ['Bash', 'kill -0 500'],
+    ['PowerShell', '$p = Start-Process node -PassThru; Stop-Process -Id $p.Id'], ['PowerShell', '$p = Start-Process node -PassThru; Stop-Process -Id $p.id'],
+    ['Bash', 'git commit -m "hook: refuse \\`kill <pid>\\` of its own"'], ['Bash', 'git log --grep kill'], ['Bash', 'echo "kill 500"'],
+  ]) assert.deepEqual(asWorker(c, tool, unread), { code: 0 }, c);
+});
+
+test('a kill by number is refused where the process list cannot be read, and a review keeps its own rules', () => {
+  const r = asWorker('kill 7', 'Bash', { ancestors: () => null });
+  assert.equal(r.code, 2);
+  assert.match(r.message, /the process list could not be read/);
+  assert.equal(decide(JSON.stringify({ tool_name: 'Bash', cwd: 'C:/Temp/run', tool_input: { command: 'kill 500' } }), { env: {}, rules: ['kill'], ancestors: () => new Set([500]) }).code, 0);
+});
+
+test('the process list holds this process and the one that started it', () => {
+  const own = ownProcesses({});
+  assert.ok(own.has(process.pid) && own.has(process.ppid), [...own].join(' '));
+  assert.ok(ownProcesses({ CLAUDE_PID: '424242' }).has(424242));
 });

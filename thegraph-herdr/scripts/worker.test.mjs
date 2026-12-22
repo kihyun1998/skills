@@ -679,6 +679,20 @@ test("the Codex worker's PreToolUse hook refuses a kill by image name with Codex
   assert.equal(plain.stdout, '');
 });
 
+test('a Claude worker that ends a turn while its check-it review runs in the background wakes no one, and any other turn end does', () => {
+  const script = join(here, 'waits-on-review.mjs');
+  const waits = (input) => spawnSync(process.execPath, [script], { input: typeof input === 'string' ? input : JSON.stringify(input), encoding: 'utf8', windowsHide: true }).status;
+  const shell = (command) => ({ id: 'b1', type: 'shell', status: 'running', description: 'x', command });
+  assert.equal(waits({ hook_event_name: 'Stop', background_tasks: [shell('npm run dev'), shell('node "C:/x y/check-it/scripts/check-it.mjs" review reviewer --caller claude')] }), 0);
+  assert.equal(waits({ hook_event_name: 'Stop', background_tasks: [shell('node ~/.claude/skills/check-it/scripts/check-it.mjs review reviewer')] }), 0);
+  for (const input of [
+    { hook_event_name: 'Stop', background_tasks: [] }, { hook_event_name: 'Stop' }, '', 'not json', 'null',
+    { hook_event_name: 'Stop', background_tasks: [shell('npm run dev')] },
+    { hook_event_name: 'Stop', background_tasks: [shell('node /x/check-it.mjs range --run-folder /y/review')] },
+    { hook_event_name: 'Stop', background_tasks: [{ id: 'a', type: 'subagent', status: 'running', description: 'check-it.mjs review' }] },
+  ]) assert.equal(waits(input), 1, JSON.stringify(input));
+});
+
 test("the Codex worker's PreToolUse hook denies every call, naming the file, where check-it's rules do not load (#211)", () => {
   const copy = mkdtempSync(join(scratch, 'hook-load-'));
   const scripts = join(copy, 'check-it', 'scripts');

@@ -651,13 +651,24 @@ read, is reported with its reason, never silent.
 
 **`review` is started in the background and waited for, and what it printed
 read, before the run moves on** (#92). Its reviews run for minutes, past a
-shell call's time limit, so from Claude Code it is a `Bash` call with
-`run_in_background` and `timeout: 7200000`, read once its completion
-notification has come. A background call with no `timeout` is stopped at 600
-s with nothing printed (measured in #218's review), and `review` can take up
+shell call's time limit, so from Claude Code it is one of two calls, by the
+tool the session has:
+
+- with `Bash`, a call with `run_in_background` and `timeout: 7200000`, read
+  once its completion notification has come;
+- with `REPL` (Code Mode), whose `Bash` refuses `run_in_background`, a script
+  that awaits `$(<the command>, 7200000)` and returns its output, which waits
+  until `review` has ended.
+
+The time is given either way: a session that runs unattended stops a background
+command that has none at 30 minutes, or at 10 under `claude -p` with its prompt
+given as text (Claude Code's tools reference, *Time limit for background
+commands*), and `review` can take up
 to 90 minutes: each runner is stopped at 30, and a review that falls back and
-then the proving agent run one after another; another
-product waits on it as its shell allows. The run does not move past the
+then the proving agent run one after another. Another
+product waits on it as its shell allows. Where `review` was started wrong, stop
+its task and start it again: stopping the task ends the processes under it too
+(measured on Windows, from both tools), so none is looked for or killed by hand. The run does not move past the
 reviews, to the report, `sweep` or the result, until `review` has ended. **A
 review it printed as `not run:`, or one named with no `report:` line, is
 reported as not run**, with what the script said, and it is never a pass.

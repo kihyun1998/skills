@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { posix } from 'node:path';
 
@@ -121,7 +122,9 @@ function withoutHeredocBodies(text) {
 }
 
 function substitutions(text, ps = false) {
-  const unquoted = text.replace(/'[^']*'/g, "''");
+  const bare = text.replace(/'[^']*'/g, "''");
+  const unescaped = bare.replace(/\\\x60/g, '');
+  const unquoted = ps || unescaped.includes('\x60') ? bare : unescaped;
   const found = [];
   for (const m of unquoted.matchAll(/\$\(([^()]*)\)/g)) found.push(m[1]);
   if (!ps) for (const m of unquoted.matchAll(/`([^`]*)`/g)) found.push(m[1]);
@@ -220,6 +223,83 @@ function killByName(cmd) {
   return null;
 }
 
+const TASKKILL_PID = /^(\/\/?|-)pid$/i;
+const PS_VALUE_FLAG = /^-(erroraction|ea|warningaction|wa|informationaction|errorvariable|ev)$/i;
+
+function pidWords(cmd, ps) {
+  const n = name(cmd[0] ?? '');
+  const comment = cmd.findIndex((x) => x.startsWith('#'));
+  const args = cmd.slice(1, comment < 0 ? undefined : comment).flatMap((x) => x.split(',')).map((x) => x.replace(/^@?[({]+|[)};]+$/g, '')).filter(Boolean);
+  if (n === 'taskkill') {
+    const named = args.filter((_, j) => TASKKILL_PID.test(args[j - 1] ?? ''));
+    const filtered = args.map((x) => /^pid\s+eq\s+(\S+)$/i.exec(x)?.[1]).filter(Boolean);
+    const others = args.filter((x, j) => /^(\/\/?|-)fi$/i.test(args[j - 1] ?? '') && !/^pid\s+eq\s/i.test(x));
+    return [...named, ...filtered, ...(named.length || filtered.length ? [] : others)];
+  }
+  if (n === 'wmic') {
+    const text = args.join(' ');
+    if (!/\bprocess\b/i.test(text) || !/\b(delete|terminate)\b/i.test(text)) return null;
+    const ids = [...text.matchAll(/(?:\bprocessid\s*=\s*|\bprocess\s+)['"]?(\d+)/gi)].map((m) => m[1]);
+    return ids.length ? ids : [''];
+  }
+  if (n === 'stop-process' || n === 'spps' || (n === 'kill' && ps)) {
+    const ids = [];
+    for (let k = 0; k < args.length; k++) {
+      const inline = /^-id:(.+)$/i.exec(args[k]);
+      if (inline) ids.push(inline[1]);
+      else if (PS_VALUE_FLAG.test(args[k])) k++;
+      else if (!args[k].startsWith('-')) ids.push(args[k]);
+    }
+    return ids.length ? ids : [''];
+  }
+  if (n !== 'kill') return null;
+  if (args.some((x) => /^(-l|-L|--list|--table)$/.test(x)) || args[0] === '-0') return null;
+  let k = 0;
+  if (/^(-s|-n|--signal)$/.test(args[0] ?? '')) {
+    if (args[1] === '0') return null;
+    k = 2;
+  } else if (/^-/.test(args[0] ?? '') && args[0] !== '--') k = 1;
+  if (args[k] === '--') k++;
+  const ids = args.slice(k).filter((x) => !x.startsWith('%'));
+  return ids.length || args.length > k ? ids : [''];
+}
+
+function startedHere(text) {
+  const own = new Set(['$!', '${!}']);
+  for (const m of text.matchAll(/\b([A-Za-z_][A-Za-z0-9_]*)=["']?\$!/g)) for (const w of ['$' + m[1], '${' + m[1] + '}']) own.add(w.toLowerCase());
+  for (const m of text.matchAll(/\$([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(?:Start-Process|saps)\b[^;\n]*-PassThru/gi)) own.add(('$' + m[1] + '.id').toLowerCase());
+  return own;
+}
+
+function assignedCommand(cmd) {
+  if (/^\$[\w:]+$/.test(cmd[0] ?? '') && cmd[1] === '=') return cmd.slice(2);
+  const joined = /^\$[\w:]+=(.+)$/.exec(cmd[0] ?? '');
+  return joined ? [joined[1], ...cmd.slice(1)] : cmd;
+}
+
+function killsOwnTree(cmd, ps, ctx) {
+  const words = pidWords(cmd, ps)?.filter((x) => !ctx.started.has(x.toLowerCase()));
+  if (!words?.length) return null;
+  if (words.some((x) => !/^-?\d+$/.test(x))) return refusal('kill-unknown', cmd.join(' '));
+  const own = ctx.ancestors();
+  if (own === null) return refusal('kill-unread', cmd.join(' '));
+  const hit = words.find((x) => Number(x) === 0 || Number(x) === -1 || own.has(Math.abs(Number(x))));
+  return hit === undefined ? null : refusal('kill-own', hit);
+}
+
+export function ownProcesses(env) {
+  const r = process.platform === 'win32'
+    ? spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', 'Get-CimInstance Win32_Process | ForEach-Object { "$($_.ProcessId) $($_.ParentProcessId)" }'], { encoding: 'utf8', windowsHide: true, timeout: 20000 })
+    : spawnSync('ps', ['-eo', 'pid=,ppid='], { encoding: 'utf8', timeout: 20000 });
+  const parents = new Map((r.stdout ?? '').split(/\r?\n/).map((l) => l.trim().split(/\s+/).map(Number)).filter((p) => p.length === 2));
+  if (r.status !== 0 || !parents.has(process.pid)) return null;
+  const own = new Set();
+  for (const start of [process.pid, Number(env.CLAUDE_PID)]) {
+    for (let p = start; p > 0 && !own.has(p); p = parents.get(p)) own.add(p);
+  }
+  return own;
+}
+
 function listsByName(cmd) {
   const n = name(cmd[0] ?? '');
   if (n !== 'get-process' && n !== 'gps') return false;
@@ -282,7 +362,7 @@ function trackerCall(cmd) {
 }
 
 function shellBody(words, i) {
-  const k = words.findIndex((x, j) => j > i && (/^-[a-z]{0,3}c[a-z]{0,3}$/.test(x) || /^(\/c|-command|-c)$/i.test(x)));
+  const k = words.findIndex((x, j) => j > i && (/^-[a-z]{0,3}c[a-z]{0,3}$/.test(x) || /^(\/\/?c|-command|-c)$/i.test(x)));
   return k > 0 ? words.slice(k + 1).filter((x, j) => !(j === 0 && x === '--')).join(' ') : null;
 }
 
@@ -641,9 +721,14 @@ function inspectWords(all, state, ctx, depth) {
   }
   const tracker = trackerCall(cmd);
   if (ctx.rules.has('tracker') && tracker && !tracker.read) return refusal('tracker', tracker.what);
+  const run = state.ps ? assignedCommand(cmd) : cmd;
   if (ctx.rules.has('kill')) {
-    const k = killByName(cmd) ?? (state.pipedFromNamed && STOPPERS.has(name(cmd[0] ?? '')) ? 'Get-Process by name piped to Stop-Process' : null);
+    const k = killByName(run) ?? (state.pipedFromNamed && STOPPERS.has(name(run[0] ?? '')) ? 'Get-Process by name piped to Stop-Process' : null);
     if (k) return refusal('kill', k);
+  }
+  if (ctx.rules.has('own-kill')) {
+    const found = killsOwnTree(run, state.ps, ctx);
+    if (found) return found;
   }
   if (ctx.rules.has('ledger')) {
     const found = ledgerRewrite(cmd, redirects, operators);
@@ -828,7 +913,7 @@ function protectedRoots(rootDir, fs, drives) {
 
 export const ALL_RULES = ['repo', 'model', 'kill', 'tracker', 'ledger'];
 
-export const WORKER_RULES = ['kill', 'ledger'];
+export const WORKER_RULES = ['kill', 'own-kill', 'ledger'];
 
 function message(who, found, root) {
   const by = who + ': ';
@@ -840,6 +925,14 @@ function message(who, found, root) {
     case 'kill':
       return by + 'this command kills processes by image name (' + found.detail + "), and a process found by name may be the person's, so it is refused (#144). " +
         "Kill only a process whose command line holds the run folder's path, by its id, as clean-it/RULES.md Processes says.";
+    case 'kill-own':
+      return by + 'process ' + found.detail + " is this worker's own process or one it runs under, and killing it ends the worker with its work uncommitted, so it is refused. " +
+        "Kill only a process whose command line holds the run folder's path, as clean-it/RULES.md Processes says; a review is stopped by stopping the task that runs it, which ends its processes too.";
+    case 'kill-unknown':
+      return by + 'which process \x60' + found.detail + "\x60 ends cannot be told from the command, and it may be this worker's own, so it is refused. " +
+        "List the processes first, keep those whose command line holds the run folder's path, as clean-it/RULES.md Processes says, and write its number in the command that kills it, bare, as in -Id 7,8.";
+    case 'kill-unread':
+      return by + 'the process list could not be read, so whether \x60' + found.detail + "\x60 ends this worker's own process is not known, and it is refused. Try it again.";
     case 'tracker':
       return by + '\x60' + found.detail + '\x60 is not a tracker read, and a review only reads a tracker, so it is refused (#146). ' +
         'Read with view, list, status, diff or checks, gh api or glab api with GET and no fields, or a GraphQL query, and write in your report what the command would have done.';
@@ -861,7 +954,7 @@ function message(who, found, root) {
   }
 }
 
-export function decide(stdin, { rules = ALL_RULES, who = 'check-it review', env = {}, fs = REAL_FS, guard = [] } = {}) {
+export function decide(stdin, { rules = ALL_RULES, who = 'check-it review', env = {}, fs = REAL_FS, guard = [], ancestors = () => ownProcesses(env) } = {}) {
   let input;
   try {
     input = JSON.parse(stdin);
@@ -884,7 +977,7 @@ export function decide(stdin, { rules = ALL_RULES, who = 'check-it review', env 
   const drives = /^[A-Za-z]:/.test(rootDir ?? cwd ?? '');
   const held = set.has('repo') ? guard.map((g) => canonical(g, drives)) : [];
   const roots = [...(rootDir === null ? [] : protectedRoots(rootDir, fs, drives)), ...held];
-  const ctx = { rules: set, roots, env, vars: {}, drives };
+  const ctx = { rules: set, roots, env, vars: {}, drives, ancestors, started: startedHere(command) };
   const ps = input.tool_name === 'PowerShell';
   const found = inspect(command, { cwd: cwd === null ? null : canonical(cwd, drives), stack: [], ps }, ctx, 0);
   const where = held.length ? `${rootDir}, or the folder ${guard.join(' or ')} that holds this review's hook` : rootDir;

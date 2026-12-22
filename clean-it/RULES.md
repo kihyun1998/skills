@@ -215,9 +215,10 @@ found by name alone may be the person's. A hook refuses a kill by image name
 in a `check-it` review (`check-it/scripts/model-run-check.mjs`, on every
 runner) and in a
 `thegraph-herdr` worker (`check-it/scripts/no-image-kill.mjs` on Claude Code,
-`thegraph-herdr/scripts/codex-hook.mjs` on Codex), with the forms it
-catches listed in `check-it/SKILL.md` (#144); this rule is why, and it holds
-where no hook runs.
+`thegraph-herdr/scripts/codex-hook.mjs` on Codex), and in a worker also a kill
+of its own process or one whose number the command does not hold, with the
+forms it catches listed in `check-it/review-hook.md` (#144); this rule is why,
+and it holds where no hook runs.
 
 - Windows: `Get-CimInstance Win32_Process`, its `CommandLine` matched against
   the path in both forms, `C:\...` and `C:/...`, since a command line can mix

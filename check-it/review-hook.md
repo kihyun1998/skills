@@ -71,7 +71,12 @@ kinds of call:
   worker's hook ([scripts/no-image-kill.mjs](scripts/no-image-kill.mjs) on
   Claude Code, [`codex-hook.mjs`](../thegraph-herdr/scripts/codex-hook.mjs) on
   Codex, which reads an `apply_patch` call's files as a `Write`) holds this
-  rule and the kill rule, and no other.
+  rule, the kill rule and one more, which a review's does not: it refuses a kill
+  by number (`kill`, `taskkill /PID`, `Stop-Process -Id`, `wmic process`) of
+  the worker's own process or any it runs under, and one whose number is not
+  written in the command, since which process it ends cannot be told. `$!`, a
+  variable set from it and a `Start-Process -PassThru` variable's `.Id` pass, as
+  does `kill -0`. A kill from inline code (`node -e`, `python -c`) is not read.
 
 The hook runs the `node` the script itself runs on, named by its absolute path
 in the hook the script writes for the run, so it needs no `node` on the hook

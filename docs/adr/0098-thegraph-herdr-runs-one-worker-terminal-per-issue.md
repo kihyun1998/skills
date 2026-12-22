@@ -118,6 +118,15 @@
 > close controls, so "no command opens a separate window" above no longer bounds
 > what is offered. Not measured: whether Herdr's own "agent needs you" notification
 > fires for a worker without a pane, and where Esc goes while a worker is peeked.
+>
+> **Amended on 2026-12-22.** A Claude Code worker's turn that ends while its own
+> `check-it.mjs review` runs in the background no longer wakes the conductor
+> (#216). The `Stop` hook's input lists the session's background tasks, each shell
+> task with its command. Any other background task still wakes it, since one that
+> never ends, such as a dev server, would hide a worker that stopped. Measured
+> that day on Windows, Claude Code 2.1.354, with a Code Mode worker and a stand-in
+> for `review`: nothing was sent at the turn that waited, one `turn ended` at the
+> turn after it. A Codex worker is as before.
 
 **Status:** proposed.
 

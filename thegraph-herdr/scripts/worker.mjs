@@ -21,7 +21,7 @@ const quotedNode = (path) => {
 
 const claudeHooks = (conductor, node) => JSON.stringify({
   hooks: {
-    Stop: [{ hooks: [{ type: 'command', command: `hc send ${conductor} 'turn ended'` }] }],
+    Stop: [{ hooks: [{ type: 'command', command: `${node} "$HOME/.claude/skills/thegraph-herdr/scripts/waits-on-review.mjs" || hc send ${conductor} 'turn ended'` }] }],
     PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit', hooks: [{ type: 'command', command: `${node} "$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs"`, onFailure: 'block' }] }],
   },
 });
