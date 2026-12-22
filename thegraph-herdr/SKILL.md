@@ -20,7 +20,8 @@ needs one this file does not show, read `hc --skill`: the installed binary is th
 authority for its syntax.
 
 **The calling product is the CLI this session runs in, Claude Code or Codex**,
-and every worker runs on it (#154 decision 2): a Claude Code conductor starts
+and every worker runs on it, since only a review may run on another product: a
+Claude Code conductor starts
 `claude` workers, a Codex conductor `codex` workers. Where this file names a
 product, it is the calling product's branch that applies. From Codex, read
 [codex.md](codex.md) before the first worker: what a Codex worker rests on, each
@@ -76,7 +77,7 @@ and never below a worker's, compared by model alone:
 | otherwise | Opus `medium` | `gpt-6.1-sol` `medium` |
 
 **The Codex column is a proposal, to be confirmed** by the person at the
-first real run (#170), as `check-it`'s Codex column is: each model is one
+first real run, as `check-it`'s Codex column is: each model is one
 `codex debug models` listed on 2026-12-01 (codex-cli 0.172.0) with `medium`
 and `high` among its levels, the Opus rows on `gpt-6.1-sol` and the Sonnet row
 on `gpt-6-luna` as `check-it`'s Codex column maps them, and the Fable row on
@@ -118,10 +119,10 @@ as they are.
   The `Stop` hook makes each turn a worker ends say so to this session, except,
   on Claude Code, a turn that ends while the worker's own `check-it.mjs review`
   runs in the background: the worker goes on when that ends. The
-  `PreToolUse` hook refuses a shell command that kills processes by image name
-  (#144), one that kills the worker's own process or one it runs under, or does
+  `PreToolUse` hook refuses a shell command that kills processes by image name,
+  one that kills the worker's own process or one it runs under, or does
   not write the number of the process it kills, and a write other than an append on the run's ledger, which every
-  worker and reviewer of the run shares (#138); the repository, model-run and
+  worker and reviewer of the run shares; the repository, model-run and
   tracker rules of a review's hook are not a worker's, since a worker edits
   the tree and runs what it needs.
   - **On Claude Code** they are a file, the run sheet's path without `.md`,
@@ -214,8 +215,9 @@ it.
 **Ask the workers' permission mode once, with the models**, for every worker of
 the run. This is the person's call on risk, so it carries no recommendation. The
 options are the calling product's own, each shown as its flag and what it does,
-and nothing is mapped from one product's names onto the other's (#154 decision
-6). `worker.mjs launch` takes the option's name with `--mode`:
+and nothing is mapped from one product's names onto the other's, since
+flags with similar names do not do the same thing. `worker.mjs launch` takes the
+option's name with `--mode`:
 
 | Product | `--mode` | Flag | What it does |
 |---|---|---|---|
@@ -300,7 +302,7 @@ For each issue:
    lists as left out because a run alongside in the same tree claimed them, or
    because the run folder's record shows them there before the run and unchanged
    since, which a *leave that file alone* answer to a refused claim leaves in the
-   tree (#148). In the main tree, read `HEAD` too: where it
+   tree. In the main tree, read `HEAD` too: where it
    has moved past this run's last commit, a run alongside merged, and the line
    that starts the next worker names the commits that arrived. Where it is not empty,
    put the files to the person, each with its diff summary: set them aside with
@@ -370,7 +372,7 @@ For each issue:
      a `turn` above 0, nor `blocked`. A brief already under way shows this: a
      Claude worker showed `idle` with its brief and spinner on screen before
      `working` ([claude-code.md](claude-code.md)), and two on 2026-12-02
-     showed neither for the whole watch (#193). So does a startup dialog that
+     showed neither for the whole watch. So does a startup dialog that
      reports nothing, as Codex's do ([codex.md](codex.md)), and such a worker
      sends nothing. Nothing `hc` reports tells the two apart, so the script
      calls it neither and prints the screen. Put the screen and the address to
@@ -440,7 +442,7 @@ For each issue:
    and otherwise exits 4 and sends nothing:
    - **A Claude Code worker showing one of its subagents** has an input line
      that reads `Message @<agent>…`, and `hc send` would type into that
-     subagent instead (#78's run: two answers reached the proving agent, which
+     subagent instead (seen in a run: two answers reached the proving agent, which
      replied over `hc`, while the worker waited). Then `hc keys <worker>
      escape` and send again once `hc read` shows the plain `❯`. Press escape
      only then: on the worker's own screen it interrupts a turn under way.

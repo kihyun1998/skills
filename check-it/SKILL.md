@@ -32,8 +32,7 @@ Rows 4 to 6 and 8 are the reviews, and none of them is asked per change
 change leaves wrong are kept in line through it (ADR-0055), and the verify
 check is not one either, since it is part of (1). A review the person removed
 in words is reported as removed by the person, and any other skip with its
-reason; the first is not a skip (ADR-0102, amended for #112 and on
-2026-12-15).
+reason; the first is not a skip (ADR-0102).
 
 **The order is cost, then what each step needs.** A red gate makes every
 expensive pass below it a waste, so 1 to 3 go first. Then 4 to 7 run at the
@@ -127,12 +126,12 @@ it, and none is pre-ticked.
 ### Each review's runner and model
 
 **Each review runs on a runner and a model fixed for its role and for the
-product calling this skill, whatever model the session runs on** (ADR-0102,
-amended for #86, #141, #158, #162 and #164, and on 2026-12-15): a session on a smaller model would otherwise
+product calling this skill, whatever model the session runs on** (ADR-0102): a
+session on a smaller model would otherwise
 hand its reviews that model too. The calling product is the CLI this skill
 runs in, Claude Code, Codex or Antigravity, and it picks the column; the runner
 is the CLI a review runs in, Claude, Codex or Antigravity, each started by
-this skill's script from every product (#218). Each product completes the check with only its
+this skill's script from every product. Each product completes the check with only its
 own CLI installed, so from Codex every row is Codex and from Antigravity every
 row is Antigravity.
 
@@ -148,15 +147,15 @@ row is Antigravity.
 <product>` prints a column of it; `review` and `run` take a review's row from
 it where the call names no runner and model.
 
-**The Codex column is a proposal, to be confirmed** from the real Codex runs
-(#169): each model is one `codex debug models` listed on 2026-11-28
+**The Codex column is a proposal, to be confirmed** from the real Codex runs:
+each model is one `codex debug models` listed on 2026-11-28
 (codex-cli 0.172.0) with that effort among its levels, every row on
 `gpt-6.1-sol` as the Claude Code column's Codex row already runs, and each
 effort the Claude Code column's. That Codex row names no effort, so Codex runs
 it at the model's own default.
 
 **The Antigravity column is a proposal too, to be confirmed** from the real
-Antigravity runs (#169), since `agy` is not installed where it was written.
+Antigravity runs, since `agy` is not installed where it was written.
 Each slug is one in the `agy models` listing Antigravity's headless-mode
 documentation prints (read 2026-11-29): every row on Gemini 4 Neon, the
 model that documentation lists first and its models page calls the default for
@@ -166,11 +165,11 @@ is on Google AI Pro and Ultra only; on another plan the listing does not name
 it, and those rows are refused until the person changes them.
 
 **A Claude row is a model alias and an effort**, such as `model: "opus"`,
-passed to `claude -p` by the script from every product (#218). `lens`'s
+passed to `claude -p` by the script from every product. `lens`'s
 frontmatter also names a model, for a caller that runs it with `Skill`; here
 the row sets it.
 
-**A row may name another product's runner** (#164): the Claude Code column's
+**A row may name another product's runner**: the Claude Code column's
 Codex rows do, and any row changes to another product's runner where the person
 asks. **A review on another product's runner falls back to the calling
 product** when that runner is missing or its run fails, unasked, and the result
@@ -180,18 +179,18 @@ Codex model, and from Antigravity to its Antigravity model, each through the
 script. A review on the calling product's own runner has nothing to fall back
 to, so a failed run is reported as not run, never as passed.
 
-**Only a pairing a real run has verified is used** (#154 decision 4). A
+**Only a pairing a real run has verified is used.** A
 pairing is a calling product and another product's runner; of the six, only
-Claude Code calling Codex is verified, by #141's and #146's runs, and the
+Claude Code calling Codex is verified, and the
 script holds that list (`VERIFIED` in [scripts/runners.mjs](scripts/runners.mjs)).
 Any other pairing is announced as unsupported before anything starts, by the
 confirm stop when it shows the table and by the script, which refuses it with
 exit 1 and starts nothing; that review then runs on the calling product, its
 row's model in that product's column, and the result says it ran there because
-the other runner is unsupported. A verification run (#171) starts an unverified
+the other runner is unsupported. A verification run starts an unverified
 pairing with `--unverified`; nothing else passes it. From Claude Code, the
 proving agent runs only on Claude, whatever its row says: from Claude Code,
-Claude is there, and the person kept it on it at the #163-#165 run's ask-it. The verify
+Claude is always there, and the person chose to keep it on it. The verify
 check has no row: it is part of (1), runs the project's own command in this
 session, and its reading follows that project's skill.
 
@@ -268,8 +267,7 @@ gap as one item. The groups are four:
    copy of existing code, or a rule written a second time in a second place)
    and its fix changes no behaviour, even where that fix edits a file outside
    the diff. This group is what
-   *Going back, and stopping* sends to `make-it` (ADR-0102, amended for #105
-   and #149).
+   *Going back, and stopping* sends to `make-it` (ADR-0102).
 2. **Passed, not pre-ticked**: reproduced, but this change did not introduce it,
    or it asks for a decision. Every refactoring proposal group 1 does not take is here.
    **A proposal the repository's refactoring standard
@@ -357,7 +355,7 @@ again with `Skill` (from Codex or Antigravity, as [codex.md](codex.md) and
 [antigravity.md](antigravity.md) say), then `check-it`
 is called again the same way for 1 to 3 only, the test suite and the lanes running only where this recheck is the last (*Running the checks (1)*): a review runs again only where a
 fix opened a surface it did not walk (*Going back, and stopping*). The two
-calls are what the thegraph-panel mod reads as the fix and the recheck (#152). **A passed finding the person left
+calls are what the thegraph-panel mod reads as the fix and the recheck. **A passed finding the person left
 unfixed is carried to `ask-it`**, with its number and evidence, marked as the
 person's choice not to fix it here; a refactoring finding (4), fixed or not, is
 carried with the reason the person gave, if any, as a draft line for the
@@ -453,9 +451,9 @@ does not fire. Anything genuinely ambiguous goes out as a question, not a verdic
 ADR-0095, ADR-0102), 4 to 6 and 8. That is the point: the hand that shaped the change is the worst judge of
 it. So the brief is all it gets: the prompt of a new process this skill's
 script starts on its row's runner, model and effort, from every product (*A
-review on Codex*, *A review on Antigravity*, *A review on Claude*; ADR-0102,
-amended for #218). **No review starts a model run** (#123, #131), and none
-writes to a tracker (#146): each runner's hook holds it to both, deciding a
+review on Codex*, *A review on Antigravity*, *A review on Claude*; ADR-0102).
+**No review starts a model run**, and none
+writes to a tracker: each runner's hook holds it to both, deciding a
 shell call with [scripts/model-run-check.mjs](scripts/model-run-check.mjs).
 What it refuses, how it runs and what it cannot catch are in
 [review-hook.md](review-hook.md), read where a refusal or a hook failure needs
@@ -466,7 +464,7 @@ full one, so its report says so (*How you work* in
 whose report says so as run without a shell: its findings that needed a probe
 are unproven, and it is never a full pass.
 
-**The reviews start with one command** (#218), run in the repository,
+**The reviews start with one command**, run in the repository,
 `<check-it>` being this skill's folder:
 
 ```
@@ -487,7 +485,7 @@ node <check-it>/scripts/check-it.mjs review <review> ... --caller <product> --is
   sheet>` prints (`thegraph` writes it at its confirm stop, with `--child` in
   a cluster). The script puts it at the end of every review's prompt, and the
   brief says it is there, so every review judges against the text the caller
-  confirmed, whether or not it can reach the tracker (#146). Pass it wherever
+  confirmed, whether or not it can reach the tracker. Pass it wherever
   it exists; without it the brief tells the review to read the tracker.
 - `--sheet`, and `--child` in a cluster, are the ones *Save each report*
   gives `name`: each report is saved where `name <review>` puts it, in the
@@ -547,12 +545,11 @@ of the diff, since nothing is written yet.
 
 **The prompt is a file the script writes**, `<run folder>/check-it.<review>.<16
 hex digits>.prompt.md`, a new one each run, whose text it hands the runner's
-CLI on stdin (ADR-0102, amended for #114 and #164). `prompt <review>`, with
+CLI on stdin (ADR-0102). `prompt <review>`, with
 the options of `run` that shape the prompt (`--issue`, `--issue-file`,
 `--run-folder`, `--ledger`, `--findings`, `--change`), writes that file and prints its path without starting anything,
 for reading what a review is given. Nothing of it is re-typed: re-typing a
-prompt is how a review got a wrong skill folder (#158) and a condensed method
-(#181).
+prompt is how a review got a wrong skill folder and a condensed method.
 
 **The file's last line is its end line**, `End of this brief:
 check-it.<review>.<16 hex digits>`, the value drawn fresh for each file, so two
@@ -592,7 +589,7 @@ review's own part (*Each review's own brief*), each file's title kept and the pa
 do not resolve from the agent's own folder.
 
 **A file that was untracked or modified before the run began is not the
-change's** (#119, #148). `node <check-it>/scripts/check-it.mjs record --run-folder <run folder>`
+change's.** `node <check-it>/scripts/check-it.mjs record --run-folder <run folder>`
 writes `check-it.untracked.json` there, each untracked file with a hash of its
 content and each tracked file already modified with a hash of its diff against
 `HEAD`; when it runs is `thegraph`'s to say, where it makes the run folder.
@@ -614,7 +611,7 @@ or made for another repository, stops the script. A direct `/check-it` makes
 its run folder after the change and records nothing, so every untracked file
 is listed.
 
-**A run in the same tree as another reads only its own files** (#136).
+**A run in the same tree as another reads only its own files.**
 `node <check-it>/scripts/check-it.mjs claim --run-folder <run folder> <path> ...`
 writes `check-it.claimed.json` there, the paths this run takes; when a run
 claims and releases them is `thegraph`'s to say (*A run alongside another*). It refuses a
@@ -664,7 +661,7 @@ usage the one list: the review's, `verify` for the verify check of (1),
 the name takes `--child <child>`, the child's issue number as its `## Children`
 line names it, or its issue file's name. **The script saves each review's report there**, from the run's own output; the caller writes none of
 it, since three runs whose caller saved a review's report kept it condensed,
-citations kept, not verbatim (#199). The caller writes `verify`, `findings`, `change` and
+citations kept, not verbatim. The caller writes `verify`, `findings`, `change` and
 `issue` itself. **A finding is a candidate until the proving agent reproduced
 it**: one it passed goes in on the evidence its reproduction printed, and is
 not run again here, since that run shows the same output a second time. An
@@ -673,7 +670,7 @@ show it. A skip, such as a two-sentence change with nothing for the reviewer to
 read, is reported with its reason, never silent.
 
 **`review` is started in the background and waited for, and what it printed
-read, before the run moves on** (#92). Its reviews run for minutes, past a
+read, before the run moves on.** Its reviews run for minutes, past a
 shell call's time limit, so from Claude Code it is one of two calls, by the
 tool the session has:
 

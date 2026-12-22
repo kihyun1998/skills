@@ -6,8 +6,7 @@ its root: this is how `check-it` finds a verify skill there, puts its check on (
 A **verify skill** is defined in `GLOSSARY.md`: the project-local skill
 `create-formal-verification-skill` writes, under the repository's
 `.claude/skills/`, where Claude Code finds it, or `.agents/skills/`, where Codex
-and Antigravity do, committed or not. Nothing here builds one or calls that skill
-(#78).
+and Antigravity do, committed or not. Nothing here builds one or calls that skill.
 
 **The signal is mechanical**: the files the diff touches (`git diff HEAD
 --name-only --no-renames`, which names both paths of a move, and every
@@ -21,8 +20,7 @@ repository with each covered file as written in the skill:
 path that is not a file in the tree, such as a folder or a function name, so a
 form it cannot match is never read as `none`. A file in both
 puts that skill's check on (1)'s list. Nobody is asked: it is a check, not a
-review, so nobody removes it (ADR-0102,
-amended for #105). A skill that covers only some functions of a file
+review, so nobody removes it (ADR-0102). A skill that covers only some functions of a file
 still counts the file: whether the change reaches a covered function is the
 verify skill's own first step, and the check runs either way. The candidates are
 found by reading each `.claude/skills/*/SKILL.md` and `.agents/skills/*/SKILL.md`,

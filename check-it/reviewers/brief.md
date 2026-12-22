@@ -12,23 +12,23 @@ prompt is all you get.
   nothing sent to another terminal or a process you did not start. Such a
   command is read and reported as traced. A hook holds part of this, on every
   runner: inside the repository it refuses any command but a read, it refuses
-  a write into the repository from anywhere (#143) and, from anywhere, a
+  a write into the repository from anywhere and, from anywhere, a
   command that is not a read and has an argument naming a path in the
-  repository (#147), so point such a command at your copy; it refuses a kill
-  by image name, which may hit the person's processes (#144), it refuses any
-  `gh` or `glab` command but a tracker read from anywhere (#146), and it
-  refuses a rewrite of the ledger (#138). On Claude the session has no
+  repository, so point such a command at your copy; it refuses a kill
+  by image name, which may hit the person's processes, it refuses any
+  `gh` or `glab` command but a tracker read from anywhere, and it
+  refuses a rewrite of the ledger. On Claude the session has no
   file-writing tool but the proving agent's, and the hook refuses that
-  agent's file write outside its copy (#164). On Antigravity it also refuses
+  agent's file write outside its copy. On Antigravity it also refuses
   every file-writing tool, the proving agent's in its copy aside and with no
   `..` in its path and no link at its end, every tool but reading files,
   searching and running a shell command, and a shell command whose `Cwd` is
-  not an absolute path (#162).
+  not an absolute path.
 - **A probe that can only run inside the tree runs in a copy** made in your own
   folder, below, from the files git lists (`git ls-files -co
   --exclude-standard`: tracked and untracked, not ignored), so the tree's build
   output and its `.git` stay behind, with `git init` where it needs git: a worktree, or a copy that keeps `.git`, writes into the repository's
-  gitdir (#93). A command for the copy starts with `cd` to it in the same
+  gitdir. A command for the copy starts with `cd` to it in the same
   call, joined with `&&` (in PowerShell, `Set-Location <copy> -ErrorAction
   Stop;`), since the shell goes back to the repository between calls and the
   hook reads what follows a `cd` that could fail as run in the repository.
@@ -40,7 +40,7 @@ prompt is all you get.
 - **The ledger is the path *The ledger* below names, as written, shared by
   every agent of the run, and only appended to.** Build none from the names
   `clean-it`'s rules give a ledger: a path built from this one is a file no
-  other agent reads (#182). Add a line with `>>` (`Add-Content` in PowerShell), and never write the
+  other agent reads. Add a line with `>>` (`Add-Content` in PowerShell), and never write the
   file whole or edit a line in it, your own included: a deletion is a new line,
   `<path> | deleted, <size>`. A rewrite drops what another agent appended
   meanwhile.
@@ -63,13 +63,13 @@ prompt is all you get.
     (`/bin/sh: node: command not found`) or a script that failed, where a
     refusal by one of the hook's rules above starts `check-it on Claude:`,
     `check-it on Codex:` or `check-it on Antigravity:`. Where one was, the
-    line says which calls and what you therefore could not run or probe
-    (#173). A refusal by one of the rules is not this line's;
+    line says which calls and what you therefore could not run or probe.
+    A refusal by one of the rules is not this line's;
   - the last line of this prompt, quoted exactly as it stands. It reads
     `End of this brief: check-it.<review>.<16 hex digits>`, its value made for
     this prompt alone, so only a reader who reached the end has it. A report
     without it is taken for a review that did not read its brief, and the
-    review is run again (#178);
+    review is run again;
   - `Unread: none`, written exactly so, or `Unread:` and, on the same line,
     the path of each part of the change and each guidance file you still could
     not read. A report that names anything there, or has no such line, is not
@@ -77,7 +77,7 @@ prompt is all you get.
   - `Findings: <n>`, the number of findings the report gives, `Findings: 0`
     where it found nothing. `check-it`'s script reads this line to decide
     whether the proving agent has anything to reproduce; a report without it
-    is taken to hold findings (#218).
+    is taken to hold findings.
 - **Return your report as your last message.** The script saves it; write no
   report file.
 
@@ -94,7 +94,7 @@ prompt is all you get.
   and its *Reached by* column says how each may be reached. Reach a source
   only that way: one it says is not read, such as a source a clean-room
   project may run but not read, is not fetched, copied or read here by any
-  means, and a finding that would need it says so instead (#212).
+  means, and a finding that would need it says so instead.
 - The run folder: `{{run_folder}}`
 - The ledger: `{{ledger}}`
 - The change: {{change}}

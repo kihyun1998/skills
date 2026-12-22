@@ -64,6 +64,6 @@ with it.
   it was started; "floor review" outlived the floor; `requires:` lacked
   `make-it` in `check-it` and `encode-it` in `ask-it`; `thegraph` called itself
   short and held facts true of this repository only, the example path left on
-  2026-12-09 among them; two rules carried the incident behind them. Left: 120
-  issue numbers in 15 of the files, from before the rule against them; the
-  evals pinned to Opus 5.5 by ADR-0087; and the other three left on 2026-12-09.
+  2026-12-09 among them; two rules carried the incident behind them. The 120
+  issue numbers left in 15 of the files, from before the rule against them, were
+  taken out the same day. Left: the evals pinned to Opus 5.5 by ADR-0087; and the other three left on 2026-12-09.

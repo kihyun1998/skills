@@ -14,13 +14,13 @@ It sees none of that session's conversation, so everything it reads arrives in
 the brief, passed as this skill's argument: the subject, the corpora as paths or
 commands, and the deliberate-divergence list with its records. A caller passes
 it whole in `Skill`'s `args`, directly, never through an agent started to call
-`Skill`: from its caller, only those arguments reach the fork (#87). `check-it`
+`Skill`: from its caller, only those arguments reach the fork. `check-it`
 instead puts this body and the brief in one prompt, and the brief there is the
 argument. Where the brief
 lacks one of the three, say so first, and read what was given. Where the arguments are empty, or
 only point elsewhere (*"see task message"*), say the brief was empty and stop:
 that is the check not run, and the caller reports it so. **The report is the
-whole result**: return it as the final message, graded and cited. **Edit nothing, and write no file outside the OS temp folder** (#93). A probe
+whole result**: return it as the final message, graded and cited. **Edit nothing, and write no file outside the OS temp folder.** A probe
 the pass runs — a test, a script, a reproduction — is written there. Where it
 can only run inside the repository's tree, such as a test its toolchain finds
 only there, the pass copies the tree into the OS temp folder without its `.git`,

@@ -87,7 +87,7 @@ code this change touches, which is the half that is never optional. With sources
 named, take the ones whose **Informs** column matches this change: a change that
 moves no file does not read the folder-structure reference. **Reach each only as
 its Reached by column says**: a source it says is not read, as a clean-room
-project's may be, is not fetched or read by any means (#212).
+project's may be, is not fetched or read by any means.
 
 Two things carry forward, and both matter later:
 

@@ -93,7 +93,7 @@ fixture, golden, snapshot and guard.
   hooks run straight from the working tree, as this catalog's links make
   them, a mutation written over such a file is live for every session on the
   machine while it stands, and one that does not parse refuses all their
-  calls (#211). Copy what the test loads into the run folder, mutate it and
+  calls. Copy what the test loads into the run folder, mutate it and
   run the test there.
 
 **Where the change adds or alters a condition** — a guard, a branch, a
@@ -146,7 +146,7 @@ written, as [`clean-it`'s rules](../clean-it/RULES.md) say: at the end of the
 step. A build goes inside the tree it builds and is deleted with it. A recursive
 delete in a test or script removes only a folder this run made, checked by its
 name and its parent before the delete; a path worked out from what the code
-under test returns is never one (#135).
+under test returns is never one.
 
 ## What a comment carries
 

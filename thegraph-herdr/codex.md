@@ -6,9 +6,9 @@ measured. [SKILL.md](SKILL.md) says what the conductor does with them, and
 
 All of it was measured on 2026-12-01 on macOS, with codex-cli 0.172.0 and hc
 0.1.22, through short Codex terminals that `hc run --bg` started in this
-repository (#166). The repository was a trusted Codex project, the Codex model
+repository. The repository was a trusted Codex project, the Codex model
 `gpt-6-luna` at `low`. Not measured: Linux, Windows, another Codex version, a
-real run with a Codex conductor (#170).
+real run with a Codex conductor.
 
 ## How a worker learns the conductor's terminal id
 
@@ -62,7 +62,7 @@ check-it's worker rules (a kill by image name, of the worker's own process or
 with no number written, a write to the run's ledger)
 and answers with `permissionDecision: "deny"`, since check-it measured that an
 exit 2 does not stop a Codex command. Where check-it's rules do not load, it
-denies every call the same way, naming the file and line that failed (#211). It also matches `apply_patch`, Codex's
+denies every call the same way, naming the file and line that failed. It also matches `apply_patch`, Codex's
 own file edit: Codex's hooks documentation (`codex/hooks.md`, read 2026-12-01)
 says `PreToolUse` intercepts it, reports it as `tool_name: "apply_patch"` and
 puts the patch in `tool_input.command`, and the hook reads each `*** Add

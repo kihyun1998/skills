@@ -126,8 +126,8 @@ makes it; in a repository you contribute to, which gets none, say nothing.
 **Where it exists, a refactoring finding the person dropped or accepted at `check-it`'s
 question comes back as a draft line** for the repository's refactoring
 standard, `docs/agents/refactoring.md`: the choice, its reason and the issue
-it came from, in one line, as *a duplicated parser in two skills is not merged:
-sharing would tie two skills together (#140)*. The reason is the one the person
+it came from, in one line, as `a duplicated parser in two skills is not merged:
+sharing would tie two skills together (#140)`. The reason is the one the person
 gave; where they gave none, the draft proposes one from the finding and says so.
 Several findings of one kind are one draft. Each draft is an item, put as a
 proposal to confirm; **only a line the person keeps is written**, and a drop can

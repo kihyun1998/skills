@@ -25,7 +25,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
   the listing named. A listing `agy` could not give is a failure of the run
   (exit 4, below). Headless `agy` also exits 1 on a `--model` it does not know
   rather than run another (its headless-mode documentation).
-- **It runs headless in plan mode, with the prompt on stdin** (#162). The exact
+- **It runs headless in plan mode, with the prompt on stdin.** The exact
   call is `RUNNERS.agy` in [scripts/runners.mjs](scripts/runners.mjs): `--mode
   plan`, `--input-format stream-json` and `--output-format stream-json`, the
   model, and the repository as a workspace folder through `--add-dir`. The
@@ -42,7 +42,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
   folder is deleted once `agy` ends, passed or failed, its size written in the
   ledger; one already there stops the run before anything starts, and one the
   script cannot delete is named in what it prints, as the proving copy is.
-- **The hook decides every tool call** (#162): a `PreToolUse` hook matching
+- **The hook decides every tool call**: a `PreToolUse` hook matching
   every tool runs [scripts/agy-hook.mjs](scripts/agy-hook.mjs), and answers
   each call with `auto_approve` or `deny`. It approves a file read, a listing,
   a search, a web search or page read, and a background task's status;
@@ -78,7 +78,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
   only the file tools' paths are resolved through links. Its sandbox
   documentation says `--sandbox` turns the sandbox on in any mode, mounting
   the workspace folders read-write and limiting the network; whether a review
-  runs with it is #169's to decide. The reviewed tree's own
+  runs with it is to be decided from the real Antigravity runs. The reviewed tree's own
   `.agents/hooks.json`, MCP servers and plugins load as well, since the
   repository is a workspace folder, as a Claude Code session loads the
   repository's `.claude` hooks; whether another hook's answer can override
@@ -98,7 +98,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
   write only under it, its path resolved through links and refused where it
   holds `..`, is itself a link, a dangling one included, or starts with two
   slashes or backslashes, a network path, which is refused before anything is
-  looked up so no host is reached (#164), so a link the repository holds does
+  looked up so no host is reached, so a link the repository holds does
   not lead a write out of the copy.
 - **Its report is saved** where `name` puts it, beside `--sheet` where given,
   only when the `result` event's status is `SUCCESS` and its response is not
@@ -118,7 +118,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
   `agy` on PATH (on Windows also not at `%LOCALAPPDATA%\agy\bin\agy.exe`,
   where its installer puts it), a listing it could not give, a hook command
   that would need quoting (whether `agy` runs one with a quoted path in it is
-  not measured, #169), a startup that fails, a non-zero exit, the time limit,
+  not measured), a startup that fails, a non-zero exit, the time limit,
   no `SUCCESS` result, an empty response, no usage or one without its input
   and output token counts. Either way the
   review did not run, the script says so, and the result reports it as not
@@ -138,7 +138,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
   tests run `agy` as a test double. Whether plan mode offers a review the
   shell and the proving agent the file tools, and returns the report as a
   `SUCCESS` result rather than a plan waiting for approval, is for the real
-  runs (#169).
+  runs.
 
 ## From Antigravity
 

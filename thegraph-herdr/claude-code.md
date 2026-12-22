@@ -8,7 +8,7 @@ All of it was measured on 2026-12-07 on Windows 11 Pro, with Claude Code
 2.1.337 and hc 0.1.23, through two terminals started the way the script starts a
 worker, `hc run --bg --json --name … --cwd … claude --model haiku --effort low
 --dangerously-skip-permissions --settings <hooks file> "Reply with the word ok."`,
-with `hc get --json` sampled every 500 ms for 60 and 75 seconds (#193). The
+with `hc get --json` sampled every 500 ms for 60 and 75 seconds. The
 hooks file was the run's, its Stop hook's `hc send` replaced by an `echo`.
 Times are from the moment `hc run` was called, read from `status_ms`. Not
 measured: macOS or Linux, another Claude Code version, the `auto` and
@@ -48,7 +48,7 @@ first turn under way, only of one finished.
 
 On 2026-12-02 (Claude Code 2.1.334) two workers whose brief was under way, the
 spinner on their screen, showed neither `working` nor a `turn` above 0 for the
-whole 30-second watch, and `working` soon after (#193). Whether they showed
+whole 30-second watch, and `working` soon after. Whether they showed
 `idle` or nothing, and why for so long, was not measured.
 
 ## What `launch` takes from this

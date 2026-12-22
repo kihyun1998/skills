@@ -119,7 +119,7 @@ ledger (`<run sheet>.made.md`) and its run folder (`<run sheet>.made/`), as
 [`clean-it`'s rules](../clean-it/RULES.md) say, with the total freed in the closing report.
 The brief and output `check-it` keeps of a review run that failed are put to
 the person first, with their size, as those rules say: they are the one record
-of why that review did not run (#218).
+of why that review did not run.
 
 **Delete it when the run ends, after the last person has seen what it carried:**
 once `ask-it` has put the carried items in front of them, or once `check-it` is
@@ -361,7 +361,7 @@ and its decision comments as the tracker holds them, or an issue file whole,
 at the path `check-it`'s script prints for `name issue --sheet <run sheet>`
 (in a cluster with `--child`), and pass it to every `check-it` `prompt` and
 `run` call as `--issue-file`. Every review then judges against that text, whether or not it
-can reach the tracker (`check-it`'s *Briefing the fresh agents*, #146).
+can reach the tracker (`check-it`'s *Briefing the fresh agents*).
 
 **This is not `ask-it`.** That one comes at the end and asks what to *file*; this
 one asks whether the reading is right, before anything has run.

@@ -18,14 +18,14 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   SKILL.md. `proving` takes `--findings`, and
   `lens` on `thegraph`'s open-decision route takes `--change`, as their
   `prompt` does.
-- **The model is checked before anything starts** (#158). The script reads
+- **The model is checked before anything starts.** The script reads
   `codex debug models`, Codex's own listing, and stops with exit 1, starting
   nothing, where the model is not in it or the effort is not one of that
   model's levels. No other model or effort is put in its place, so that review
   is not run, and the result names the row and what the listing named. A
   listing Codex could not give is a failure of the run (exit 4, below).
 
-- **It is held read-only, with the network on** (#146). The exact `codex
+- **It is held read-only, with the network on.** The exact `codex
   exec` call is `RUNNERS.codex` in [scripts/runners.mjs](scripts/runners.mjs):
   the `unelevated` Windows sandbox with a permission profile that extends
   `:read-only` and turns command network on, approvals never asked, nothing
@@ -33,7 +33,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   prompt on stdin. Codex writes the report through `-o`, so the model writes
   nothing. `--ignore-user-config` leaves out `config.toml`'s MCP servers,
   which run outside the sandbox, and its `[windows] sandbox`, which the script
-  sets itself (#141). Measured on 2026-11-24 in a real run: `gh issue view`
+  sets itself. Measured on 2026-11-24 in a real run: `gh issue view`
   read the issue with the person's keyring login, `git diff` ran, and a write
   in the tree was refused.
 - **Its commands get no token variables, and it has no sub-agent or app tool.**
@@ -44,11 +44,11 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   and `glab`'s config file. `--disable multi_agent` and `--disable apps`
   take away Codex's own sub-agent tool and its connectors, which no shell hook
   sees and whose traffic is outside the sandbox's network rules.
-- **The review rules run as its hook** (#146): a
+- **The review rules run as its hook**: a
   `PreToolUse` hook on every shell command, through
   [scripts/codex-hook.mjs](scripts/codex-hook.mjs), refuses what every
   runner's hook refuses in a shell: an AI CLI, a kill by image name, a non-read inside the
-  repository or naming a path inside it from anywhere (#147), any `gh` or `glab` command but a tracker read, and a rewrite of
+  repository or naming a path inside it from anywhere, any `gh` or `glab` command but a tracker read, and a rewrite of
   the run's ledger
   ([review-hook.md](review-hook.md)). On
   Windows it reads the command as PowerShell, which Codex runs it in though it
@@ -56,7 +56,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   `--dangerously-bypass-hook-trust`, since Codex skips a hook nobody trusted
   through `/hooks`; it refuses through its JSON answer, since an exit 2 did
   not stop the command. Where its rules do not load, it answers the same
-  way, denying every command with the file and line that failed (#211),
+  way, denying every command with the file and line that failed,
   instead of exiting with an error Codex would not stop on. Codex does not run a hook whose command is quoted, so
   where the path of `node` or of the script holds a space or a quote the
   script falls back before Codex starts.
@@ -77,9 +77,9 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   [SKILL.md](SKILL.md)).
 - **It is a static review.** It cannot make the copy the brief offers for a
   probe, so its findings reach the proving agent (8) without a reproduction
-  of their own (#141).
+  of their own.
 - **The proving agent on Codex is the one review that writes, and only in a
-  copy** (#158). Before Codex starts, the script copies the files `git
+  copy.** Before Codex starts, the script copies the files `git
   ls-files -co --exclude-standard` lists to `<run folder>/proving/tree`, with
   a line in the ledger, and adds that folder as the profile's one `write`
   path; the repository stays read-only in the sandbox and the hook still
@@ -99,7 +99,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
 - **Its report is saved** where `name` puts it, beside `--sheet` where given,
   only once Codex finished and wrote one in this run; a `.part` an earlier run
   left is removed before Codex starts.
-- **It is stopped after 30 minutes.** The #141 runs took 23 to 67 s. On
+- **It is stopped after 30 minutes.** The first real runs took 23 to 67 s. On
   Windows the script starts the npm install's `codex.js` with `node`, and
   `codex.exe`, its child, ends with it (a test holds that a timed-out run leaves
   no process behind).
@@ -124,7 +124,7 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   the call and run it again. Out of usage is
   read from the error text Codex prints (its usage limit hit or reached, quota
   exceeded, out of credits, a spend cap), as found in codex-cli 0.171.0's
-  binary. Seen once on 2026-11-24 (#146): an `error` and a `turn.failed`
+  binary. Seen once on 2026-11-24: an `error` and a `turn.failed`
   event saying *You’ve hit your usage limit. Upgrade to Pro (…), visit … or
   try again at 1:52 PM.*, and exit 1, which the first pattern matches. A
   message not matched still falls back, as exit 4.
@@ -147,8 +147,9 @@ SKILL.md lets that pairing run, and on Codex where it does not. Where SKILL.md s
 
 Another CLI is one more runner: an entry in the script's runner table, with how
 it is found, started and read, a calling product in its product table, and a
-column this table can name (#141, #158); Antigravity is the second
-([antigravity.md](antigravity.md), #162), and Claude through `claude -p` the third ([claude-runner.md](claude-runner.md), #164),
-from Claude Code too since #218. A
+column this table can name; Antigravity is the second
+([antigravity.md](antigravity.md)), and Claude through `claude -p` the third
+([claude-runner.md](claude-runner.md)),
+from Claude Code too. A
 pairing of a calling product with another product's runner is used once a
 real run has verified it, by adding it to `VERIFIED` in the script.
