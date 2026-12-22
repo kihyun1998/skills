@@ -68,8 +68,8 @@ prompt is all you get.
   - the last line of this prompt, quoted exactly as it stands. It reads
     `End of this brief: check-it.<review>.<16 hex digits>`, its value made for
     this prompt alone, so only a reader who reached the end has it. A report
-    without it is taken for a review that did not read its brief, and the
-    review is run again;
+    without it is taken for a review that did not read its brief, and is not
+    counted as a review;
   - `Unread: none`, written exactly so, or `Unread:` and, on the same line,
     the path of each part of the change and each guidance file you still could
     not read. A report that names anything there, or has no such line, is not
@@ -80,6 +80,9 @@ prompt is all you get.
     is taken to hold findings.
 - **Return your report as your last message.** The script saves it; write no
   report file.
+- **The script stops this run after {{minutes}} minutes**, and a run it stops
+  leaves no report, so everything found in it is lost. Return your report
+  before then with what you have, and say in it what you did not get to.
 
 - Your own folder: `{{own_folder}}`, inside the run folder, for anything you
   make; make it where it is not there yet

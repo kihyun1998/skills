@@ -17,7 +17,7 @@ const run = (path, stdin) => spawnSync(process.execPath, [path], { input: stdin,
 test('the worker hook refuses a kill by image name and lets the reviewer-only rules through', () => {
   const refused = run(hook, input('Stop-Process -Name node'));
   assert.equal(refused.status, 2);
-  assert.match(refused.stderr, /^thegraph-herdr worker: .*#144/);
+  assert.match(refused.stderr, /^thegraph-herdr worker: .*by image name/);
   for (const command of ['cargo clean', 'claude -p x', 'Stop-Process -Id 1234']) {
     const allowed = run(hook, input(command));
     assert.equal(allowed.status, 0, command);
@@ -41,7 +41,7 @@ test('the worker hook refuses a Write, an Edit or a shell rewrite of the run led
   for (const stdin of [write('Write'), write('Edit'), input(`echo x > "${ledger}"`, tmpdir())]) {
     const refused = run(hook, stdin);
     assert.equal(refused.status, 2, stdin);
-    assert.match(refused.stderr, /^thegraph-herdr worker: .*#138/);
+    assert.match(refused.stderr, /^thegraph-herdr worker: .*only appended to/);
   }
   const appended = run(hook, input(`echo x >> "${ledger}"`, tmpdir()));
   assert.equal(appended.status, 0, appended.stderr);

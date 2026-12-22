@@ -93,7 +93,7 @@ test('a pairing no real run has verified runs on the calling product from the st
   const out = await run(['review', 'lens', ...base, '--row', 'lens=agy:gemini-4-neon-high'], deps);
   assert.deepEqual(started(calls), ['lens claude']);
   assert.deepEqual([opt(calls[0], '--model'), opt(calls[0], '--effort')], ['opus', 'high']);
-  assert.match(out, /^fell back: lens from agy: from Claude Code, lens on Antigravity is a pairing no real run has verified \(#171\)/m);
+  assert.match(out, /^fell back: lens from agy: from Claude Code, lens on Antigravity is a pairing no real run has verified/m);
 });
 
 test('a row for the proving agent on another product, from a product that keeps it on its own, runs it on its own (#218)', async () => {

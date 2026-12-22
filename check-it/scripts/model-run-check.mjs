@@ -919,11 +919,11 @@ function message(who, found, root) {
   const by = who + ': ';
   switch (found.rule) {
     case 'model':
-      return by + 'a review starts no model run, so this command, which starts ' + found.detail + ', is refused (#131, #143). ' +
+      return by + 'a review starts no model run, so this command, which starts ' + found.detail + ', is refused. ' +
         'Report the finding unproven instead, with what would show it: how many runs, on which model, and their estimated cost. ' +
         "Whether to spend them is the person's, at check-it's question.";
     case 'kill':
-      return by + 'this command kills processes by image name (' + found.detail + "), and a process found by name may be the person's, so it is refused (#144). " +
+      return by + 'this command kills processes by image name (' + found.detail + "), and a process found by name may be the person's, so it is refused. " +
         "Kill only a process whose command line holds the run folder's path, by its id, as clean-it/RULES.md Processes says.";
     case 'kill-own':
       return by + 'process ' + found.detail + " is this worker's own process or one it runs under, and killing it ends the worker with its work uncommitted, so it is refused. " +
@@ -934,21 +934,21 @@ function message(who, found, root) {
     case 'kill-unread':
       return by + 'the process list could not be read, so whether \x60' + found.detail + "\x60 ends this worker's own process is not known, and it is refused. Try it again.";
     case 'tracker':
-      return by + '\x60' + found.detail + '\x60 is not a tracker read, and a review only reads a tracker, so it is refused (#146). ' +
+      return by + '\x60' + found.detail + '\x60 is not a tracker read, and a review only reads a tracker, so it is refused. ' +
         'Read with view, list, status, diff or checks, gh api or glab api with GET and no fields, or a GraphQL query, and write in your report what the command would have done.';
     case 'ledger':
-      return by + 'the run ledger is shared by every agent of the run and only appended to, and ' + found.detail + ' would rewrite it, dropping lines others appended meanwhile, so it is refused (#138). ' +
+      return by + 'the run ledger is shared by every agent of the run and only appended to, and ' + found.detail + ' would rewrite it, dropping lines others appended meanwhile, so it is refused. ' +
         'Add a new line with >> (Add-Content in PowerShell): a deletion is a new line naming the path, \x60<path> | deleted, <size>\x60, never an edit of an existing line, as clean-it/RULES.md The ledger says.';
     case 'repo-run':
-      return by + '\x60' + found.detail + '\x60 would run inside the reviewed repository (' + root + '), where only read commands run, so it is refused (#143). ' +
+      return by + '\x60' + found.detail + '\x60 would run inside the reviewed repository (' + root + '), where only read commands run, so it is refused. ' +
         'Run it in your copy, in your own folder in the run folder, with cd to the copy in the same command.';
     case 'repo-arg':
-      return by + '\x60' + found.detail.what + '\x60 is not a read, and its argument ' + found.detail.arg + ' names a path inside the reviewed repository (' + root + '), so it is refused (#147). ' +
+      return by + '\x60' + found.detail.what + '\x60 is not a read, and its argument ' + found.detail.arg + ' names a path inside the reviewed repository (' + root + '), so it is refused. ' +
         'Point it at your copy instead.';
     case 'repo-write':
-      return by + 'this command writes inside the reviewed repository (' + root + ') through ' + found.detail + ', so it is refused (#143). Write only in your copy.';
+      return by + 'this command writes inside the reviewed repository (' + root + ') through ' + found.detail + ', so it is refused. Write only in your copy.';
     case 'unknown':
-      return by + 'whether ' + found.detail + ' is inside the reviewed repository (' + root + ') cannot be told from the command, so it is refused (#143). Write the path literally.';
+      return by + 'whether ' + found.detail + ' is inside the reviewed repository (' + root + ') cannot be told from the command, so it is refused. Write the path literally.';
     default:
       return by + 'the command is nested too deep to read, so it is refused.';
   }

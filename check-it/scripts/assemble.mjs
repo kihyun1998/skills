@@ -1,7 +1,7 @@
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { CALLERS, ROWS, RUNNERS, modelRefusal, route } from './runners.mjs';
+import { CALLERS, REVIEW_MINUTES, ROWS, RUNNERS, modelRefusal, route } from './runners.mjs';
 import { reviewAll, rowsText } from './review.mjs';
 
 export class CheckItError extends Error {}
@@ -148,7 +148,7 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 <product> is the one running check-it, one of ${Object.keys(CALLERS).join(', ')},
                                 and <runner> one of ${Object.keys(RUNNERS).join(', ')}. A runner of another product
                                 than <product> is refused before anything starts where no real run has
-                                verified that pairing (#171), unless --unverified is given, for a
+                                verified that pairing, unless --unverified is given, for a
                                 verification run. A model or effort the runner does not name is
                                 refused before anything starts. A report that does not quote the prompt
                                 file's end line, or, proving aside, has no Unread: none line, is not
@@ -682,6 +682,7 @@ export function assemblePrompt(review, opts, deps, { token, copy, files }) {
       ? `at the end of this prompt, as the caller wrote it from the tracker into \`${issueFile}\`: its body and its decision comments. Read the tracker only for what it links to`
       : 'not given: read the issue from the tracker',
     run_folder: runFolder,
+    minutes: String(REVIEW_MINUTES),
     ledger: resolve(deps.cwd, opts.ledger),
     change,
     own_folder: copy ? copy.folder : join(runFolder, ownFolderName(review, token)),

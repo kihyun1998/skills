@@ -67,3 +67,15 @@ with it.
   2026-12-09 among them; two rules carried the incident behind them. The 120
   issue numbers left in 15 of the files, from before the rule against them, were
   taken out the same day. Left: the evals pinned to Opus 5.5 by ADR-0087; and the other three left on 2026-12-09.
+- **2026-12-22, harness-audit**, scope `thegraph-herdr/scripts`,
+  `check-it/scripts` and the reviewer briefs they send, target Opus 5.6.
+  Nothing Opus 5.6 rejects was found. Three findings applied, each a text that
+  did not match what the code does or this repository's rules: no reviewer was
+  told that its run is stopped after 30 minutes (runs that hit the limit are in
+  #222); the refusal messages held this repository's issue numbers, which a
+  reviewer in another repository reads as that one's; and the brief said a
+  review without its end line is run again, true only where it falls back from
+  another product. Left to measure: the review and worker effort levels, which
+  no sweep set, and the 30-minute limit itself. Still not recorded: a worker's
+  tokens. Not known: whether a refusal by a safety classifier shows as the
+  reason a Claude review failed.

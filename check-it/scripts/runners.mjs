@@ -16,6 +16,8 @@ const CLAUDE_EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
 const claudeReads = (platform) => ['Read', 'Grep', 'Glob', 'Bash', ...(platform === 'win32' ? ['PowerShell'] : []), 'WebFetch', 'WebSearch'];
 
+export const REVIEW_MINUTES = 30;
+
 export const RUNNERS = {
   codex: {
     name: 'Codex',
@@ -38,7 +40,7 @@ export const RUNNERS = {
     usageEvent: 'turn.completed event',
     models: { args: ['debug', 'models'], read: readModels, timeoutMs: 60 * 1000 },
     outOfUsage,
-    timeoutMs: 30 * 60 * 1000,
+    timeoutMs: REVIEW_MINUTES * 60 * 1000,
   },
   agy: {
     name: 'Antigravity',
@@ -49,7 +51,7 @@ export const RUNNERS = {
     ],
     input: (prompt) => `${JSON.stringify({ event: 'user', message: { content: prompt } })}\n`,
     hook: ({ node, skills, repo, folder, writable }) => hookCommand(node, join(skills, 'check-it', 'scripts', 'agy-hook.mjs'), repo, folder, ...(writable === undefined ? [] : [writable])),
-    quoting: 'is given its hook command unquoted, since whether Antigravity runs a hook command with a quoted path in it is not measured (#169)',
+    quoting: 'is given its hook command unquoted, since whether Antigravity runs a hook command with a quoted path in it is not measured',
     folder: (hook) => ({
       [join('.agents', 'hooks.json')]: `${JSON.stringify({ 'check-it-review': { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: hook, timeout: 30 }] }] } }, null, 2)}\n`,
     }),
@@ -57,7 +59,7 @@ export const RUNNERS = {
     usageEvent: 'result event with its usage',
     models: { args: ['models'], read: readAgyModels, timeoutMs: 60 * 1000 },
     outOfUsage,
-    timeoutMs: 30 * 60 * 1000,
+    timeoutMs: REVIEW_MINUTES * 60 * 1000,
   },
   claude: {
     name: 'Claude',
@@ -79,7 +81,7 @@ export const RUNNERS = {
     usageEvent: 'result with its modelUsage',
     models: { fixed: new Map(CLAUDE_MODELS.map((m) => [m, CLAUDE_EFFORTS])) },
     outOfUsage: claudeOutOfUsage,
-    timeoutMs: 30 * 60 * 1000,
+    timeoutMs: REVIEW_MINUTES * 60 * 1000,
   },
 };
 
@@ -138,7 +140,7 @@ export function route(review, callerName, runnerName, { unverified = false } = {
   if (runnerName === caller.own) return { runner, fallBack: `${caller.name} has no other product to fall back to, so ${review} did not run` };
   const table = `${caller.onOwn} in check-it's table`;
   if (!VERIFIED[callerName]?.includes(runnerName) && !unverified) {
-    return { refused: `from ${caller.name}, ${review} on ${runner.name} is a pairing no real run has verified (#171), so it is unsupported and was not started. ${review} falls back to ${caller.name}, ${table}; only a verification run passes --unverified` };
+    return { refused: `from ${caller.name}, ${review} on ${runner.name} is a pairing no real run has verified, so it is unsupported and was not started. ${review} falls back to ${caller.name}, ${table}; only a verification run passes --unverified` };
   }
   return { runner, fallBack: `${review} falls back to ${caller.name}, ${table}` };
 }
@@ -274,7 +276,7 @@ export function claudeVerdict(stdin, { writable, env = {}, realPath = realpathSy
   } catch {
     input = undefined;
   }
-  if (input?.tool_name === 'NotebookEdit') return { code: 2, message: `${who}: a review is given no NotebookEdit, so this one on ${input.tool_input?.notebook_path} is refused (#218). Write in your report what the change would be instead` };
+  if (input?.tool_name === 'NotebookEdit') return { code: 2, message: `${who}: a review is given no NotebookEdit, so this one on ${input.tool_input?.notebook_path} is refused. Write in your report what the change would be instead` };
   if (!CLAUDE_FILE_WRITES.has(input?.tool_name)) return decide(stdin, { who, env });
   const target = input.tool_input?.file_path;
   if (writable === undefined || !realUnder(target, writable, realPath, isLink)) return { code: 2, message: `${who}: ${writeRefused(input.tool_name, target, writable)}` };

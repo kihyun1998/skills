@@ -883,7 +883,7 @@ test('each of the six caller and other-product pairings, through the real script
     if (unverified.length) {
       const refused = call(here, args.filter((a) => a !== '--unverified'), repo, standIn(runner, 'present'));
       assert.equal(refused.status, 1, name);
-      assert.match(refused.stderr, /is a pairing no real run has verified \(#171\), so it is unsupported and was not started/, name);
+      assert.match(refused.stderr, /is a pairing no real run has verified, so it is unsupported and was not started/, name);
       assert.ok(!existsSync(bugReport), name);
     }
   }

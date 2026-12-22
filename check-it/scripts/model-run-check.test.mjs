@@ -460,23 +460,23 @@ test('the worker rules hold the kill and ledger rules only', () => {
   const worker = (command) =>
     decide(JSON.stringify({ tool_name: 'Bash', cwd: REPO, tool_input: { command } }), { env, fs, rules: WORKER_RULES, who: 'thegraph-herdr worker' });
   assert.equal(worker('taskkill /IM node.exe').code, 2);
-  assert.match(worker('taskkill /IM node.exe').message, /^thegraph-herdr worker: .*#144/);
+  assert.match(worker('taskkill /IM node.exe').message, /^thegraph-herdr worker: .*by image name/);
   assert.equal(worker('cargo clean').code, 0);
   assert.equal(worker('claude -p x').code, 0);
   assert.equal(worker('echo x > C:/Temp/thegraph/kubeckup-20261128-0912-1a2b3c4d.md.made.md').code, 2);
-  assert.match(worker('echo x > C:/Temp/thegraph/kubeckup-20261128-0912-1a2b3c4d.md.made.md').message, /^thegraph-herdr worker: .*#138/);
+  assert.match(worker('echo x > C:/Temp/thegraph/kubeckup-20261128-0912-1a2b3c4d.md.made.md').message, /^thegraph-herdr worker: .*only appended to/);
   assert.equal(worker('echo x >> C:/Temp/thegraph/kubeckup-20261128-0912-1a2b3c4d.md.made.md').code, 0);
   assert.equal(worker('rm C:/Temp/thegraph/kubeckup-20261128-0912-1a2b3c4d.md.made.md.made.md').code, 0);
   assert.equal(decide(JSON.stringify({ tool_input: { command: 'ls' } }), { rules: ['kill'] }).code, 0);
 });
 
-test('each refusal names its rule and issue', () => {
-  assert.match(run('claude -p x').message, /^check-it review: .*starts claude.*#131/);
+test('each refusal names its rule', () => {
+  assert.match(run('claude -p x').message, /^check-it review: .*starts claude/);
   assert.match(run('codex exec x').message, /starts codex/);
-  assert.match(run('pkill node').message, /image name.*#144/);
-  assert.match(run('cargo clean').message, /#143/);
-  assert.match(run('rm -rf D:/repo/x', COPY).message, /writes inside the reviewed repository.*#143/);
-  assert.match(run('make -C D:/repo', COPY).message, /\x60make\x60 is not a read.*D:\/repo.*#147/);
+  assert.match(run('pkill node').message, /image name/);
+  assert.match(run('cargo clean').message, /would run inside the reviewed repository/);
+  assert.match(run('rm -rf D:/repo/x', COPY).message, /writes inside the reviewed repository/);
+  assert.match(run('make -C D:/repo', COPY).message, /\x60make\x60 is not a read.*D:\/repo/);
 });
 
 test('a folder the caller guards is held as the repository is, and the refusal names it', () => {
@@ -567,7 +567,7 @@ test('a tracker command that is not a known read is refused, in the repository, 
       const r = run(c, cwd);
       assert.equal(r.code, 2, `${c} in ${cwd}`);
       assert.match(r.message, /not a tracker read/, c);
-      assert.match(r.message, /#146/, c);
+      assert.match(r.message, /is not a tracker read/, c);
     }
   }
   const p = ps('Set-Location C:\\ -ErrorAction Stop; gh issue comment 1 --body x');
@@ -628,7 +628,7 @@ test("a Write or Edit on a run ledger is refused, and one on any other file is l
     for (const t of ['Write', 'Edit']) {
       const refused = tool(t, L);
       assert.equal(refused.code, 2, t + ' ' + L);
-      assert.match(refused.message, /^check-it review: .*appended.*#138/, t + ' ' + L);
+      assert.match(refused.message, /^check-it review: .*appended/, t + ' ' + L);
       assert.equal(tool(t, L, WORKER_RULES).code, 2, 'worker ' + t + ' ' + L);
     }
   }
@@ -672,7 +672,7 @@ test('a shell command that rewrites a run ledger is refused, in every form that 
     ]) {
       const refused = ledgerOnly(c);
       assert.equal(refused.code, 2, c);
-      assert.match(refused.message, /#138/, c);
+      assert.match(refused.message, /only appended to/, c);
       assert.equal(run(c, 'C:/Temp/run').code, 2, 'reviewer ' + c);
     }
     for (const c of [
@@ -725,7 +725,7 @@ test('a ledger name the shell expands is judged by its ending, as before #182, s
       assert.equal(ledgerOnly(c).code, 2, c);
       assert.equal(decide(JSON.stringify({ tool_name: 'Bash', cwd: 'C:/Temp/run', tool_input: { command: c } }), { env, fs, rules: WORKER_RULES }).code, 2, 'worker ' + c);
     }
-    assert.match(tool('Write', p).message, /#138/, 'Write ' + p);
+    assert.match(tool('Write', p).message, /only appended to/, 'Write ' + p);
     assert.equal(tool('Edit', p, WORKER_RULES).code, 2, 'worker Edit ' + p);
   }
   assert.equal(ledgerOnly('Remove-Item C:/Temp/thegraph/*.made.md', 'PowerShell').code, 2);
@@ -774,7 +774,7 @@ test('a clobbering redirection with >| or >& file writes into the repository and
     for (const cwd of ['C:/Temp/run', REPO]) {
       const refused = run(c, cwd);
       assert.equal(refused.code, 2, c + ' in ' + cwd);
-      assert.match(refused.message, /writes inside the reviewed repository.*#143/, c + ' in ' + cwd);
+      assert.match(refused.message, /writes inside the reviewed repository/, c + ' in ' + cwd);
     }
   }
   for (const c of ['echo x >&2', 'echo x >& 2', 'ls 2>&1', 'ls 2>& 1 | head', 'echo x >| C:/Temp/run/out.txt', 'echo x >& C:/Temp/run/out.txt', 'cp C:/Temp/a C:/Temp/b >& 2']) {
@@ -784,7 +784,7 @@ test('a clobbering redirection with >| or >& file writes into the repository and
 
 test('a NotebookEdit is held as a Write is: by the ledger rule, and with no notebook path refused', () => {
   const at = (notebook_path, rules) => decide(JSON.stringify({ tool_name: 'NotebookEdit', cwd: REPO, tool_input: { notebook_path, new_source: 'x' } }), { env, fs, ...(rules ? { rules } : {}) });
-  assert.match(at(LEDGERS[0]).message, /#138/);
+  assert.match(at(LEDGERS[0]).message, /only appended to/);
   assert.equal(at(LEDGERS[0], WORKER_RULES).code, 2);
   assert.equal(decide(JSON.stringify({ tool_name: 'NotebookEdit', cwd: REPO, tool_input: {} }), { env, fs }).code, 2);
   assert.deepEqual(at('C:/Temp/a.ipynb', WORKER_RULES), { code: 0 });

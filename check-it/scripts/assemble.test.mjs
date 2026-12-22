@@ -4,6 +4,7 @@ import { basename, dirname, join, relative, resolve } from 'node:path';
 import { createHash } from 'node:crypto';
 import { CLAIMS, CheckItError, RECORD, REPORTS, SKILLS, fill, matchCovered, ownPart, dropStep, parseArgs, reportPath, run, section, skillBody } from './assemble.mjs';
 import { readFileSync } from 'node:fs';
+import { RUNNERS } from './runners.mjs';
 
 const REPO = resolve('/work/repo');
 const CHECK_IT = join(SKILLS, 'check-it');
@@ -127,6 +128,13 @@ test("a prompt names the review's own folder, named by its end line's value, and
   assert.doesNotMatch(reviewer, /report's path/);
   throwsCheck(() => prompt('reviewer', deps, ['--sheet', '/s/run.md']), /^prompt takes no --sheet/);
   throwsCheck(() => run(['saved', 'x'], deps), /^unknown command saved/);
+});
+
+test('every prompt tells the reviewer the time limit each runner stops it at', () => {
+  const path = join(CHECK_IT, 'reviewers/brief.md');
+  const { deps } = fakeDeps({ tracked: ['a.js'], files: { [path]: readFileSync(path, 'utf8') } });
+  const told = /stops this run after (\d+) minutes/.exec(prompt('reviewer', deps))?.[1];
+  for (const [name, runner] of Object.entries(RUNNERS)) assert.equal(runner.timeoutMs, Number(told) * 60 * 1000, name);
 });
 
 test('two prompt files of one run end with different end lines, each its last line, and are never written over', () => {

@@ -567,7 +567,7 @@ test('the calling product is required, Claude Code runs its own reviews through 
   ]) {
     const from = CALLERS[caller].name;
     const on = RUNNERS[runner].name;
-    throwsCheck(() => run(['run', 'reviewer', '--caller', caller, '--runner', runner, '--model', model, ...base], deps), new RegExp(`^from ${from}, reviewer on ${on} is a pairing no real run has verified \\(#171\\), so it is unsupported and was not started\\. reviewer falls back to ${from}, ${onOwn} in check-it's table; only a verification run passes --unverified$`));
+    throwsCheck(() => run(['run', 'reviewer', '--caller', caller, '--runner', runner, '--model', model, ...base], deps), new RegExp(`^from ${from}, reviewer on ${on} is a pairing no real run has verified, so it is unsupported and was not started\\. reviewer falls back to ${from}, ${onOwn} in check-it's table; only a verification run passes --unverified$`));
   }
   assert.equal(spawned.length + listed.length, 0);
   assert.deepEqual(VERIFIED, { claude: ['codex'] });
@@ -761,7 +761,7 @@ test('a path that would need quotes in the hook command is refused as measured o
   const agy = agyDeps({ outcome: answers(result('SUCCESS', 'R')) });
   agy.deps.node = '/Applications/My Node/node';
   assert.throws(() => fromAgy(agy.deps, 'reviewer'), (err) => err instanceof RunnerFailed && !/a shell that a quoted path breaks/.test(err.message)
-    && /whether Antigravity runs a hook command with a quoted path in it is not measured \(#169\)/.test(err.message));
+    && /whether Antigravity runs a hook command with a quoted path in it is not measured/.test(err.message));
 });
 
 function hookPlace(t) {
@@ -982,7 +982,7 @@ test('the hook a Claude review runs under holds every shell call and file write,
   }
   const notebook = claudeVerdict(JSON.stringify({ tool_name: 'NotebookEdit', cwd: repo, tool_input: { notebook_path: join(root, 'n.ipynb'), new_source: 'x' } }), { env, writable: root });
   assert.equal(notebook.code, 2, 'a NotebookEdit, which a Claude review on the script is never given, is refused even inside its copy');
-  assert.match(notebook.message, /^check-it on Claude: .*#218/);
+  assert.match(notebook.message, /^check-it on Claude: .*NotebookEdit/);
 });
 
 test('on Windows a Claude review also gets the PowerShell tool, which its hook reads (test double for claude)', () => {

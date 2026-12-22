@@ -23,7 +23,8 @@ comes back as one of three:
   never dropped.
 
 **Each finding's line also gives the time spent on it**, from the first probe
-to the verdict. No cap applies yet. The times are recorded so a cap can be set
+to the verdict. No finding has a cap of its own yet; the whole run has the
+limit *How you work* gives. The times are recorded so a cap can be set
 from them, or left unset (ADR-0102, *Left open*).
 
 Each finding also says **whether this change introduced it**, measured as
