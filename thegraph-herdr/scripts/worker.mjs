@@ -196,28 +196,46 @@ function settle(name, seconds) {
   }
 }
 
-const GH_SECONDS = 60;
+const TRACKER_SECONDS = 60;
 const ON_GITHUB = /^((?:[\w.-]+\/)?[\w.-]+\/[\w.-]+)#(\d+)$/;
+const ON_GITLAB = /^https?:\/\/([^/\s]+)\/([^\s?#]+?)\/-\/(?:issues|work_items)\/(\d+)\/?(?:[?#]\S*)?$/;
 const SAVED = /^<!-- saved by worker\.mjs issue from (\[.*\]) -->$/;
 
 const plainText = (text) => `${text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trimEnd()}\n`;
+
+function askTracker(source, command, args) {
+  const r = run(command, args, { timeout: TRACKER_SECONDS * 1000, maxBuffer: 64 * 1024 * 1024 });
+  try {
+    if (!r.error && r.status === 0) return JSON.parse(r.stdout);
+  } catch {}
+  const why = r.error?.code === 'ETIMEDOUT' ? `no answer within ${TRACKER_SECONDS} s` : (r.stderr || r.error?.message || (r.status === 0 ? `${command} printed no JSON this script can read` : `${command} exit ${r.status}`)).trim();
+  const gitlab = /Could not resolve to a Repository/i.test(why) ? '. An issue on GitLab is given by its whole URL, https://<host>/<group>/<project>/-/issues/<number>' : '';
+  return fail(`${source} could not be read: ${why}${gitlab}; nothing was started or saved`);
+}
+
+function fromGitHub(source, [, repo, number]) {
+  const issue = askTracker(source, 'gh', ['issue', 'view', number, '-R', repo, '--json', 'title,state,body,comments']);
+  return { ...issue, comments: issue.comments.map((c) => ({ by: c.author?.login, at: c.createdAt, body: c.body })) };
+}
+
+function fromGitLab(source, [, host, project, number]) {
+  const ask = (path, ...args) => askTracker(source, 'glab', ['api', `projects/${encodeURIComponent(project)}/issues/${number}${path}`, '--hostname', host, ...args]);
+  const issue = ask('');
+  const notes = ask('/notes?sort=asc&order_by=created_at&per_page=100', '--paginate');
+  if (typeof issue?.title !== 'string' || !Array.isArray(notes)) fail(`${source} could not be read: glab did not print an issue and its comments; nothing was started or saved`);
+  return { title: issue.title, state: issue.state, body: issue.description ?? '', comments: notes.filter((n) => !n.system).map((n) => ({ by: n.author?.username, at: n.created_at, body: n.body })) };
+}
 
 function readSource(source) {
   if (isAbsolute(source)) {
     if (!existsSync(source) || !statSync(source).isFile()) fail(`${source} could not be read: there is no such file; nothing was started or saved`);
     return `# ${source}\n\n${plainText(readFileSync(source, 'utf8'))}`;
   }
-  const [, repo, number] = source.match(ON_GITHUB) ?? fail(`${source} is neither owner/repo#number nor the absolute path of an issue file; nothing was started or saved`);
-  const r = run('gh', ['issue', 'view', number, '-R', repo, '--json', 'title,state,body,comments'], { timeout: GH_SECONDS * 1000, maxBuffer: 64 * 1024 * 1024 });
-  let issue;
-  try {
-    if (!r.error && r.status === 0) issue = JSON.parse(r.stdout);
-  } catch {}
-  if (!issue) {
-    const why = r.error?.code === 'ETIMEDOUT' ? `no answer within ${GH_SECONDS} s` : (r.stderr || r.error?.message || `gh exit ${r.status}`).trim();
-    fail(`${source} could not be read: ${why}; nothing was started or saved`);
-  }
-  const comments = issue.comments.map((c) => `\n## Comment by ${c.author?.login ?? 'unknown'}, ${c.createdAt}\n\n${plainText(c.body)}`);
+  const gitlab = source.match(ON_GITLAB);
+  const github = source.match(ON_GITHUB);
+  if (!gitlab && !github) fail(`${source} is neither owner/repo#number, for an issue on GitHub, nor the whole URL of one on GitLab, https://<host>/<group>/<project>/-/issues/<number>, nor the absolute path of an issue file; nothing was started or saved`);
+  const issue = gitlab ? fromGitLab(source, gitlab) : fromGitHub(source, github);
+  const comments = issue.comments.map((c) => `\n## Comment by ${c.by ?? 'unknown'}, ${c.at}\n\n${plainText(c.body)}`);
   return `# ${source}: ${issue.title}\n\nState: ${issue.state}\n\n${plainText(issue.body)}${comments.join('')}`;
 }
 

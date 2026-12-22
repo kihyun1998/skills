@@ -151,8 +151,21 @@ const args = process.argv.slice(2);
 const at = path.join(process.env.HC_FAKE, 'gh.json');
 const issues = fs.existsSync(at) ? JSON.parse(fs.readFileSync(at, 'utf8')) : {};
 const issue = args[0] === 'issue' && args[1] === 'view' ? issues[args[args.indexOf('-R') + 1] + '#' + args[2]] : undefined;
-if (!issue) { process.stderr.write('error connecting to api.github.com'); process.exit(1); }
+if (!issue) { process.stderr.write(issues.unknown ? "GraphQL: Could not resolve to a Repository with the name 'group/project'. (repository)" : 'error connecting to api.github.com'); process.exit(1); }
 console.log(JSON.stringify(issue));
+`;
+
+const FAKE_GLAB = `#!${process.execPath}
+const fs = require('node:fs');
+const path = require('node:path');
+const args = process.argv.slice(2);
+const at = path.join(process.env.HC_FAKE, 'glab.json');
+const issues = fs.existsSync(at) ? JSON.parse(fs.readFileSync(at, 'utf8')) : {};
+const asked = /^projects\\/([^/]+)\\/issues\\/(\\d+)(\\/notes\\?.*)?$/.exec(args[1]);
+const issue = args[0] === 'api' && asked ? issues[args[args.indexOf('--hostname') + 1] + ' ' + decodeURIComponent(asked[1]) + '#' + asked[2]] : undefined;
+if (!issue || (asked[3] && issue.notesFail)) { process.stderr.write('Unauthenticated.'); process.exit(1); }
+const { notes, ...own } = issue;
+console.log(JSON.stringify(asked[3] ? (args.includes('--paginate') ? notes : notes.slice(0, 100)) : own));
 `;
 
 const FAKE_AGENT = (cli) => `#!${process.execPath}
@@ -229,6 +242,7 @@ function world({ codex = true, claude = true } = {}) {
   };
   put('hc', FAKE_HC);
   put('gh', FAKE_GH);
+  put('glab', FAKE_GLAB);
   if (codex) put('codex', FAKE_AGENT('codex'));
   if (claude) put('claude', FAKE_AGENT('claude'));
   writeFileSync(join(tree, 'base.txt'), 'base\n');
@@ -692,6 +706,66 @@ test('saving a changed issue again shows what it replaces, and launch then start
   assert.equal(w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' }).status, 0);
 });
 
+const onGitLab = (w, issues) => writeFileSync(join(w.state, 'glab.json'), JSON.stringify(issues));
+const note = (body, system = false) => ({ author: { username: 'someone' }, created_at: '2026-01-02T00:00:00Z', body, system });
+
+test('an issue on GitLab is given by its URL and compared the same way, every page of its comments included and the notes GitLab writes itself left out (test double for hc, glab and claude)', { skip }, () => {
+  const url = 'https://git.example.com/group/sub/project/-/issues/7';
+  const key = 'git.example.com group/sub/project#7';
+  const issue = { title: 'the child', state: 'opened', description: 'Do A.', notes: Array.from({ length: 150 }, (_, i) => note(`comment ${i}`)) };
+  const w = world({ codex: false });
+  onGitLab(w, { [key]: issue });
+  const saved = w.call(['issue', '--source', url, '--save', w.issue]);
+  assert.equal(saved.status, 0, saved.stderr);
+  const text = readFileSync(w.issue, 'utf8');
+  for (const part of ['the child', 'State: opened', 'Do A.', 'Comment by someone', 'comment 149']) assert.ok(text.includes(part), part);
+
+  const changes = {
+    title: [{ title: 'another title' }, /\+.*another title/],
+    body: [{ description: 'Do B.' }, /^\+Do B\.$/m],
+    state: [{ state: 'closed' }, /\+.*closed/],
+    'the last comment': [{ notes: [...issue.notes.slice(0, -1), note('edited')] }, /^\+edited$/m],
+    'a new comment': [{ notes: [...issue.notes, note('B moves away')] }, /^\+B moves away$/m],
+  };
+  for (const [what, [change, shown]] of Object.entries(changes)) {
+    onGitLab(w, { [key]: { ...issue, ...change } });
+    const r = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' });
+    assert.equal(r.status, 4, `${what}: ${r.stderr}`);
+    assert.match(json(r).diff, shown, what);
+    nothingStarted(w);
+  }
+
+  for (const unread of [{}, { [key]: { ...issue, notesFail: true } }]) {
+    onGitLab(w, unread);
+    const r = w.call(launchArgs(w, 'claude'));
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /issues\/7 could not be read: Unauthenticated\..*nothing was started/s);
+    nothingStarted(w);
+  }
+
+  onGitLab(w, { [key]: { ...issue, notes: [...issue.notes, note('added ~bug label', true)] } });
+  const same = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' });
+  assert.equal(same.status, 0, same.stderr);
+});
+
+test('a GitLab URL copied from a comment, or with no description behind it, is read (test double for hc and glab)', { skip }, () => {
+  const w = world({ codex: false });
+  onGitLab(w, { 'git.example.com:8443 g/p#7': { title: 'bare', state: 'opened', description: null, notes: [] } });
+  for (const tail of ['issues/7#note_12', 'issues/7/', 'work_items/7?x=1']) {
+    const r = w.call(['issue', '--source', `https://git.example.com:8443/g/p/-/${tail}`, '--save', w.issue]);
+    assert.equal(r.status, 0, `${tail}: ${r.stderr}`);
+    assert.match(readFileSync(w.issue, 'utf8'), /bare/, tail);
+  }
+});
+
+test('an issue GitHub has no repository for is told how one on GitLab is given (test double for hc and gh)', { skip }, () => {
+  const w = world({ codex: false });
+  onGitHub(w, { unknown: true });
+  const r = w.call(['issue', '--source', 'group/project#7', '--save', w.issue]);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /Could not resolve to a Repository.*by its whole URL, https:.*\/-\/issues\//);
+});
+
 test('a change of several megabytes is still shown (test double for hc)', { skip }, () => {
   const w = world({ codex: false });
   writeFileSync(w.issueFile, 'a line of a long issue\n'.repeat(100000));
@@ -730,7 +804,7 @@ test('launch starts nothing where the issue cannot be read or no saved text is g
   const byHand = w.call(launchArgs(w, 'claude'));
   assert.equal(byHand.status, 1);
   assert.match(byHand.stderr, /is not a text worker\.mjs issue saved/);
-  for (const source of ['7', '#7', 'r#7', 'o/r', 'notes.md']) assert.match(w.call(['issue', '--source', source, '--save', w.issue]).stderr, /is neither/, source);
+  for (const source of ['7', '#7', 'r#7', 'o/r', 'notes.md', 'https://git.example.com/-/issues/7', 'https://github.com/o/r/issues/7']) assert.match(w.call(['issue', '--source', source, '--save', w.issue]).stderr, /is neither/, source);
   nothingStarted(w);
 });
 

@@ -168,7 +168,13 @@ found before its worker starts:
 node <this skill>/scripts/worker.mjs issue --source <issue> [--source <parent>] --save <….<slug>.tracker.md>
 ```
 
-A source is `owner/repo#number` or an issue file's absolute path. A child names
+A source is `owner/repo#number` for an issue on GitHub, read through `gh`; its
+whole URL for one on GitLab, `https://<host>/<group>/<project>/-/issues/<number>`,
+read through `glab`; or, where the issue is kept as a file, that file's absolute
+path. A GitLab issue is never given as `<group>/<project>#<number>`, which is
+looked up on GitHub and can name another project's issue there, nor as a file
+its text was copied to, since `launch` would read the copy again and find no
+change. A child names
 its parent too, whose decisions its worker builds on. The file holds each one's
 title, state, body and every comment. Read it, and write the reading and
 `….<slug>.issue.md` from it: what was read before the save may be older. Where the
