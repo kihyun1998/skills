@@ -500,7 +500,8 @@ export const parseTerminals = (stdout: string): Terminal[] | null => {
 
 /**
  * The conductor's children, each with where it stands: a live worker's status from hc
- * (and its terminal, to focus), else `done` where the sheet's line says so, else `waiting`.
+ * (and its terminal, to focus), else `done`, or `blocked`
+ * for one committed with a human check open, where the sheet's line says so, else `waiting`.
  * With no `## Children` section, the workers found under the run id.
  */
 export const childrenOf = (run: Run, terminals: readonly Terminal[]): Child[] => {
@@ -517,8 +518,14 @@ export const childrenOf = (run: Run, terminals: readonly Terminal[]): Child[] =>
   return listed.map(c => {
     const t = ours.find(w => workerOf(w.name)?.slug === slugOf(c.address))
     if (t !== undefined) return { label: issueLabelOf(c.address), state: liveState(t.status), address: t.address }
-    return { label: issueLabelOf(c.address), state: /\bdone\b/i.test(c.text) ? 'done' : 'waiting', address: null }
+    return { label: issueLabelOf(c.address), state: sheetState(c.text), address: null }
   })
+}
+
+/** A child's line on the sheet as its state: `committed`, a human check still open, is the person's, so `blocked`. */
+const sheetState = (text: string): Child['state'] => {
+  const stands = text.split(/\bopen:/i)[0] ?? ''
+  return /\bcommitted\b/i.test(stands) ? 'blocked' : /\bdone\b/i.test(stands) ? 'done' : 'waiting'
 }
 
 /** A live worker's hc status as a child's state: `idle` (a question waiting on the person) still works. */

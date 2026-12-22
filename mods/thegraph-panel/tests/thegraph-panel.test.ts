@@ -1528,6 +1528,14 @@ describe('thegraph-herdr', () => {
     expect(await issueChip($)).toBe('#38')
   })
 
+  test('a child committed with its human check open is drawn as waiting on the person, not as done or unstarted', async ($, on) => {
+    const fs = sheetFiles(on)
+    herdr($, on)
+    await conduct($, on, fs, ['- #36 — opus medium, committed, 5d1e0aa, open: see it done on macOS', '- #37 — opus medium, done, 703ccfd', '- #39 — sonnet medium, waiting'])
+    const ui = await band($)
+    expect(flat(await ui.drawn())).toContain('#36 blocked #37 done #39 waiting')
+  })
+
   test('the list follows hc after tool calls and on the timer; with no live worker the chip names the anchor', async ($, on) => {
     const fs = sheetFiles(on)
     const h = herdr($, on)

@@ -189,7 +189,12 @@ hold it correct. Then **come to the maintainer with it**. Do not patch it alone,
 move on. Patching may well be the right call — what matters is that it is a
 decision somebody made, not an `if` nobody can see.
 
-### A new file with no obvious home
+### About to make or move a file
+
+**Write its home down first, as a concrete path, however obvious it looks**: under
+`## New files` in the run sheet, in a `thegraph-herdr` worker's report file, or in
+the chat where there is neither. `check-it` matches the final diff against it, and
+a home written afterwards only copies where the file already is.
 
 Where a file goes is where a boundary is **physically** expressed, so putting one
 in the wrong place breaks the boundary while producing no error, no failing test
@@ -199,11 +204,11 @@ Read three things together: the tree as it actually is, any layout rule a
 guidance file, `GLOSSARY.md` or a decision record already states, and the
 folder-structure reference the build names. **A stated rule beats what the tree
 merely happens to look like** — otherwise you ratify the drift instead of
-catching it. Write the answer down as concrete paths; `check-it` matches the final
-diff against them.
+catching it.
 
-Where two directories hold the same kind of file and nothing says which is the
-rule, that is a structure call — take it to the maintainer.
+**Where the home is not obvious**, the same reading decides it. Where two
+directories hold the same kind of file and nothing says which is the rule, that
+is a structure call — take it to the maintainer.
 
 ### About to write an outside fact you have not read
 

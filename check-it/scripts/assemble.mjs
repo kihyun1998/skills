@@ -464,10 +464,12 @@ const notEmpty = ({ tracked, untracked, leftOut = [], leftOutTracked = [], recor
   fail('the diff is empty: git diff HEAD and git ls-files --others --exclude-standard print nothing');
 };
 
+const workersUnderWay = (runFolder, deps) => deps.listDir(runFolder).filter((n) => n.endsWith(WORKER)).map((n) => n.slice(0, -WORKER.length));
+
 function pickChange(files, given, { repo, runFolder, all }, deps) {
   if (given.length && all) fail('commit takes --all and paths, not both: --all is the whole change');
   if (!given.length) {
-    const workers = all ? [] : deps.listDir(runFolder).filter((n) => n.endsWith(WORKER)).map((n) => n.slice(0, -WORKER.length));
+    const workers = all ? [] : workersUnderWay(runFolder, deps);
     if (workers.length) fail(`${workers.join(', ')} is under way with this run folder, so the change may hold a worker's unfinished files and nothing was committed: name the paths to commit after -F <file>, or give --all where the whole change is meant, as a worker's own commit does`);
     return files;
   }
@@ -922,6 +924,10 @@ export function run(argv, deps) {
     }
     case 'name': {
       extra(1);
+      if (args[0] === 'findings' && opts['run-folder'] && !opts.sheet) {
+        const workers = workersUnderWay(runFolderOf(opts, deps), deps);
+        if (workers.length) fail(`${workers.join(', ')} is under way with this run folder, and its conductor reads the findings report beside the issue's run sheet: give --sheet <the path the brief names as this run's run sheet>, which need not exist`);
+      }
       return `${reportPath(args[0], opts, deps)}\n`;
     }
     case 'verify': {

@@ -43,6 +43,9 @@ commits: <the short hash of each commit no `## Children` line names, as it lands
 - [ ] check-it
 - [ ] ask-it
 
+## New files
+- <the path of each file to be made or moved, before it is>
+
 ## Carried
 - <anything worth a person's attention, not acted on>
 ```

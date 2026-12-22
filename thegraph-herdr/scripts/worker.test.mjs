@@ -290,7 +290,7 @@ for (const product of Object.keys(PRODUCTS)) {
     assert.equal(arrived, `<hc from="t1 ${NAME}">question ${w.report}</hc>`);
     const n = w.note(arrived);
     assert.equal(n.status, 0, n.stderr);
-    assert.deepEqual(json(n), { kind: 'question', from: 'worker', address: 't1', name: NAME, path: w.report, problems: [] });
+    assert.deepEqual(json(n), { kind: 'question', from: 'worker', address: 't1', name: NAME, path: w.report, findings: { expected: join(w.root, 'run.7.findings.md'), there: false, elsewhere: [] }, problems: [] });
 
     if (!PRODUCTS[product].answersMidTurn) {
       const early = w.send(product, 'Name it widget.');
@@ -315,7 +315,8 @@ for (const product of Object.keys(PRODUCTS)) {
     const head = git(w.tree, 'rev-parse', 'HEAD');
     const v = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base, '--run-folder', w.runFolder]);
     assert.equal(v.status, 0, v.stderr);
-    assert.deepEqual(json(v), { ok: true, commit: head, files: ['feature.txt'], problems: [] });
+    const { ok, commit, files, problems } = json(v);
+    assert.deepEqual({ ok, commit, files, problems }, { ok: true, commit: head, files: ['feature.txt'], problems: [] });
     const noFolder = w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base]);
     assert.equal(noFolder.status, 1);
     assert.match(noFolder.stderr, /--run-folder is required/);
@@ -577,6 +578,11 @@ test('while a worker is under way a commit names its paths or says --all, so the
   assert.equal(bare.status, 1);
   assert.match(bare.stderr, /tg-0123abcd-7 is under way/);
   assert.equal(git(w.tree, 'rev-parse', 'HEAD'), w.base);
+  const checkIt = (...args) => spawnSync(process.execPath, [join(here, '..', '..', 'check-it', 'scripts', 'check-it.mjs'), ...args], { cwd: w.tree, encoding: 'utf8', windowsHide: true });
+  const misplaced = checkIt('name', 'findings', '--run-folder', w.runFolder);
+  assert.equal(misplaced.status, 1);
+  assert.match(misplaced.stderr, /tg-0123abcd-7 is under way with this run folder.*--sheet/);
+  assert.equal(checkIt('name', 'findings', '--sheet', join(w.root, 'run.7.md')).stdout.trim(), join(w.root, 'run.7.findings.md'));
   const named = checkItCommit(w, 'doc.md');
   assert.equal(named.status, 0, named.stderr);
   assert.equal(git(w.tree, 'show', '--name-only', '--format=', 'HEAD'), 'doc.md');
@@ -691,6 +697,94 @@ test('a Claude worker that ends a turn while its check-it review runs in the bac
     { hook_event_name: 'Stop', background_tasks: [shell('node /x/check-it.mjs range --run-folder /y/review')] },
     { hook_event_name: 'Stop', background_tasks: [{ id: 'a', type: 'subagent', status: 'running', description: 'check-it.mjs review' }] },
   ]) assert.equal(waits(input), 1, JSON.stringify(input));
+});
+
+const reported = (w, { files = {}, message = 'add things\n', brief = 'none', sections = '' } = {}) => {
+  writeFileSync(w.brief, `Conductor terminal: t99\n${brief === null ? '' : `Human checks: ${brief}\n`}`);
+  for (const [name, body] of Object.entries(files)) {
+    mkdirSync(dirname(join(w.tree, name)), { recursive: true });
+    writeFileSync(join(w.tree, name), body);
+  }
+  git(w.tree, 'add', '-A');
+  git(w.tree, 'commit', '-q', '--allow-empty', '-m', message);
+  writeFileSync(w.report, `${sections}\n## Result\nCommit: ${git(w.tree, 'rev-parse', 'HEAD')}\n`);
+  return w.call(['verify', '--report', w.report, '--tree', w.tree, '--base', w.base, '--run-folder', w.runFolder]);
+};
+
+test('verify names each new or moved file whose home the report does not hold, and the run goes on', { skip }, () => {
+  const w = world();
+  const r = reported(w, {
+    files: { 'src/a b.js': 'a\n', 'src/c.js': 'c\n', 'c.js': 'other\n', 'src/한글.js': 'k\n' },
+    sections: '## New files\n- `src/a b.js`: beside its caller\n- src/c.js\n\n## Human checks\nnone\n',
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(json(r).ok, true);
+  assert.deepEqual(json(r).notes, ['no home is written under ## New files for: c.js, src/한글.js']);
+
+  const moved = world();
+  git(moved.tree, 'mv', 'base.txt', 'moved.txt');
+  assert.deepEqual(json(reported(moved, { sections: '## New files\nnone\n## Human checks\nnone\n' })).notes, ['no home is written under ## New files for: moved.txt']);
+
+  const edited = world();
+  const plain = reported(edited, { files: { 'base.txt': 'changed\n' }, sections: '## New files\nnone\n## Human checks\nnone\n' });
+  assert.deepEqual([plain.status, json(plain).notes, json(plain).humanChecks], [0, [], []]);
+
+  const silent = world();
+  assert.deepEqual(json(reported(silent, { files: { 'base.txt': 'changed\n' }, sections: '## Human checks\nnone\n' })).notes, ['the report has no ## New files, or it is empty: none is written where there is none']);
+});
+
+test('verify stops on a commit that closes an issue whose human check is open, and on a report that does not say', { skip }, () => {
+  const none = '## New files\nnone\n';
+  const open = reported(world(), { message: 'fix it\n\nCloses #7\n', brief: 'measure on macOS', sections: `${none}## Human checks\n- measure on macOS\n` });
+  assert.equal(open.status, 1);
+  assert.deepEqual(json(open).humanChecks, ['measure on macOS']);
+  assert.match(json(open).problems[0], /closes its issue \(`Closes #7`\) while a human check is open: measure on macOS/);
+
+  const kept = reported(world(), { message: 'fix it\n\nRefs #7\n', brief: 'measure on macOS', sections: `${none}## Human checks\n- measure on macOS\n- open: look at the icon\n` });
+  assert.equal(kept.status, 0, kept.stderr);
+  assert.deepEqual(json(kept).humanChecks, ['measure on macOS', 'look at the icon']);
+
+  const done = reported(world(), { message: 'fix it\n\nCloses #7\n', brief: 'measure on macOS', sections: `${none}## Human checks\n- done: measure on macOS, 12 ms\n` });
+  assert.equal(done.status, 0, done.stderr);
+  assert.deepEqual(json(done).humanChecks, []);
+
+  const denied = reported(world(), { brief: 'measure on macOS', sections: `${none}## Human checks\nnone\n` });
+  assert.equal(denied.status, 1);
+  assert.match(json(denied).problems[0], /does not hold, in the brief's own words: measure on macOS$/);
+
+  const partly = reported(world(), { message: 'fix it\n\nCloses #7\n', brief: 'measure on macOS; look at the icon', sections: `${none}## Human checks\n- done: measure on macOS, 12 ms\n` });
+  assert.equal(partly.status, 1);
+  assert.match(json(partly).problems[0], /does not hold, in the brief's own words: look at the icon$/);
+
+  for (const [brief, text] of [
+    ['measure on macOS', "- done: measure on macOS,\n  12 ms on the maintainer's machine"], ['measure on macOS', '- [x] done: Measure on `macOS`, 12 ms'], ['measure on macOS', '- **done:** measure on macOS, 12 ms'],
+    ['none', 'none: the tests cover it'], ['none, the tests cover it', 'none'],
+  ]) {
+    const r = reported(world(), { message: 'fix it\n\nCloses #7\n', brief, sections: `${none}## Human checks\n${text}\n` });
+    assert.deepEqual([r.status, json(r).humanChecks], [0, []], `${text}: ${r.stderr}`);
+  }
+
+  for (const sections of [none, `${none}## Human checks\n\n`]) {
+    const silent = reported(world(), { sections });
+    assert.equal(silent.status, 1);
+    assert.match(json(silent).problems[0], /has no ## Human checks, or it is empty/);
+  }
+
+  const older = reported(world(), { brief: null, sections: none });
+  assert.equal(older.status, 0, older.stderr);
+  assert.deepEqual(json(older).notes, ['the brief has no line Human checks:, so whether one is open was not checked']);
+});
+
+test('a question says whether the findings report is where the conductor reads it, and where one is otherwise', { skip }, () => {
+  const w = world();
+  const ask = () => { const r = w.note(`<hc from="t1 ${NAME}">question ${w.report}</hc>`); assert.equal(r.status, 0, r.stderr); return json(r).findings; };
+  const expected = join(w.root, 'run.7.findings.md');
+  assert.deepEqual(ask(), { expected, there: false, elsewhere: [] });
+  mkdirSync(join(w.runFolder, 'ab'));
+  for (const f of [join(w.runFolder, 'check-it.findings.md'), join(w.runFolder, 'ab', 'check-it.findings.md')]) writeFileSync(f, 'x');
+  assert.deepEqual(ask(), { expected, there: false, elsewhere: [join(w.runFolder, 'ab', 'check-it.findings.md'), join(w.runFolder, 'check-it.findings.md')] });
+  writeFileSync(expected, 'x');
+  assert.deepEqual(ask(), { expected, there: true, elsewhere: [] });
 });
 
 test("the Codex worker's PreToolUse hook denies every call, naming the file, where check-it's rules do not load (#211)", () => {

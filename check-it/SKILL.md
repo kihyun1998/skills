@@ -319,7 +319,10 @@ nothing.
 **Before the question, the report is summed up in the chat.** The
 **summary** is written from the saved file, the findings report where
 `node <check-it>/scripts/check-it.mjs name findings --sheet <run sheet>`
-puts it, or `--run-folder <run folder>` where there is no run sheet: every
+puts it, or `--run-folder <run folder>` where there is no run sheet (a
+`thegraph-herdr` worker always has one to name, its brief's, though no file is
+there, and is refused `--run-folder`; its one report goes there however many
+repositories the reviews covered): every
 finding of the four groups under its group, each as its number, its review,
 its file and line, and its finding in one sentence. It is written for each
 question, so a question asked again after a fix and a recheck sums up the
@@ -352,7 +355,9 @@ report with its ground, and is not carried.
 
 ### Where the files landed
 
-`make-it` wrote the home for every new or moved file down as **concrete paths**, read
+`make-it` wrote the home for every new or moved file down as **concrete paths**, under
+`## New files` in the run sheet, in a `thegraph-herdr` worker's report file, or in the
+chat where there is neither, read
 against the tree as it is, the layout rule a guidance file, `GLOSSARY.md` or a decision
 record states, and the folder-structure reference. This is where that answer gets
 checked: list what the diff actually added or moved, and match it.

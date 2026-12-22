@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, isAbsolute, join, resolve } from 'node:path';
+import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { workerMark } from '../../check-it/scripts/assemble.mjs';
 import { hookCommand, modelRefusal, readModels } from '../../check-it/scripts/runners.mjs';
@@ -271,6 +271,18 @@ const samePath = (a, b) => (process.platform === 'win32'
 
 const HC_TAG = /^\s*<hc(?:\s+from="([^"]*)")?[^>]*>([\s\S]*?)<\/hc>\s*$/;
 
+const beside = (report, kind) => report.replace(/\.report\.md$/, `.${kind}.md`);
+
+function findingsPlace(report) {
+  const expected = beside(report, 'findings');
+  if (existsSync(expected)) return { expected, there: true, elsewhere: [] };
+  const folder = dirname(report);
+  const runs = readdirSync(folder).filter((n) => n.endsWith('.made') && basename(report).startsWith(n.slice(0, -'made'.length)));
+  const elsewhere = runs.flatMap((n) => readdirSync(join(folder, n), { recursive: true })
+    .filter((f) => basename(f) === 'check-it.findings.md').map((f) => join(folder, n, f)));
+  return { expected, there: false, elsewhere: elsewhere.sort() };
+}
+
 function note(argv) {
   const o = options(argv, ['text-file', 'worker', 'report']);
   need(o, 'text-file', 'worker', 'report');
@@ -292,6 +304,7 @@ function note(argv) {
     if (name !== o.worker) problems.push(`it comes from ${name ?? address}, not ${o.worker}`);
     if (report && !(isAbsolute(report[2]) && samePath(report[2], o.report))) problems.push(`it names ${report[2]}, not the brief's report ${o.report}: read the brief's report, never a path from the message`);
   }
+  if (out.kind === 'question' && !problems.length) out.findings = findingsPlace(o.report);
   print({ ...out, problems });
   if (problems.length) fail(`this message does not match ${o.worker}'s brief: ${problems.join('; ')}`);
   if (out.kind === 'unknown') fail(`this is no report the brief names; hc read ${o.worker} and handle what its screen shows`, 2);
@@ -314,12 +327,51 @@ function dirtyFiles(tree, runFolder) {
   return { files: r.stdout.split('\n').filter(Boolean) };
 }
 
+const CLOSES = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?\s+(?:[\w.-]+\/[\w.-]+)?(?:#\d+|https?:\/\/\S+\/issues\/\d+)/i;
+const isNone = (text) => /^\W*none(?:\W*|\s*[,:;(–—-].*)$/i.test(text.trim());
+const plainWords = (text) => text.toLowerCase().replace(/[\s`*_]+/g, ' ').trim();
+
+function newFiles(tree, commit) {
+  const parts = git(tree, 'show', '--name-status', '-z', '-M', '--diff-filter=AR', '--format=', commit).stdout.split('\0').filter(Boolean);
+  const files = [];
+  for (let k = 0; k < parts.length; k += parts[k].startsWith('R') ? 3 : 2) files.push(parts[k + (parts[k].startsWith('R') ? 2 : 1)]);
+  return files;
+}
+
+function holdsPath(text, tree, path) {
+  const plain = text.replaceAll('\\', '/').replaceAll(`${tree.replaceAll('\\', '/')}/`, '').replace(/(^|[\s`"'(])\.\//gm, '$1');
+  for (let at = plain.indexOf(path); at !== -1; at = plain.indexOf(path, at + 1)) {
+    if (!/[\p{L}\p{N}_./-]/u.test(plain[at - 1] ?? '') && !/^(?:[\p{L}\p{N}_/-]|\.[\p{L}\p{N}])/u.test(plain.slice(at + path.length))) return true;
+  }
+  return false;
+}
+
+function humanChecks(report, asked, problems, notes) {
+  if (asked === undefined) {
+    notes.push('the brief has no line Human checks:, so whether one is open was not checked');
+    return [];
+  }
+  const text = section(report, 'Human checks');
+  if (!text) {
+    problems.push('the report has no ## Human checks, or it is empty: none is written where there is none');
+    return [];
+  }
+  const items = isNone(text) ? [] : text.replace(/\r?\n[ \t]+(?![-*][ \t])(?=\S)/g, ' ').split(/\r?\n/)
+    .map((l) => l.replace(/^\s*[-*]\s+/, '').replace(/^\[[ x]\]\s*/i, '').replace(/^\*\*(open|done):?\*\*:?/i, '$1:').trim()).filter(Boolean);
+  const written = plainWords(items.join('\n'));
+  const missing = isNone(asked) ? [] : asked.split(';').map((c) => c.trim()).filter((c) => c && !written.includes(plainWords(c)));
+  if (missing.length) problems.push(`the brief names human checks ## Human checks does not hold, in the brief's own words: ${missing.join('; ')}`);
+  return items.filter((l) => !/^done:/i.test(l)).map((l) => l.replace(/^open:\s*/i, ''));
+}
+
 function verify(argv) {
   const o = options(argv, ['report', 'tree', 'base', 'run-folder']);
   need(o, 'report', 'tree', 'base', 'run-folder');
   const problems = [];
+  const notes = [];
   if (!existsSync(o.report)) fail(`there is no report at ${o.report}; send the worker that its report is missing`);
-  const result = section(readFileSync(o.report, 'utf8'), 'Result');
+  const report = readFileSync(o.report, 'utf8');
+  const result = section(report, 'Result');
   if (!result) {
     print({ ok: false, problems: ['the report has no ## Result, or it is empty'] });
     fail('the report has no ## Result to check; send the worker what is missing');
@@ -338,10 +390,21 @@ function verify(argv) {
     if (commit === base || git(o.tree, 'merge-base', '--is-ancestor', base, commit).status !== 0) problems.push(`${commit.slice(0, 7)} does not come after ${base.slice(0, 7)}, where this worker started, so it is not this worker's`);
     files = git(o.tree, 'show', '--name-only', '--format=', commit).stdout.split('\n').filter(Boolean);
   }
+  const brief = beside(o.report, 'brief');
+  const asked = existsSync(brief) ? readFileSync(brief, 'utf8').match(/^Human checks:[ \t]*(\S.*?)[ \t]*$/m)?.[1] : undefined;
+  const open = humanChecks(report, asked, problems, notes);
+  if (commit) {
+    const homes = section(report, 'New files');
+    const unwritten = newFiles(o.tree, commit).filter((f) => !holdsPath(homes ?? '', o.tree, f));
+    if (!homes) notes.push('the report has no ## New files, or it is empty: none is written where there is none');
+    if (unwritten.length) notes.push(`no home is written under ## New files for: ${unwritten.join(', ')}`);
+    const closes = git(o.tree, 'show', '-s', '--format=%B', commit).stdout.match(CLOSES)?.[0];
+    if (open.length && closes) problems.push(`${commit.slice(0, 7)} closes its issue (\`${closes}\`) while a human check is open: ${open.join('; ')}`);
+  }
   const dirty = dirtyFiles(o.tree, o['run-folder']);
   if (dirty.error) problems.push(dirty.error);
   else if (dirty.files.length) problems.push(`the tree is not clean: ${dirty.files.join(', ')}`);
-  print({ ok: problems.length === 0, commit: commit || null, files, problems });
+  print({ ok: problems.length === 0, commit: commit || null, files, humanChecks: open, notes, problems });
   if (problems.length) fail(`the report and the tree disagree: ${problems.join('; ')}`);
 }
 
