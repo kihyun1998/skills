@@ -144,6 +144,17 @@ if (cmd === 'run') {
 }
 `;
 
+const FAKE_GH = `#!${process.execPath}
+const fs = require('node:fs');
+const path = require('node:path');
+const args = process.argv.slice(2);
+const at = path.join(process.env.HC_FAKE, 'gh.json');
+const issues = fs.existsSync(at) ? JSON.parse(fs.readFileSync(at, 'utf8')) : {};
+const issue = args[0] === 'issue' && args[1] === 'view' ? issues[args[args.indexOf('-R') + 1] + '#' + args[2]] : undefined;
+if (!issue) { process.stderr.write('error connecting to api.github.com'); process.exit(1); }
+console.log(JSON.stringify(issue));
+`;
+
 const FAKE_AGENT = (cli) => `#!${process.execPath}
 const fs = require('node:fs');
 const path = require('node:path');
@@ -217,6 +228,7 @@ function world({ codex = true, claude = true } = {}) {
     chmodSync(join(bin, name), 0o755);
   };
   put('hc', FAKE_HC);
+  put('gh', FAKE_GH);
   if (codex) put('codex', FAKE_AGENT('codex'));
   if (claude) put('claude', FAKE_AGENT('claude'));
   writeFileSync(join(tree, 'base.txt'), 'base\n');
@@ -227,7 +239,7 @@ function world({ codex = true, claude = true } = {}) {
   const brief = join(root, 'run.7.brief.md');
   writeFileSync(brief, `You are the worker for one issue of a /thegraph-herdr run.\n\nConductor terminal: t99\nReport file: ${report}\n`);
   const env = { ...process.env, PATH: `${bin}${delimiter}${gitDir}`, HC_FAKE: state };
-  const call = (args, extra = {}) => spawnSync(process.execPath, [script, ...args], { cwd: tree, encoding: 'utf8', windowsHide: true, env: { ...env, ...extra } });
+  const call = (args, extra = {}) => spawnSync(process.execPath, [script, ...args], { cwd: tree, encoding: 'utf8', windowsHide: true, maxBuffer: 64 * 1024 * 1024, env: { ...env, ...extra } });
   const hcState = () => (existsSync(join(state, 'state.json')) ? JSON.parse(readFileSync(join(state, 'state.json'), 'utf8')) : { terminals: {} });
   const setStatus = (name, status) => {
     const s = hcState();
@@ -240,6 +252,11 @@ function world({ codex = true, claude = true } = {}) {
   mkdirSync(runFolder);
   const recorded = spawnSync(process.execPath, [join(here, '..', '..', 'check-it', 'scripts', 'check-it.mjs'), 'record', '--run-folder', runFolder], { cwd: tree, encoding: 'utf8', windowsHide: true });
   assert.equal(recorded.status, 0, recorded.stderr);
+  const issueFile = join(root, 'the-issue.md');
+  const issue = join(root, 'run.7.tracker.md');
+  writeFileSync(issueFile, 'Do the thing.\n');
+  const savedIssue = call(['issue', '--source', issueFile, '--save', issue]);
+  assert.equal(savedIssue.status, 0, savedIssue.stderr);
   let texts = 0;
   const textFile = (text) => {
     texts += 1;
@@ -249,7 +266,7 @@ function world({ codex = true, claude = true } = {}) {
   };
   const note = (text) => call(['note', '--text-file', textFile(text), '--worker', NAME, '--report', report]);
   const send = (product, text) => call(['send', '--product', product, '--name', NAME, '--text-file', textFile(text)]);
-  return { root, bin, state, tree, report, brief, call, hcState, setStatus, inbox, base, runFolder, note, send };
+  return { root, bin, state, tree, report, brief, issueFile, issue, call, hcState, setStatus, inbox, base, runFolder, note, send };
 }
 
 const NAME = 'tg-0123abcd-7';
@@ -260,7 +277,7 @@ const PRODUCTS = {
 const launchArgs = (w, product, extra = []) => {
   const { model, effort, mode } = PRODUCTS[product];
   const hooks = product === 'claude' ? ['--hooks', join(w.root, 'run.stop-hook.json')] : [];
-  return ['launch', '--product', product, '--name', NAME, '--tree', w.tree, '--model', model, '--effort', effort, '--mode', mode, '--brief', w.brief, '--conductor', 't99', '--run-folder', w.runFolder, ...hooks, '--settle', '0', ...extra];
+  return ['launch', '--product', product, '--name', NAME, '--tree', w.tree, '--model', model, '--effort', effort, '--mode', mode, '--brief', w.brief, '--conductor', 't99', '--run-folder', w.runFolder, '--issue', w.issue, ...hooks, '--settle', '0', ...extra];
 };
 const json = (r) => JSON.parse(r.stdout.trim().split('\n')[0]);
 
@@ -515,10 +532,10 @@ test('the Claude route runs through the same script: the hooks file is the one S
   ]);
   for (const [mode, flags] of [['auto', ['--permission-mode', 'auto']], ['manual', ['--permission-mode', 'manual']]]) {
     const other = world({ codex: false });
-    assert.equal(other.call(['launch', '--product', 'claude', '--name', NAME, '--tree', other.tree, '--model', 'opus', '--effort', 'medium', '--mode', mode, '--brief', other.brief, '--conductor', 't99', '--run-folder', other.runFolder, '--hooks', hooks, '--settle', '0'], { FAKE_SCENARIO: 'question' }).status, 0);
+    assert.equal(other.call(['launch', '--product', 'claude', '--name', NAME, '--tree', other.tree, '--model', 'opus', '--effort', 'medium', '--mode', mode, '--brief', other.brief, '--conductor', 't99', '--run-folder', other.runFolder, '--issue', other.issue, '--hooks', hooks, '--settle', '0'], { FAKE_SCENARIO: 'question' }).status, 0);
     assert.deepEqual(JSON.parse(readFileSync(join(other.state, 'argv-claude.json'), 'utf8')).slice(4, 4 + flags.length), flags);
   }
-  const yolo = w.call(['launch', '--product', 'claude', '--name', 'tg-0123abcd-9', '--tree', w.tree, '--model', 'opus', '--effort', 'medium', '--mode', 'yolo', '--brief', w.brief, '--conductor', 't99', '--run-folder', w.runFolder, '--hooks', hooks]);
+  const yolo = w.call(['launch', '--product', 'claude', '--name', 'tg-0123abcd-9', '--tree', w.tree, '--model', 'opus', '--effort', 'medium', '--mode', 'yolo', '--brief', w.brief, '--conductor', 't99', '--run-folder', w.runFolder, '--issue', w.issue, '--hooks', hooks]);
   assert.equal(yolo.status, 1);
   assert.match(yolo.stderr, /Claude Code has no permission mode named yolo/);
 
@@ -615,6 +632,106 @@ test('launch and end need the run folder, and launch one that is there (test dou
   assert.equal(gone.status, 1);
   assert.match(gone.stderr, /the run folder .*gone\.made is not a folder; nothing was started/);
   assert.deepEqual(w.hcState().terminals, {});
+});
+
+const onGitHub = (w, issues) => writeFileSync(join(w.state, 'gh.json'), JSON.stringify(issues));
+const comment = (body, createdAt = '2026-01-02T00:00:00Z') => ({ author: { login: 'someone' }, createdAt, body });
+const nothingStarted = (w) => {
+  assert.deepEqual(w.hcState().terminals, {});
+  assert.equal(existsSync(join(w.root, 'run.stop-hook.json')), false);
+  assert.equal(existsSync(join(w.state, 'argv-claude.json')), false);
+};
+
+test('launch starts a worker on an issue and a parent that read as they were saved, and on neither where the title, the body, the state or a comment of one changed (test double for hc, gh and claude)', { skip }, () => {
+  const child = { title: 'the child', state: 'OPEN', body: 'Do A.\r\nDo B.', comments: [comment('decided: A first')] };
+  const parent = { title: 'the parent', state: 'OPEN', body: 'Children.', comments: [] };
+  const w = world({ codex: false });
+  const both = { 'o/r#7': child, 'o/r#1': parent };
+  onGitHub(w, both);
+  const saved = w.call(['issue', '--source', 'o/r#7', '--source', 'o/r#1', '--save', w.issue]);
+  assert.equal(saved.status, 0, saved.stderr);
+  const text = readFileSync(w.issue, 'utf8');
+  for (const part of ['the child', 'Do A.\nDo B.', 'decided: A first', 'the parent', 'Children.']) assert.ok(text.includes(part), part);
+
+  const changes = {
+    title: [{ ...both, 'o/r#7': { ...child, title: 'another title' } }, /\+.*another title/],
+    body: [{ ...both, 'o/r#7': { ...child, body: 'Do A.' } }, /^-Do B\.$/m],
+    state: [{ ...both, 'o/r#7': { ...child, state: 'CLOSED' } }, /\+.*CLOSED/],
+    'a new comment': [{ ...both, 'o/r#7': { ...child, comments: [...child.comments, comment('B moves away')] } }, /^\+B moves away$/m],
+    'an edited comment': [{ ...both, 'o/r#7': { ...child, comments: [comment('decided: B first')] } }, /^\+decided: B first$/m],
+    'the parent': [{ ...both, 'o/r#1': { ...parent, comments: [comment('all of it waits')] } }, /^\+all of it waits$/m],
+  };
+  for (const [what, [issues, shown]] of Object.entries(changes)) {
+    onGitHub(w, issues);
+    const r = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' });
+    assert.equal(r.status, 4, `${what}: ${r.stderr}`);
+    assert.equal(json(r).state, 'issue changed', what);
+    assert.match(json(r).diff, shown, what);
+    assert.match(r.stderr, /Nothing was started/, what);
+    nothingStarted(w);
+    assert.equal(readFileSync(w.issue, 'utf8'), text, what);
+  }
+
+  onGitHub(w, { ...both, 'o/r#7': { ...child, body: 'Do A.\nDo B.', labels: ['new'] } });
+  const same = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' });
+  assert.equal(same.status, 0, same.stderr);
+});
+
+test('saving a changed issue again shows what it replaces, and launch then starts the worker (test double for hc, gh and claude)', { skip }, () => {
+  const w = world({ codex: false });
+  const issue = { title: 't', state: 'OPEN', body: 'Do A and B.', comments: [] };
+  onGitHub(w, { 'o/r#7': issue });
+  const first = w.call(['issue', '--source', 'o/r#7', '--save', join(w.root, 'new.md')]);
+  assert.equal(json(first).diff, null);
+  assert.equal(w.call(['issue', '--source', 'o/r#7', '--save', w.issue]).status, 0);
+  onGitHub(w, { 'o/r#7': { ...issue, body: 'Do A.' } });
+  assert.equal(w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' }).status, 4);
+  const again = w.call(['issue', '--source', 'o/r#7', '--save', w.issue]);
+  assert.equal(again.status, 0, again.stderr);
+  assert.match(json(again).diff, /^-Do A and B\.$/m);
+  assert.equal(w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' }).status, 0);
+});
+
+test('a change of several megabytes is still shown (test double for hc)', { skip }, () => {
+  const w = world({ codex: false });
+  writeFileSync(w.issueFile, 'a line of a long issue\n'.repeat(100000));
+  const r = w.call(['issue', '--source', w.issueFile, '--save', w.issue]);
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(json(r).diff.length > 2_000_000);
+});
+
+test('an issue kept as a file is compared the same way (test double for hc and claude)', { skip }, () => {
+  const w = world({ codex: false });
+  writeFileSync(w.issueFile, 'Do another thing.\n');
+  const r = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' });
+  assert.equal(r.status, 4, r.stderr);
+  assert.match(json(r).diff, /^\+Do another thing\.$/m);
+  nothingStarted(w);
+});
+
+test('launch starts nothing where the issue cannot be read or no saved text is given, and a failed save leaves the saved text (test double for hc and gh)', { skip }, () => {
+  const w = world({ codex: false });
+  onGitHub(w, { 'o/r#7': { title: 't', state: 'OPEN', body: 'b', comments: [] } });
+  assert.equal(w.call(['issue', '--source', 'o/r#7', '--save', w.issue]).status, 0);
+  const text = readFileSync(w.issue, 'utf8');
+  rmSync(join(w.state, 'gh.json'));
+  const unread = w.call(launchArgs(w, 'claude'));
+  assert.equal(unread.status, 1);
+  assert.match(unread.stderr, /o\/r#7 could not be read.*error connecting.*nothing was started/is);
+  const failed = w.call(['issue', '--source', 'o/r#7', '--save', w.issue]);
+  assert.equal(failed.status, 1);
+  assert.equal(readFileSync(w.issue, 'utf8'), text);
+  const args = launchArgs(w, 'claude');
+  args.splice(args.indexOf('--issue'), 2);
+  const without = w.call(args);
+  assert.equal(without.status, 1);
+  assert.match(without.stderr, /--issue is required.*worker\.mjs issue/);
+  writeFileSync(w.issue, 'written by hand\n');
+  const byHand = w.call(launchArgs(w, 'claude'));
+  assert.equal(byHand.status, 1);
+  assert.match(byHand.stderr, /is not a text worker\.mjs issue saved/);
+  for (const source of ['7', '#7', 'r#7', 'o/r', 'notes.md']) assert.match(w.call(['issue', '--source', source, '--save', w.issue]).stderr, /is neither/, source);
+  nothingStarted(w);
 });
 
 test('end exits 1 naming the address and state of a terminal hc still lists under the name after its removal (test double for hc)', { skip }, () => {

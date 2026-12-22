@@ -109,7 +109,9 @@ as they are.
   `.<slug>`: `….<slug>.brief.md`, `….<slug>.report.md`, `….<slug>.md`, the
   run sheet the worker's skills are told to keep their files beside, and the issue's text
   this session writes at the confirm stop as `thegraph`'s confirm stop says
-  (`….<slug>.issue.md`), and the text file this session writes before
+  (`….<slug>.issue.md`), the issue as the tracker held it then
+  (`….<slug>.tracker.md`), which `worker.mjs issue` writes and `launch` compares
+  with the tracker, and the text file this session writes before
   each `worker.mjs note` or `send` (`….<slug>.text.txt`). So every one of them
   is named after the run sheet.
 - **The run's hooks** are two, which `worker.mjs launch` gives every worker.
@@ -157,6 +159,19 @@ what it understands and a route, with its `stand-ins` line. Make the run sheet o
 issue (below).
 
 ### 2. Stop, and have the reading confirmed
+
+**First save each issue as the tracker holds it**, so a later change to it is
+found before its worker starts:
+
+```sh
+node <this skill>/scripts/worker.mjs issue --source <issue> [--source <parent>] --save <….<slug>.tracker.md>
+```
+
+A source is `owner/repo#number` or an issue file's absolute path. A child names
+its parent too, whose decisions its worker builds on. The file holds each one's
+title, state, body and every comment. Read it, and write the reading and
+`….<slug>.issue.md` from it: what was read before the save may be older. Where the
+file was there already, the printed `diff` is what this save replaced.
 
 **The one guaranteed stop**, with what `read-it` says it has to carry, for a
 cluster each child in a line plus the order and what is left out. Each issue also
@@ -296,7 +311,7 @@ For each issue:
 3. **Start it** with the script, on the model, effort and permission mode step
    2 confirmed:
    ```sh
-   node <this skill>/scripts/worker.mjs launch --product <claude or codex> --name tg-<run id>-<slug> --tree <the run's tree> --model <model> --effort <level> --mode <mode> --brief <brief path> --conductor <conductor> --run-folder <run folder> [--hooks <hooks path>]
+   node <this skill>/scripts/worker.mjs launch --product <claude or codex> --name tg-<run id>-<slug> --tree <the run's tree> --model <model> --effort <level> --mode <mode> --brief <brief path> --conductor <conductor> --run-folder <run folder> --issue <….<slug>.tracker.md> [--hooks <hooks path>]
    ```
    `--hooks` is the Claude Code hooks file, which the script writes.
    `--run-folder` is the one the worker's brief names for `check-it`: the script
@@ -308,7 +323,27 @@ For each issue:
    hc run --bg --json --name <name> --cwd <tree> claude --model <alias> --effort <level> <flag> --settings <hooks path> "Read <brief path> and do what it says."
    hc run --bg --json --name <name> --cwd <tree> codex --no-daemon -m <model> -c model_reasoning_effort="<level>" <flags> --dangerously-bypass-hook-trust -c hooks.Stop=[…] -c hooks.PreToolUse=[…] "Read <brief path> and do what it says."
    ```
-   Before it starts anything, it refuses a mode the product does not have, and
+   **It reads the issue again first**, and where a source of the `--issue` file
+   no longer reads as saved, it starts nothing, prints `state` `issue changed`
+   with the `diff`, and exits 4. Labels are not compared. Then:
+   - Put the change to the person, with what it does to ① and ②, and have the
+     scope confirmed again. Only a change the person already decided in this
+     session, or a note this session wrote that alters neither, is not asked
+     about.
+   - Asked or not, save the issue again, write `….<slug>.issue.md` and the
+     brief anew from it, and launch: the worker and its reviews read those two,
+     never the saved file.
+   - Read the `diff` the new save prints: a change it shows beyond the one just
+     handled arrived in between, and is handled the same way.
+   - A change to the parent is settled once, for every child not yet started:
+     save each one's file again and write its `….<slug>.issue.md` anew in the
+     same step.
+
+   Where a source cannot be read, it starts nothing and exits 1 with the
+   reason, which goes to the person: a worker does not start on an issue
+   nobody could check. A change made after the worker started is not found here.
+
+   Before it starts anything, it also refuses a mode the product does not have, and
    for Codex a model or effort `codex debug models` does not list, or `codex`
    missing from PATH. It also refuses a name `hc ls --all` already lists,
    before it writes the hooks file: where a live terminal holds it, it names

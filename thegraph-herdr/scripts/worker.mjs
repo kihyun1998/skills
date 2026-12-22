@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { workerMark } from '../../check-it/scripts/assemble.mjs';
@@ -195,8 +196,74 @@ function settle(name, seconds) {
   }
 }
 
+const GH_SECONDS = 60;
+const ON_GITHUB = /^((?:[\w.-]+\/)?[\w.-]+\/[\w.-]+)#(\d+)$/;
+const SAVED = /^<!-- saved by worker\.mjs issue from (\[.*\]) -->$/;
+
+const plainText = (text) => `${text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trimEnd()}\n`;
+
+function readSource(source) {
+  if (isAbsolute(source)) {
+    if (!existsSync(source) || !statSync(source).isFile()) fail(`${source} could not be read: there is no such file; nothing was started or saved`);
+    return `# ${source}\n\n${plainText(readFileSync(source, 'utf8'))}`;
+  }
+  const [, repo, number] = source.match(ON_GITHUB) ?? fail(`${source} is neither owner/repo#number nor the absolute path of an issue file; nothing was started or saved`);
+  const r = run('gh', ['issue', 'view', number, '-R', repo, '--json', 'title,state,body,comments'], { timeout: GH_SECONDS * 1000, maxBuffer: 64 * 1024 * 1024 });
+  let issue;
+  try {
+    if (!r.error && r.status === 0) issue = JSON.parse(r.stdout);
+  } catch {}
+  if (!issue) {
+    const why = r.error?.code === 'ETIMEDOUT' ? `no answer within ${GH_SECONDS} s` : (r.stderr || r.error?.message || `gh exit ${r.status}`).trim();
+    fail(`${source} could not be read: ${why}; nothing was started or saved`);
+  }
+  const comments = issue.comments.map((c) => `\n## Comment by ${c.author?.login ?? 'unknown'}, ${c.createdAt}\n\n${plainText(c.body)}`);
+  return `# ${source}: ${issue.title}\n\nState: ${issue.state}\n\n${plainText(issue.body)}${comments.join('')}`;
+}
+
+const readIssue = (sources) => `<!-- saved by worker.mjs issue from ${JSON.stringify(sources)} -->\n${sources.map((s) => `\n${readSource(s)}`).join('')}`;
+
+function diffOf(before, after) {
+  if (before === after) return null;
+  const folder = mkdtempSync(join(tmpdir(), 'thegraph-herdr-issue-'));
+  try {
+    writeFileSync(join(folder, 'saved'), before);
+    writeFileSync(join(folder, 'now'), after);
+    const r = run('git', ['-c', 'core.autocrlf=false', 'diff', '--no-index', '--no-ext-diff', '--no-color', 'saved', 'now'], { cwd: folder, maxBuffer: 64 * 1024 * 1024 });
+    if (r.status !== 1) fail(`git diff could not compare the saved issue with the present one: ${(r.stderr || r.error?.message || '').trim()}; nothing was started or saved`);
+    return r.stdout.slice(r.stdout.indexOf('@@'));
+  } finally {
+    rmSync(folder, { recursive: true, force: true });
+  }
+}
+
+function saveIssue(argv) {
+  const o = options(argv, ['save'], ['source']);
+  need(o, 'save');
+  if (!o.source.length) fail('--source is required');
+  const now = readIssue(o.source);
+  const diff = existsSync(o.save) ? diffOf(readFileSync(o.save, 'utf8'), now) : null;
+  writeFileSync(o.save, now);
+  print({ saved: o.save, sources: o.source, diff });
+}
+
+function refuseChangedIssue(name, path) {
+  if (path === undefined) fail('--issue is required: the file worker.mjs issue --source <issue> [--source <parent>] --save <file> wrote when the reading was confirmed; nothing was started');
+  const before = readText(path);
+  let sources;
+  try {
+    sources = JSON.parse(before.split('\n', 1)[0].match(SAVED)[1]);
+  } catch {
+    fail(`${path} is not a text worker.mjs issue saved; nothing was started`);
+  }
+  const diff = diffOf(before, readIssue(sources));
+  if (diff === null) return;
+  print({ name, state: 'issue changed', issue: path, sources, diff });
+  fail(`the issue has changed since ${path} was saved (the diff is above). Nothing was started: confirm the scope as thegraph-herdr/SKILL.md's launch step says, save it again with worker.mjs issue, then launch`, 4);
+}
+
 function launch(argv) {
-  const o = options(argv, ['product', 'name', 'tree', 'model', 'effort', 'mode', 'brief', 'conductor', 'run-folder', 'hooks', 'settle']);
+  const o = options(argv, ['product', 'name', 'tree', 'model', 'effort', 'mode', 'brief', 'conductor', 'run-folder', 'issue', 'hooks', 'settle']);
   need(o, 'product', 'name', 'tree', 'model', 'effort', 'mode', 'brief', 'conductor', 'run-folder');
   const product = PRODUCTS[o.product];
   if (!product) fail(`no product named ${o.product}; a worker runs on the conductor's product, one of ${Object.keys(PRODUCTS).join(', ')}`);
@@ -207,6 +274,7 @@ function launch(argv) {
   if (!existsSync(o['run-folder']) || !statSync(o['run-folder']).isDirectory()) fail(`the run folder ${o['run-folder']} is not a folder; nothing was started`);
   modeOf(o.product, o.mode);
   refuseHeldName(o.name, o.product);
+  refuseChangedIssue(o.name, o.issue);
   if (o.product === 'codex') {
     if (process.platform === 'win32') fail("a Codex worker's hooks are measured on macOS only (thegraph-herdr/codex.md), so a Codex worker on Windows is unsupported and was not started");
     checkCodexModel(o.model, o.effort);
@@ -480,7 +548,7 @@ function fetchAndCompare(argv) {
   if (behind.length) fail(behind.map((r) => `${r.path}: ${r.branch} is ${r.behind} behind ${r.upstream}`).join('; '), 2);
 }
 
-const COMMANDS = { launch, send, note, verify, end, fetch: fetchAndCompare };
+const COMMANDS = { issue: saveIssue, launch, send, note, verify, end, fetch: fetchAndCompare };
 
 const [command, ...rest] = process.argv.slice(2);
 try {
