@@ -64,6 +64,16 @@ test('review starts every named review at once, each on its row of the calling p
   assert.match(out, /^report: lens \/run\/lens\.claude\.md$/m);
 });
 
+test('review passes on that the tree changed under a review, and starts nothing again for it', async () => {
+  const r = ok('reviewer', 'codex', 0);
+  r.stdout += 'tree changed: reviewer: `src/a.js`\n';
+  const { deps, calls } = fakeDeps([{ review: 'reviewer', result: r }], filesOf(r));
+  const out = await run(['review', 'reviewer', ...base], deps);
+  assert.match(out, /^report: reviewer \/run\/reviewer\.codex\.md$/m);
+  assert.match(out, /^tree changed: reviewer: `src\/a\.js`$/m);
+  assert.deepEqual(started(calls), ['reviewer codex']);
+});
+
 test('a review on another product\'s runner that fails runs again on the calling product\'s own runner and model, and says it fell back', async () => {
   const back = ok('reviewer', 'claude', 0);
   const { deps, calls } = fakeDeps([

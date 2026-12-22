@@ -1,7 +1,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -614,6 +614,59 @@ console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1234
   const sent = readFileSync(join(runFolder, `check-it.reviewer.${token}.prompt.md`), 'utf8');
   assert.equal(sent.trimEnd().split('\n').at(-1), end);
   assert.doesNotMatch(sent, /report's path/, 'a prompt run hands names no report path, since run saves the report');
+});
+
+const reportsAfter = (name, act) => fakeCodex(name, `
+const fs = require('node:fs');
+const path = require('node:path');
+const args = process.argv.slice(2);
+const at = (p) => path.join(args[args.indexOf('-C') + 1], p);
+const end = fs.readFileSync(0, 'utf8').trimEnd().split('\\n').at(-1);
+${act}
+fs.writeFileSync(args[args.indexOf('-o') + 1], end + '\\nUnread: none\\nFindings: 0');
+console.log(JSON.stringify({ type: 'turn.completed', usage: { input_tokens: 1, cached_input_tokens: 0, output_tokens: 1 } }));`);
+const breakAndRestore = (p) => `{
+  const file = at(${JSON.stringify(p)});
+  const was = fs.readFileSync(file);
+  const { atime, mtime } = fs.statSync(file);
+  fs.writeFileSync(file, 'broken on purpose');
+  fs.writeFileSync(file, was);
+  fs.utimesSync(file, atime, mtime);
+}`;
+
+test('run, through the real script, names each file that changed while the review ran, one put back byte for byte with its time included, and still saves the report', (t) => {
+  t.after(() => rmSync(bugReport, { force: true }));
+  const before = readFileSync(join(repo, 'src/kept.c'));
+  for (const p of ['src/kept.c', 'src/new file.c']) utimesSync(join(repo, p), 1_700_000_000, 1_700_000_000);
+  const r = runBug(reportsAfter('moved', breakAndRestore('src/kept.c') + breakAndRestore('src/new file.c')));
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(readFileSync(join(repo, 'src/kept.c')), before);
+  assert.match(r.stdout, /^tree changed: reviewer: `src\/kept\.c`, `src\/new file\.c`$/m);
+  assert.ok(existsSync(bugReport));
+});
+
+test('run, through the real script, says nothing of a tree that was only read, of a file made meanwhile, or of one another run held a claim on as the review started or ended', (t) => {
+  const other = join(dirname(runFolder), 'other.made');
+  t.after(() => {
+    rmSync(bugReport, { force: true });
+    rmSync(other, { recursive: true, force: true });
+    rmSync(join(repo, 'made-meanwhile.txt'), { force: true });
+  });
+  const read = runBug(reportsAfter('read', "fs.readFileSync(at('src/kept.c')); fs.writeFileSync(at('made-meanwhile.txt'), 'x');"));
+  assert.equal(read.status, 0, read.stderr);
+  assert.doesNotMatch(read.stdout, /tree changed/);
+  mkdirSync(other);
+  const claim = join(other, 'check-it.claimed.json');
+  const text = JSON.stringify({ repo: top, files: ['src/kept.c'] });
+  const claims = `fs.writeFileSync(${JSON.stringify(claim)}, ${JSON.stringify(text)});`;
+  const releases = `fs.rmSync(${JSON.stringify(claim)});`;
+  for (const [name, there, act] of [['claimed-before', true, releases], ['claimed-meanwhile', false, claims]]) {
+    if (there) writeFileSync(claim, text);
+    const r = runBug(reportsAfter(name, breakAndRestore('src/kept.c') + act));
+    assert.equal(r.status, 0, r.stderr);
+    assert.equal(existsSync(claim), !there, name);
+    assert.doesNotMatch(r.stdout, /tree changed/, name);
+  }
 });
 
 test('run, through the real script, exits 4 and saves no report when codex returns one that does not quote its brief\'s end line', () => {

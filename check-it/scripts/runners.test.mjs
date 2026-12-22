@@ -84,6 +84,7 @@ function fakeDeps({ located = { command: 'codex', args: [] }, locatedBy, outcome
     exists: (p) => p in files || dirs.has(p),
     realPath: (p) => p,
     hash: () => null,
+    stamp: () => 'as it was',
     listDir: () => [],
     git: (dir, args) => {
       if (args[0] === 'rev-parse') return `${REPO}\n`;

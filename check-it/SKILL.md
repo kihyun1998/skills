@@ -43,6 +43,12 @@ reviews, since it works on their findings. Then every finding goes into one
 report and one question (*One report, one question*), the findings the person
 picks are fixed, and `sweep` (9) runs on the change as it then stands.
 
+**Nothing writes to the tree while 4 to 8 run**, since the reviews read it as
+it stands: a line broken on purpose, to see a check go red, reads to them as
+the change. Do that before they start, or in a copy in the run folder. The
+script finds a write that happened anyway (`tree changed:`, *Briefing the
+fresh agents*).
+
 **What each review cost goes in the result**, one line per review that ran:
 the runner and the model it ran on, its wall-clock time and its tokens. Each
 runs through this skill's script, which prints its cost line, naming the
@@ -292,6 +298,12 @@ how that was measured.
 call asks whether to run it**, naming each command and the time the
 repository gives for it; a `no-test` run asks nothing.
 
+**Where a review printed `tree changed:`, a question in the same call asks
+whether to run it again**, naming the review, the files, what wrote them where
+this session knows, and what the review cost. On a yes, `review` runs again
+with those reviews before anything is fixed, and the report and its question
+are made anew.
+
 The question names the report's path and lists group 1's numbers, each with its
 one-line finding and, for a refactoring fix that edits a file outside the diff,
 each such file, so the person can answer from the question. **An unproven
@@ -313,8 +325,8 @@ In a
 `## Question` and its `hc send` line); anywhere else, in a `thegraph` session or
 a direct `/check-it`, it is asked directly, as `thegraph`'s *What holds
 everywhere* says a question is put. A report
-with no finding in it asks nothing, and the result says the reviews found
-nothing.
+with no finding in it asks nothing, except whether to run a review again that
+printed `tree changed:`, and the result says the reviews found nothing.
 
 **Before the question, the report is summed up in the chat.** The
 **summary** is written from the saved file, the findings report where
@@ -503,7 +515,16 @@ read everything, only its report is used. Then it reads each
 report's `Findings:` line and starts the proving agent on the reports that
 hold a finding, a report without the line counted as holding one, or prints `proving: not needed, no finding to reproduce in
 <reports>`. It prints each report's path as `report: <review> <path>`, and
-each cost line. **A run that fails once started keeps its brief and its
+each cost line.
+
+**`tree changed: <review>: <files>` says those files were written while that
+review ran**, put back since or not, so it may have read them in between. It
+covers what git tracks and the change's untracked files, less what a run
+alongside claimed, and not a submodule's own files. Its report and findings are kept, and the
+result names it as run on a tree that changed, with the files, never as a full
+pass. Nothing starts again by itself: *One report, one question* asks.
+
+**A run that fails once started keeps its brief and its
 output** in `<run folder>/failed/<review>.<16 hex digits>/`, as `prompt.md`
 and `output.txt`, with `report.part` where the runner wrote a report the
 script did not save, and its message names that folder, so a person can read

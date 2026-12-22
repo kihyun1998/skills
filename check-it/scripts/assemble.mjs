@@ -134,14 +134,17 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 finding, or it has none, proving runs on those reports, the partial: ones
                                 among them; otherwise it prints
                                 proving: not needed. proving is not named here. Prints each report:
-                                and cost: line run prints
+                                cost: and tree changed: line run prints
   rows --caller <product>       the runner, model and effort each review and proving run on from <product>,
                                 and where a row falls back to
   run <review> --caller <product> [--runner <runner> --model <model> [--effort <effort>]] [--unverified] --issue <issue> [--issue-file <file>] --run-folder <dir> --ledger <file> [--findings <report> ...] [--change <file>] [--sheet <run sheet> [--child <issue>]]
                                 runs the review as a headless process from a prompt file written as prompt
                                 writes one, on its row of rows where neither --runner nor --model is given, saves its
                                 report where name puts it (beside --sheet where given) and prints its
-                                path and cost line, which names the runner and the model it ran on;
+                                path and cost line, which names the runner and the model it ran on, and
+                                tree changed: with each file git tracks, or untracked one of the change,
+                                written since the review started, one put back as it was included, less
+                                those a run folder named *.made beside <dir> claims;
                                 <product> is the one running check-it, one of ${Object.keys(CALLERS).join(', ')},
                                 and <runner> one of ${Object.keys(RUNNERS).join(', ')}. A runner of another product
                                 than <product> is refused before anything starts where no real run has
@@ -320,6 +323,19 @@ export function changedFiles(repo, deps, runFolder) {
   const u = unchangedSince(all, record.hashes, taken, (p) => deps.hash(join(repo, p)));
   const scoped = leaveOutTheirs(t.changed, u.changed, othersClaims(runFolder, repo, deps));
   return { ...scoped, leftOut: u.leftOut, leftOutTracked: t.leftOut, record: record.path };
+}
+
+const claimedByOthers = (runFolder, repo, deps) => new Set(othersClaims(runFolder, repo, deps).flatMap((c) => [...c.files]));
+
+function stampTree(repo, runFolder, untracked, deps) {
+  const theirs = claimedByOthers(runFolder, repo, deps);
+  const paths = [...zsplit(deps.git(repo, ['ls-files', '-z'])), ...untracked];
+  return new Map(paths.filter((p) => !theirs.has(p)).map((p) => [p, deps.stamp(join(repo, p))]));
+}
+
+function changedSince(stamps, repo, runFolder, deps) {
+  const theirs = claimedByOthers(runFolder, repo, deps);
+  return [...stamps].filter(([p, stamp]) => !theirs.has(p) && deps.stamp(join(repo, p)) !== stamp).map(([p]) => p);
 }
 
 const repoPath = (repo, p) => {
@@ -640,7 +656,7 @@ const reportOf = (review, opts, deps) => {
   return reportPath(review, opts.child === undefined ? where : { ...where, child: opts.child }, deps);
 };
 
-export function assemblePrompt(review, opts, deps, { token, copy }) {
+export function assemblePrompt(review, opts, deps, { token, copy, files }) {
   if (!isReview(review)) fail(`no review named ${review ?? '(none)'}; one of ${Object.keys(REVIEWS).join(', ')}`);
   const spec = REVIEWS[review];
   for (const key of ['issue', 'run-folder', 'ledger']) if (!opts[key]) fail(`prompt ${review} needs --${key}`);
@@ -654,7 +670,7 @@ export function assemblePrompt(review, opts, deps, { token, copy }) {
   const checkIt = join(deps.skills, 'check-it');
   const change = options
     ? 'the options of an open decision, at the end of this prompt: nothing is written yet, so there is no diff'
-    : changeLine(changedFiles(repo, deps, runFolder));
+    : changeLine(files ?? changedFiles(repo, deps, runFolder));
   const skillDir = spec.skill ? join(deps.skills, spec.skill) : undefined;
   const issueFile = opts['issue-file'] && resolve(deps.cwd, opts['issue-file']);
   const issueText = issueFile && read(deps, issueFile, `the issue file ${issueFile}`).trim();
@@ -781,7 +797,9 @@ export function runReview(review, opts, deps) {
   const copy = spec?.copy && { folder: join(runFolder, 'proving') };
   if (copy) copy.tree = join(copy.folder, 'tree');
   const token = newToken(deps);
-  const prompt = assemblePrompt(review, opts, deps, { token, copy });
+  const files = changedFiles(repo, deps, runFolder);
+  const stamps = stampTree(repo, runFolder, files.untracked, deps);
+  const prompt = assemblePrompt(review, opts, deps, { token, copy, files });
   const ledger = resolve(deps.cwd, opts.ledger);
   const report = reportOf(review, opts, deps);
   const part = `${report}.part`;
@@ -869,19 +887,21 @@ export function runReview(review, opts, deps) {
     if (!/^none\.?$/i.test(unread)) failed(`${runner.name}'s report on ${review} says it did not read ${unread}, ${counts}`, { partial: true });
   }
   deps.moveFile(part, report);
+  const changed = changedSince(stamps, repo, runFolder, deps);
   const ranAs = models?.length ? ` (ran as ${models.join(', ')})` : '';
-  return `${RUN_REPORT}${report}\ncost: ${review} on ${runner.name} ${opts.model}${opts.effort === undefined ? '' : ` ${opts.effort}`}${ranAs}: ${seconds} s, ${count(usage.input)} input tokens (${count(usage.cached)} cached), ${count(usage.output)} output tokens\n${left && `left: ${left.trim()}\n`}`;
+  return `${RUN_REPORT}${report}\ncost: ${review} on ${runner.name} ${opts.model}${opts.effort === undefined ? '' : ` ${opts.effort}`}${ranAs}: ${seconds} s, ${count(usage.input)} input tokens (${count(usage.cached)} cached), ${count(usage.output)} output tokens\n${changed.length ? `${TREE_CHANGED}${review}: ${changed.map(shown).join(', ')}\n` : ''}${left && `left: ${left.trim()}\n`}`;
 }
 
 const RUN_REPORT = 'report: ';
 const RUN_PARTIAL = 'partial: ';
+const TREE_CHANGED = 'tree changed: ';
 
 export const partialLine = (path) => `${RUN_PARTIAL}${path}\n`;
 
 export function readRun(stdout) {
   const lines = (stdout ?? '').split('\n');
   const after = (start) => lines.find((l) => l.startsWith(start))?.slice(start.length);
-  return { report: after(RUN_REPORT), partial: after(RUN_PARTIAL), cost: lines.filter((l) => l.startsWith('cost: ') || l.startsWith('left: ')) };
+  return { report: after(RUN_REPORT), partial: after(RUN_PARTIAL), cost: lines.filter((l) => ['cost: ', TREE_CHANGED, 'left: '].some((start) => l.startsWith(start))) };
 }
 
 export function run(argv, deps) {

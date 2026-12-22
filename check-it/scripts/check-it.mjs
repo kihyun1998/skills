@@ -93,6 +93,10 @@ const realDeps = {
     }
   },
   hash,
+  stamp: (path) => {
+    const st = lstatSync(path, { bigint: true, throwIfNoEntry: false });
+    return st && !st.isDirectory() ? `${st.size} ${st.mtimeNs} ${st.ctimeNs}` : null;
+  },
   token: () => randomBytes(8).toString('hex'),
   writeFile: (path, text) => writeFileSync(path, text, { flag: 'wx' }),
   saveFile: (path, text) => {
