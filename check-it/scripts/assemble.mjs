@@ -47,7 +47,7 @@ const ALLOWED = {
   claim: ['repo', 'run-folder', 'take'],
   release: ['repo', 'run-folder'],
   range: ['repo', 'run-folder', 'paths'],
-  commit: ['repo', 'run-folder', 'file'],
+  commit: ['repo', 'run-folder', 'file', 'all'],
   name: ['repo', 'sheet', 'run-folder', 'child'],
   verify: ['repo', 'covered', 'run-folder'],
   prompt: PROMPT_OPTIONS,
@@ -58,6 +58,8 @@ const ALLOWED = {
 
 export const RECORD = 'check-it.untracked.json';
 export const CLAIMS = 'check-it.claimed.json';
+const WORKER = '.worker-under-way';
+export const workerMark = (runFolder, name) => join(runFolder, `${name}${WORKER}`);
 
 export const USAGE = `Usage: node check-it.mjs <command> [options]
 
@@ -88,7 +90,7 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 in a run folder named *.made beside <dir> names; with --paths, only
                                 the change's paths, one per line, for reading; it stops on a path the
                                 shell or a git pathspec would not pass whole
-  commit --run-folder <dir> -F <file>
+  commit --run-folder <dir> -F <file> [<path> ... | --all]
                                 commits the change, the paths range --paths selects and only those:
                                 adds its untracked files, then commits its paths, handed to git on its
                                 standard input, NUL-separated, with literal pathspecs, so a name with a
@@ -99,6 +101,10 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 Prints the commit's hash, then each path it committed on a line of its
                                 own, the paths release takes. On an empty change, or where git fails,
                                 it makes no commit, leaves the untracked files untracked and says why
+                                With paths, from the repository's root, commits those only, and stops,
+                                naming it, on one that is not in the change. With none it commits the
+                                whole change, except while <dir> marks a worker of thegraph-herdr as
+                                under way: then it stops unless --all says the whole change is meant
   name <report> (--sheet <run sheet> | --run-folder <dir>) [--child <issue>]
                                 where a report is saved; <report> is one of
                                 ${REPORTS.join(', ')}
@@ -154,7 +160,7 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
   --repo <dir>                  the repository (default: the one the current folder is in)
 `;
 
-const FLAGS = new Set(['--paths', '--unverified', '--without-proving']);
+const FLAGS = new Set(['--paths', '--all', '--unverified', '--without-proving']);
 const SHORT = new Map([['-F', '--file']]);
 const VALUED = new Set(Object.values(ALLOWED).flat().map((key) => `--${key}`).filter((arg) => !FLAGS.has(arg)));
 const REPEATED = new Set(['--covered', '--findings', '--take', '--row']);
@@ -457,6 +463,20 @@ const notEmpty = ({ tracked, untracked, leftOut = [], leftOutTracked = [], recor
   }
   fail('the diff is empty: git diff HEAD and git ls-files --others --exclude-standard print nothing');
 };
+
+function pickChange(files, given, { repo, runFolder, all }, deps) {
+  if (given.length && all) fail('commit takes --all and paths, not both: --all is the whole change');
+  if (!given.length) {
+    const workers = all ? [] : deps.listDir(runFolder).filter((n) => n.endsWith(WORKER)).map((n) => n.slice(0, -WORKER.length));
+    if (workers.length) fail(`${workers.join(', ')} is under way with this run folder, so the change may hold a worker's unfinished files and nothing was committed: name the paths to commit after -F <file>, or give --all where the whole change is meant, as a worker's own commit does`);
+    return files;
+  }
+  const wanted = new Set(given.map((p) => repoPath(repo, p)));
+  const inChange = new Set([...files.tracked, ...files.untracked]);
+  const missing = [...wanted].filter((p) => !inChange.has(p));
+  if (missing.length) fail(`${missing.map(shown).join(', ')} is not in the change range lists, so nothing was committed: name each file by its whole path from the repository's root`);
+  return { ...files, tracked: files.tracked.filter((p) => wanted.has(p)), untracked: files.untracked.filter((p) => wanted.has(p)) };
+}
 
 const UNSAFE = /[\s\u0000-\u001f\u007f*?[\\]|^:/;
 
@@ -892,13 +912,13 @@ export function run(argv, deps) {
       return opts.paths ? pathsOnly(files) : `${listing(files)}\n`;
     }
     case 'commit': {
-      extra(0);
       if (!opts['run-folder']) fail('commit needs --run-folder <dir>, whose record and claims decide which files are the change');
       if (!opts.file) fail('commit needs -F <file>, the file the commit message is read from');
       const message = resolve(deps.cwd, opts.file);
       if (!deps.isFile(message)) fail(`the message file ${message} is not a file`);
       const repo = repoRoot(opts, deps);
-      return commitChange(repo, changeIn(repo, opts, deps), message, deps);
+      const files = pickChange(changeIn(repo, opts, deps), args, { repo, runFolder: runFolderOf(opts, deps), all: opts.all === true }, deps);
+      return commitChange(repo, files, message, deps);
     }
     case 'name': {
       extra(1);

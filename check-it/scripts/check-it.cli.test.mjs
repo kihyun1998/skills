@@ -392,6 +392,36 @@ test('commit commits a tracked and an untracked file, exactly those two, with th
   assert.equal(git(c.tree, 'status', '--porcelain'), '');
 });
 
+test('commit given paths commits only those, tracked, new or deleted, and prints them', () => {
+  const c = commitTree('named', { 'a.c': 'int a;\n', 'b.c': 'int b;\n', 'gone.c': 'int g;\n' });
+  writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');
+  writeFileSync(join(c.tree, 'b.c'), 'int b = 1;\n');
+  writeFileSync(join(c.tree, 'new [1].c'), 'int n;\n');
+  writeFileSync(join(c.tree, 'other.c'), 'int o;\n');
+  rmSync(join(c.tree, 'gone.c'));
+  const r = c.commit(['a.c', './new [1].c', 'gone.c']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(r.stdout.trimEnd().split('\n').slice(1).sort(), ['a.c', 'gone.c', 'new [1].c']);
+  assert.deepEqual(c.committed(), ['a.c', 'gone.c', 'new [1].c']);
+  assert.equal(git(c.tree, 'status', '--porcelain'), ' M b.c\n?? other.c\n');
+});
+
+test('commit given a path that is not in the change, or paths and --all, commits nothing and names it', () => {
+  const c = commitTree('not-in', { 'a.c': 'int a;\n', 'same.c': 'int s;\n', 'before.c': 'int b;\n' });
+  writeFileSync(join(c.tree, 'before.c'), 'int b = 1;\n');
+  assert.equal(call(here, ['record', '--run-folder', c.folder], c.tree).status, 0);
+  writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');
+  const before = c.head();
+  const r = c.commit(['a.c', 'same.c', 'before.c']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /^check-it: `same\.c`, `before\.c` is not in the change range lists, so nothing was committed/);
+  const both = c.commit(['--all', 'a.c']);
+  assert.equal(both.status, 1);
+  assert.match(both.stderr, /--all and paths/);
+  assert.equal(c.head(), before);
+  assert.equal(git(c.tree, 'diff', '--cached', '--name-only'), '');
+});
+
 test('commit takes a change of 700 paths, past what a Windows command line holds', () => {
   const c = commitTree('many', { 'a.c': 'int a;\n' });
   writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');

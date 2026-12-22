@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { workerMark } from '../../check-it/scripts/assemble.mjs';
 import { hookCommand, modelRefusal, readModels } from '../../check-it/scripts/runners.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -142,13 +143,13 @@ function refuseHeldName(name, product) {
   const live = held.filter((t) => t.state !== 'finished');
   if (live.length) {
     const which = live.map((t) => t.address).join(', ');
-    fail(`${name} is held by the live terminal${live.length > 1 ? 's' : ''} ${which}: worker.mjs send --product ${product} --name ${name} --text-file <file> reaches it, and worker.mjs end --name ${name} frees the name. Nothing was started`);
+    fail(`${name} is held by the live terminal${live.length > 1 ? 's' : ''} ${which}: worker.mjs send --product ${product} --name ${name} --text-file <file> reaches it, and worker.mjs end --name ${name} --run-folder <run folder> frees the name. Nothing was started`);
   }
   const each = held.map((t) => {
     const end = lastLines(screen(t.address, 0) ?? '', 10).map((l) => `  ${l}`).join('\n');
     return `${t.address} (${t.reason ?? 'no reason given'}), whose screen ends:\n${end || '  (nothing)'}`;
   });
-  fail(`${name} is held by finished terminals only: ${each.join('\n')}\nworker.mjs end --name ${name} clears them. Nothing was started`);
+  fail(`${name} is held by finished terminals only: ${each.join('\n')}\nworker.mjs end --name ${name} --run-folder <run folder> clears them. Nothing was started`);
 }
 
 const pause = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
@@ -195,14 +196,15 @@ function settle(name, seconds) {
 }
 
 function launch(argv) {
-  const o = options(argv, ['product', 'name', 'tree', 'model', 'effort', 'mode', 'brief', 'conductor', 'hooks', 'settle']);
-  need(o, 'product', 'name', 'tree', 'model', 'effort', 'mode', 'brief', 'conductor');
+  const o = options(argv, ['product', 'name', 'tree', 'model', 'effort', 'mode', 'brief', 'conductor', 'run-folder', 'hooks', 'settle']);
+  need(o, 'product', 'name', 'tree', 'model', 'effort', 'mode', 'brief', 'conductor', 'run-folder');
   const product = PRODUCTS[o.product];
   if (!product) fail(`no product named ${o.product}; a worker runs on the conductor's product, one of ${Object.keys(PRODUCTS).join(', ')}`);
   if (!NAME.test(o.name)) fail(`${o.name} is not a terminal name hc takes: 1 to 32 of a-z 0-9 - _`);
   if (!TERMINAL.test(o.conductor)) fail(`${o.conductor} is not a terminal id this script puts into a hook command: 1 to 32 of A-Z a-z 0-9 - _`);
   if (!isAbsolute(o.brief) || !existsSync(o.brief)) fail(`the brief ${o.brief} is not an absolute path to a file`);
   if (!existsSync(o.tree) || !statSync(o.tree).isDirectory()) fail(`the tree ${o.tree} is not a folder`);
+  if (!existsSync(o['run-folder']) || !statSync(o['run-folder']).isDirectory()) fail(`the run folder ${o['run-folder']} is not a folder; nothing was started`);
   modeOf(o.product, o.mode);
   refuseHeldName(o.name, o.product);
   if (o.product === 'codex') {
@@ -218,8 +220,11 @@ function launch(argv) {
   if (!Number.isFinite(seconds) || seconds < 0) fail('--settle takes a number of seconds; nothing was started');
   const task = `Read ${o.brief} and do what it says.`;
   const args = launchArgs({ product: o.product, model: o.model, effort: o.effort, mode: o.mode, task, hooks: o.hooks, conductor: o.conductor });
+  const mark = workerMark(o['run-folder'], o.name);
+  writeFileSync(mark, '');
   const started = hc('run', '--bg', '--json', '--name', o.name, '--cwd', o.tree, ...args);
   if (started.status !== 0) {
+    rmSync(mark, { force: true });
     const e = hcError(started);
     const missing = e.kind === 'spawn_failed' ? ` ${product.cli} is not on the PATH hc starts programs with (docs/environment/herdr-path.md).` : '';
     fail(`hc run did not start ${o.name}: ${e.kind}: ${e.message}.${missing} Nothing is running`);
@@ -341,9 +346,11 @@ function verify(argv) {
 }
 
 function end(argv) {
-  const o = options(argv, ['name']);
-  need(o, 'name');
+  const o = options(argv, ['name', 'run-folder']);
+  need(o, 'name', 'run-folder');
+  const mark = workerMark(o['run-folder'], o.name);
   const named = terminalsNamed(o.name);
+  if (!named.length) rmSync(mark, { force: true });
   if (!named.length) fail(`no terminal is named ${o.name}, live or finished; nothing was ended`);
   const failures = [];
   for (const { address, state } of named) {
@@ -359,6 +366,7 @@ function end(argv) {
     const which = left.map((t) => `${t.address} (${t.state})`).join(', ');
     fail(`hc still lists ${which} under ${o.name}${failures.length ? `; ${failures.join('; ')}` : ''}`);
   }
+  rmSync(mark, { force: true });
   print({ ended: o.name, removed: named.map((t) => t.address) });
 }
 

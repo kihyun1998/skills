@@ -260,7 +260,7 @@ const PRODUCTS = {
 const launchArgs = (w, product, extra = []) => {
   const { model, effort, mode } = PRODUCTS[product];
   const hooks = product === 'claude' ? ['--hooks', join(w.root, 'run.stop-hook.json')] : [];
-  return ['launch', '--product', product, '--name', NAME, '--tree', w.tree, '--model', model, '--effort', effort, '--mode', mode, '--brief', w.brief, '--conductor', 't99', ...hooks, '--settle', '0', ...extra];
+  return ['launch', '--product', product, '--name', NAME, '--tree', w.tree, '--model', model, '--effort', effort, '--mode', mode, '--brief', w.brief, '--conductor', 't99', '--run-folder', w.runFolder, ...hooks, '--settle', '0', ...extra];
 };
 const json = (r) => JSON.parse(r.stdout.trim().split('\n')[0]);
 
@@ -337,10 +337,10 @@ for (const product of Object.keys(PRODUCTS)) {
     rmSync(join(w.tree, 'stray.txt'));
     rmSync(join(w.tree, 'another.txt'));
 
-    const e = w.call(['end', '--name', NAME]);
+    const e = w.call(['end', '--name', NAME, '--run-folder', w.runFolder]);
     assert.equal(e.status, 0, e.stderr);
     assert.deepEqual(w.hcState().terminals, {});
-    const again = w.call(['end', '--name', NAME]);
+    const again = w.call(['end', '--name', NAME, '--run-folder', w.runFolder]);
     assert.equal(again.status, 1);
     assert.match(again.stderr, /no terminal is named tg-0123abcd-7, live or finished; nothing was ended/);
   });
@@ -352,7 +352,7 @@ for (const product of Object.keys(PRODUCTS)) {
     assert.equal(json(crashed).state, 'exited');
     assert.match(json(crashed).screen, /boom: could not load its config/);
     assert.match(crashed.stderr, /did not start: it exited \(exit 1\)/);
-    assert.equal(w.call(['end', '--name', NAME]).status, 0);
+    assert.equal(w.call(['end', '--name', NAME, '--run-folder', w.runFolder]).status, 0);
 
     const waiting = w.call(launchArgs(w, product), { FAKE_SCENARIO: 'dialog' });
     if (product === 'claude') {
@@ -381,7 +381,7 @@ for (const product of Object.keys(PRODUCTS)) {
       assert.match(r.stderr, /has not reported a turn under way within 0 s/);
       assert.match(r.stderr, /Do not send it the task line while its turn may be under way/);
       assert.match(r.stderr, /put the screen above and the address to the person now/);
-      assert.equal(w.call(['end', '--name', NAME]).status, 0);
+      assert.equal(w.call(['end', '--name', NAME, '--run-folder', w.runFolder]).status, 0);
     }
     const slow = w.call(launchArgs(w, product, ['--settle', '5']), { FAKE_SCENARIO: 'slow' });
     assert.equal(slow.status, 0, slow.stderr);
@@ -514,10 +514,10 @@ test('the Claude route runs through the same script: the hooks file is the one S
   ]);
   for (const [mode, flags] of [['auto', ['--permission-mode', 'auto']], ['manual', ['--permission-mode', 'manual']]]) {
     const other = world({ codex: false });
-    assert.equal(other.call(['launch', '--product', 'claude', '--name', NAME, '--tree', other.tree, '--model', 'opus', '--effort', 'medium', '--mode', mode, '--brief', other.brief, '--conductor', 't99', '--hooks', hooks, '--settle', '0'], { FAKE_SCENARIO: 'question' }).status, 0);
+    assert.equal(other.call(['launch', '--product', 'claude', '--name', NAME, '--tree', other.tree, '--model', 'opus', '--effort', 'medium', '--mode', mode, '--brief', other.brief, '--conductor', 't99', '--run-folder', other.runFolder, '--hooks', hooks, '--settle', '0'], { FAKE_SCENARIO: 'question' }).status, 0);
     assert.deepEqual(JSON.parse(readFileSync(join(other.state, 'argv-claude.json'), 'utf8')).slice(4, 4 + flags.length), flags);
   }
-  const yolo = w.call(['launch', '--product', 'claude', '--name', 'tg-0123abcd-9', '--tree', w.tree, '--model', 'opus', '--effort', 'medium', '--mode', 'yolo', '--brief', w.brief, '--conductor', 't99', '--hooks', hooks]);
+  const yolo = w.call(['launch', '--product', 'claude', '--name', 'tg-0123abcd-9', '--tree', w.tree, '--model', 'opus', '--effort', 'medium', '--mode', 'yolo', '--brief', w.brief, '--conductor', 't99', '--run-folder', w.runFolder, '--hooks', hooks]);
   assert.equal(yolo.status, 1);
   assert.match(yolo.stderr, /Claude Code has no permission mode named yolo/);
 
@@ -533,7 +533,7 @@ test('the Claude route runs through the same script: the hooks file is the one S
   assert.equal(toAgent.status, 4);
   assert.match(toAgent.stderr, /input line reads Message @proving-agent…, so a send would reach that subagent/);
   assert.deepEqual(w.hcState().terminals.t1.inbox, []);
-  assert.equal(w.call(['end', '--name', NAME]).status, 0);
+  assert.equal(w.call(['end', '--name', NAME, '--run-folder', w.runFolder]).status, 0);
 });
 
 const held = (w, ...terminals) => {
@@ -549,7 +549,7 @@ test('end kills and removes by address every terminal under the worker\'s name, 
     { address: 't6c', state: 'finished', reason: 'stopped_by_restart' },
     { address: 't6d', state: 'live', status: { app: 'claude', state: 'done' } },
     { address: 't6e', name: 'tg-0123abcd-8', state: 'live' });
-  const e = w.call(['end', '--name', NAME]);
+  const e = w.call(['end', '--name', NAME, '--run-folder', w.runFolder]);
   assert.equal(e.status, 0, e.stderr);
   assert.deepEqual(json(e), { ended: NAME, removed: ['t6c', 't6d'] });
   const calls = readFileSync(join(w.state, 'calls.log'), 'utf8').trim().split('\n');
@@ -558,12 +558,65 @@ test('end kills and removes by address every terminal under the worker\'s name, 
   assert.equal(w.hcState().terminals.t6e.state, 'live');
 });
 
+const checkItCommit = (w, ...args) => {
+  const message = join(w.runFolder, 'message.txt');
+  writeFileSync(message, 'a doc\n');
+  return spawnSync(process.execPath, [join(here, '..', '..', 'check-it', 'scripts', 'check-it.mjs'), 'commit', '--run-folder', w.runFolder, '-F', message, ...args], {
+    cwd: w.tree, encoding: 'utf8', windowsHide: true,
+    env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t', GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'commit.gpgsign', GIT_CONFIG_VALUE_0: 'false' },
+  });
+};
+
+test('while a worker is under way a commit names its paths or says --all, so the conductor takes none of the worker\'s files, and end lifts it (test double for hc and claude)', { skip }, () => {
+  const w = world({ codex: false });
+  assert.equal(w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' }).status, 0);
+  writeFileSync(join(w.tree, 'base.txt'), 'the worker is not done\n');
+  writeFileSync(join(w.tree, 'half.txt'), 'the worker is not done\n');
+  writeFileSync(join(w.tree, 'doc.md'), 'the conductor wrote this\n');
+  const bare = checkItCommit(w);
+  assert.equal(bare.status, 1);
+  assert.match(bare.stderr, /tg-0123abcd-7 is under way/);
+  assert.equal(git(w.tree, 'rev-parse', 'HEAD'), w.base);
+  const named = checkItCommit(w, 'doc.md');
+  assert.equal(named.status, 0, named.stderr);
+  assert.equal(git(w.tree, 'show', '--name-only', '--format=', 'HEAD'), 'doc.md');
+  const whole = checkItCommit(w, '--all');
+  assert.equal(whole.status, 0, whole.stderr);
+  assert.equal(git(w.tree, 'show', '--name-only', '--format=', 'HEAD'), 'base.txt\nhalf.txt');
+  assert.equal(w.call(['end', '--name', NAME, '--run-folder', w.runFolder]).status, 0);
+  writeFileSync(join(w.tree, 'base.txt'), 'after\n');
+  assert.equal(checkItCommit(w).status, 0);
+});
+
+test('a worker that did not start leaves no mark, and end clears the mark of one hc no longer lists (test double for hc and claude)', { skip }, () => {
+  const none = world({ codex: false, claude: false });
+  assert.equal(none.call(launchArgs(none, 'claude')).status, 1);
+  writeFileSync(join(none.tree, 'base.txt'), 'changed\n');
+  assert.equal(checkItCommit(none).status, 0);
+
+  const w = world({ codex: false });
+  assert.equal(w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' }).status, 0);
+  rmSync(join(w.state, 'state.json'));
+  assert.equal(w.call(['end', '--name', NAME, '--run-folder', w.runFolder]).status, 1);
+  writeFileSync(join(w.tree, 'base.txt'), 'changed\n');
+  assert.equal(checkItCommit(w).status, 0);
+});
+
+test('launch and end need the run folder, and launch one that is there (test double for hc)', { skip }, () => {
+  const w = world();
+  assert.match(w.call(['end', '--name', NAME]).stderr, /--run-folder is required/);
+  const gone = w.call([...launchArgs(w, 'claude'), '--run-folder', join(w.root, 'gone.made')]);
+  assert.equal(gone.status, 1);
+  assert.match(gone.stderr, /the run folder .*gone\.made is not a folder; nothing was started/);
+  assert.deepEqual(w.hcState().terminals, {});
+});
+
 test('end exits 1 naming the address and state of a terminal hc still lists under the name after its removal (test double for hc)', { skip }, () => {
   const w = world();
   held(w,
     { address: 't1m7', state: 'finished', reason: 'stopped_by_restart', stays: true },
     { address: 't1mj', state: 'live' });
-  const e = w.call(['end', '--name', NAME]);
+  const e = w.call(['end', '--name', NAME, '--run-folder', w.runFolder]);
   assert.equal(e.status, 1);
   assert.match(e.stderr, /still lists t1m7 \(finished\) under tg-0123abcd-7/);
   assert.doesNotMatch(e.stderr, /t1mj/);
@@ -578,7 +631,7 @@ test('launch refuses a name a live terminal holds, names its address and what re
   const r = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' });
   assert.equal(r.status, 1);
   assert.equal(r.stdout, '');
-  assert.match(r.stderr, /tg-0123abcd-7 is held by the live terminal t1p3: worker\.mjs send --product claude --name tg-0123abcd-7 --text-file <file> reaches it, and worker\.mjs end --name tg-0123abcd-7 frees the name\. Nothing was started/);
+  assert.match(r.stderr, /tg-0123abcd-7 is held by the live terminal t1p3: worker\.mjs send --product claude --name tg-0123abcd-7 --text-file <file> reaches it, and worker\.mjs end --name tg-0123abcd-7 --run-folder <run folder> frees the name\. Nothing was started/);
   assert.deepEqual(Object.keys(w.hcState().terminals), ['t6c', 't1p3']);
   assert.equal(existsSync(join(w.root, 'run.stop-hook.json')), false);
   assert.deepEqual(w.inbox(), []);
@@ -603,9 +656,9 @@ for (const reason of ['host_shutdown', 'stopped_by_restart']) {
     assert.equal(refused.status, 1);
     assert.equal(refused.stdout, '');
     assert.match(refused.stderr, new RegExp(`tg-0123abcd-7 is held by finished terminals only: t1ny \\(${reason}\\), whose screen ends:\n {2}claude starting\n {2}Settings file not found: `));
-    assert.match(refused.stderr, /worker\.mjs end --name tg-0123abcd-7 clears them\. Nothing was started/);
+    assert.match(refused.stderr, /worker\.mjs end --name tg-0123abcd-7 --run-folder <run folder> clears them\. Nothing was started/);
     assert.equal(existsSync(join(w.root, 'run.stop-hook.json')), false);
-    assert.equal(w.call(['end', '--name', NAME]).status, 0);
+    assert.equal(w.call(['end', '--name', NAME, '--run-folder', w.runFolder]).status, 0);
     const started = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' });
     assert.equal(started.status, 0, started.stderr);
     assert.equal(json(started).state, 'working');

@@ -811,7 +811,7 @@ test('commit takes its message file as -F or --file, and no other command takes 
   throwsCheck(() => run(['commit', '--run-folder', '/work/run', '-F'], deps), /^-F needs a value$/);
   throwsCheck(() => run(['commit', '--run-folder', '/work/run', '-F', 'm.txt', '--file', 'm.txt'], deps), /^--file is given twice$/);
   throwsCheck(() => run(['range', '-F', 'm.txt'], deps), /^range takes no --file$/);
-  throwsCheck(() => run(['commit', '--run-folder', '/work/run', '-F', 'm.txt', 'extra'], deps), /^commit takes no arguments, given: extra$/);
+  throwsCheck(() => run(['range', '--all'], deps), /^range takes no --all$/);
   throwsCheck(() => run(['commit', '--run-folder', '/work/run', '--file', 'm.txt'], deps), /^the message file .*m\.txt is not a file$/);
   assert.deepEqual(calls, []);
 });
