@@ -1104,46 +1104,46 @@ describe('thegraph-panel', () => {
 })
 
 describe('run', () => {
-  test("a worker walks make-it, then check-it's four stages: review, the person's confirm, fix, recheck", () => {
-    const states = (r: Run) => stepsOf(r).map(s => `${s.key}${MARK[s.state]}`).join(' › ')
+  const states = (r: Run) => stepsOf(r).map(s => `${s.key}${MARK[s.state]}`).join(' › ')
+
+  test("a worker walks make-it, then check-it's review, fix and recheck, with no question between", () => {
     let r = startRun(null, 0, 'worker')
-    expect(states(r)).toBe('make-it › review › confirm › fix › recheck')
+    expect(states(r)).toBe('make-it › review › fix › recheck')
     r = onSkill(onSkill(r, 'make-it', 1), 'check-it', 2)
-    expect(states(r)).toBe('make-it ✓ › review ◐ › confirm › fix › recheck')
-    r = onQuestion(r, 3)
-    expect(states(r)).toBe('make-it ✓ › review ✓ › confirm ◆ › fix › recheck')
-    r = onAnswer(onTurnEnd(r, 4), 5) ?? r
-    r = onSkill(r, 'make-it', 6)
-    expect(states(r)).toBe('make-it ✓ › review ✓ › confirm ✓ › fix ◐ › recheck')
-    r = onSkill(r, 'check-it', 7)
-    expect(states(r)).toBe('make-it ✓ › review ✓ › confirm ✓ › fix ✓ › recheck ◐')
-    r = onQuestion(r, 8)
-    expect(states(r)).toBe('make-it ✓ › review ✓ › confirm ◆ › fix › recheck')
+    expect(states(r)).toBe('make-it ✓ › review ◐ › fix › recheck')
+    r = onSkill(r, 'make-it', 3)
+    expect(states(r)).toBe('make-it ✓ › review ✓ › fix ◐ › recheck')
+    r = onSkill(r, 'check-it', 4)
+    expect(states(r)).toBe('make-it ✓ › review ✓ › fix ✓ › recheck ◐')
+    r = onSkill(r, 'make-it', 5)
+    expect(states(r)).toBe('make-it ✓ › review ✓ › fix ◐ › recheck')
+    expect(states(onSkill(r, 'check-it', 6))).toBe('make-it ✓ › review ✓ › fix ✓ › recheck ◐')
   })
 
-  test("a worker that fixes and rechecks without calling the skills: the answer, or the first edit after the confirm, begins the fix, and a question in it is the confirm again", () => {
-    const states = (r: Run) => stepsOf(r).map(s => `${s.key}${MARK[s.state]}`).join(' › ')
-    const asked = onQuestion(onSkill(onSkill(startRun(null, 0, 'worker'), 'make-it', 1), 'check-it', 2), 3)
+  test('a question is a step only once a worker asks it, after the stage it stopped, and the answer takes that stage up again', () => {
+    const reviewing = onSkill(onSkill(startRun(null, 0, 'worker'), 'make-it', 1), 'check-it', 2)
+    const asked = onQuestion(reviewing, 3)
+    expect(states(asked)).toBe('make-it ✓ › review ✓ › question ◆ › fix › recheck')
+    expect(onQuestion(asked, 4)).toBe(asked)
     const answered = onAnswer(onTurnEnd(asked, 4), 5) ?? asked
-    expect(states(answered)).toBe('make-it ✓ › review ✓ › confirm ✓ › fix ◐ › recheck')
-    const edited = onEdit(onTurnEnd(asked, 4), 5)
-    expect(states(edited)).toBe('make-it ✓ › review ✓ › confirm ✓ › fix ◐ › recheck')
-    expect(onEdit(edited, 6)).toBe(edited)
-    expect(onSkill(edited, 'make-it', 6)).toBe(edited)
-    const again = onQuestion(edited, 7)
-    expect(states(again)).toBe('make-it ✓ › review ✓ › confirm ◆ › fix › recheck')
-    const early = onSkill(startRun(null, 0, 'worker'), 'make-it', 1)
-    expect(onEdit(early, 2)).toBe(early)
-  })
-
-  test('a question a worker sends outside check-it is no confirm, and check-it after make-it again reviews', () => {
-    const states = (r: Run) => stepsOf(r).map(s => `${s.key}${MARK[s.state]}`).join(' › ')
-    let r = onSkill(startRun(null, 0, 'worker'), 'make-it', 1)
-    expect(onQuestion(r, 2)).toBe(r)
-    r = onSkill(onSkill(onSkill(r, 'check-it', 3), 'make-it', 4), 'check-it', 5)
-    expect(states(r)).toBe('make-it ✓ › review ◐ › confirm › fix › recheck')
+    expect(states(answered)).toBe('make-it ✓ › review ◐ › question ✓ › fix › recheck')
+    expect(states(onEdit(asked, 5))).toBe(states(answered))
+    const fixing = onSkill(answered, 'make-it', 6)
+    expect(states(fixing)).toBe('make-it ✓ › review ✓ › question ✓ › fix ◐ › recheck')
+    expect(onEdit(fixing, 7)).toBe(fixing)
+    // A later question stands where it was asked, in place of the earlier one.
+    expect(states(onQuestion(fixing, 8))).toBe('make-it ✓ › review ✓ › fix ✓ › question ◆ › recheck')
+    const making = onSkill(startRun(null, 0, 'worker'), 'make-it', 1)
+    expect(states(onQuestion(making, 2))).toBe('make-it ✓ › question ◆ › review › fix › recheck')
     const plain = onSkill(startRun(null, 0), 'check-it', 1)
     expect(onQuestion(plain, 2)).toBe(plain)
+  })
+
+  test('a worker that is done shows only the stages it took', () => {
+    const reviewing = onSkill(onSkill(startRun(null, 0, 'worker'), 'make-it', 1), 'check-it', 2)
+    expect(states(onTurnEnd({ ...reviewing, reported: 'done' }, 3))).toBe('make-it ✓ › review ✓')
+    const fixed = onSkill(onSkill(reviewing, 'make-it', 3), 'check-it', 4)
+    expect(states(onTurnEnd({ ...fixed, reported: 'done' }, 5))).toBe('make-it ✓ › review ✓ › fix ✓ › recheck ✓')
   })
 
   test("the findings report is the one the worker's report names under ## Question, else under ## Result, not elsewhere", () => {
@@ -1664,7 +1664,7 @@ describe('a herdr worker', () => {
   test("is told from its terminal name with no prompt, names its issue from the brief, and walks make-it and check-it's stages", async ($, on) => {
     const { clock } = await asWorker($, on)
     const ui = await band($)
-    expect(flat(await ui.drawn())).toContain('[ worker #52 make-it ] [ ↩ t2x ]  make-it › review › confirm › fix › recheck')
+    expect(flat(await ui.drawn())).toContain('[ worker #52 make-it ] [ ↩ t2x ]  make-it › review › fix › recheck')
     expect(await issueChip($)).toBe('#52')
     await say($, `Read ${BRIEF} and do what it says.`)
     await skill($, 'make-it')
@@ -1673,37 +1673,22 @@ describe('a herdr worker', () => {
     await skill($, 'check-it')
     await clock.advance(MIN)
     await skill($, 'make-it')
-    expect(flat(await ui.drawn())).toContain('make-it×2 ◐ › review › confirm')
+    expect(flat(await ui.drawn())).toContain('make-it ✓ › review ✓ › fix ◐ › recheck')
   })
 
-  test('as real workers do, the fix is made with no skill called: the answer begins it, and a question sent from it marks the confirm again', async ($, on) => {
-    const { fs } = await asWorker($, on)
-    const ui = await band($)
-    await skill($, 'make-it')
-    await skill($, 'check-it')
-    await bash($, 'hc send t2x "question C:\\Temp\\x.report.md"')
-    await endTurn($)
-    await say($, 'fix 1-3')
-    expect(flat(await ui.drawn())).toContain('confirm ✓ › fix ◐ › recheck')
-    await write($, fs, 'D:\\github\\skills\\a.ts', 'x')
-    await bash($, 'hc send t2x "question C:\\Temp\\x.report.md"')
-    expect(flat(await ui.drawn())).toContain('confirm×2 ◆ › fix › recheck')
-  })
-
-  test("check-it's question sent up marks the confirm as the person's turn; the fix and the recheck follow", async ($, on) => {
+  test("check-it's fix and recheck show with no question; one sent up is the person's turn, and its answer goes back to the stage", async ($, on) => {
     await asWorker($, on)
     const ui = await band($)
     await skill($, 'make-it')
-    await bash($, 'hc send t2x "question C:\\Temp\\x.report.md"')
-    expect(flat(await ui.drawn())).toContain('make-it ◐ › review › confirm › fix')
     await skill($, 'check-it')
     await bash($, 'hc send t2x "question C:\\Temp\\x.report.md"')
     await endTurn($)
-    expect(flat(await ui.drawn())).toContain('[ worker #52 confirm ◆')
-    expect(flat(await ui.drawn())).toContain('review ✓ › confirm ◆ › fix › recheck')
-    await say($, '미리 고른 대로 고치기')
+    expect(flat(await ui.drawn())).toContain('[ worker #52 question ◆')
+    expect(flat(await ui.drawn())).toContain('review ✓ › question ◆ › fix › recheck')
+    await say($, '다시 돌리지 마')
+    expect(flat(await ui.drawn())).toContain('[ worker #52 review ◐')
     await skill($, 'make-it')
-    expect(flat(await ui.drawn())).toContain('confirm ✓ › fix ◐ › recheck')
+    expect(flat(await ui.drawn())).toContain('question ✓ › fix ◐ › recheck')
     await skill($, 'check-it')
     expect(flat(await ui.drawn())).toContain('fix ✓ › recheck ◐')
   })
@@ -1711,7 +1696,7 @@ describe('a herdr worker', () => {
   test('a brief written after the session began is found within a short tick', async ($, on) => {
     const { clock, folder } = await asWorker($, on, { isListed: false })
     const ui = await band($)
-    expect(flat(await ui.drawn())).toContain('[ worker make-it ] [ ↩ t2x ]  make-it › review › confirm › fix › recheck')
+    expect(flat(await ui.drawn())).toContain('[ worker make-it ] [ ↩ t2x ]  make-it › review › fix › recheck')
     folder.files = [folder.brief]
     await clock.advance(5_000)
     expect(flat(await ui.drawn())).toContain('[ worker #52 make-it ]')
@@ -1762,15 +1747,15 @@ describe('a herdr worker', () => {
     return { ...w, pane }
   }
 
-  test("the pane shows check-it's stages, the confirm the person's turn, and the findings its question names, by group, a line each", async ($, on) => {
+  test("the pane shows check-it's stages, a question the person's turn, and the findings it names, by group, a line each", async ($, on) => {
     const { pane } = await atQuestion($, on)
     const text = flat(await pane.drawn())
-    expect(text).toContain('make-it ✓ → ① review ✓ → ② confirm ◆ (you) → ③ fix → ④ recheck')
+    expect(text).toContain('make-it ✓ → ① review ✓ → question ◆ (you) → ② fix → ③ recheck')
     expect(text).toContain('findings skills-20261116-0925-e5cec753.52.findings.md')
     expect(text).toContain('to fix (1)')
     expect(text).toContain('1: ▸ `open` hands any file to ShellExecute, so a `.vbs` is run, not opened.  security (7)')
     expect(text).toContain('4: ▸ with no argument the message ends empty (`open takes 1 argument, given: `).  refactoring (4) and lens (8)')
-    const at = ['to fix (1)', 'passed, a decision (1)', 'unproven (1)', 'dropped (1)'].map(g => text.indexOf(g))
+    const at = ['to fix (1)', 'passed, for a person (1)', 'unproven (1)', 'dropped (1)'].map(g => text.indexOf(g))
     expect(at.every(i => i >= 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     expect(text).not.toContain('probe ran')

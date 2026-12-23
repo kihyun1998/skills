@@ -55,7 +55,7 @@ import {
   toggled,
   GROUPS,
   FINDING_KEY,
-  CONFIRM,
+  QUESTION,
   STEP_MARK,
 } from './run'
 import type { Call, Finding, Kind, Run } from '../types'
@@ -611,10 +611,10 @@ const stages = (r: Run, Text: Ui['Text']) => (
     {stepsOf(r).map((s, i) => (
       <Text>
         {i > 0 && <Text dimColor> → </Text>}
-        <Text bold={s.state === 'run' || s.state === 'wait'} dimColor={s.state === 'todo'} color={s.key === CONFIRM ? 'warning' : undefined}>
+        <Text bold={s.state === 'run' || s.state === 'wait'} dimColor={s.state === 'todo'} color={s.key === QUESTION ? 'warning' : undefined}>
           {`${stepName(r.kind, s.key)}${STEP_MARK[s.state]}`}
         </Text>
-        {s.key === CONFIRM && <Text color="warning"> (you)</Text>}
+        {s.key === QUESTION && s.state === 'wait' && <Text color="warning"> (you)</Text>}
       </Text>
     ))}
   </Text>

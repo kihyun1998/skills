@@ -1,6 +1,6 @@
 import type { Child, Chip, Finding, FindingGroup, Kind, LogEntry, Route, Run, Seg, Sheet, SheetStep, StepRec, Terminal } from '../types'
 
-/** The stops where a person answers: after read-it (in a herdr worker, at check-it's question), and after lens. */
+/** The stops where a person answers: after read-it, and after lens. */
 export const CONFIRM = 'confirm'
 export const DECIDE = 'decide'
 
@@ -10,7 +10,10 @@ const STEP_SKILLS = ['read-it', 'lens', 'make-it', 'check-it', 'ask-it']
 /** Skills that interrupt the order whenever their moment comes. */
 export const SIGNAL_SKILLS = ['firsthand']
 
-/** check-it's stages in a herdr worker, after make-it: its reviews, the person's confirm, the fix, the recheck. */
+/** A question a herdr worker sent up, the person's turn: a step only where one is asked, after the stage it stopped. */
+export const QUESTION = 'question'
+
+/** check-it's stages in a herdr worker, after make-it: its reviews, the fix, the recheck. */
 export const REVIEW = 'review'
 export const FIX = 'fix'
 export const RECHECK = 'recheck'
@@ -25,8 +28,28 @@ export const WORKERS = 'workers'
 export const plan = (kind: Kind, route: Route | null): string[] => {
   if (route === 'decision') return ['read-it', CONFIRM, 'lens', DECIDE]
   if (kind === 'herdr') return ['read-it', CONFIRM, WORKERS, 'ask-it']
-  if (kind === 'worker') return ['make-it', REVIEW, CONFIRM, FIX, RECHECK]
+  if (kind === 'worker') return ['make-it', REVIEW, FIX, RECHECK]
   return ['read-it', CONFIRM, 'make-it', 'check-it', 'ask-it']
+}
+
+/**
+ * The steps a run shows: its plan, and for a herdr worker its latest question after the
+ * stage it stopped, and once it is done only the stages it took.
+ */
+const shownSteps = (run: Run): string[] => {
+  const keys = plan(run.kind, run.route)
+  if (run.kind !== 'worker') return keys
+  const shown = run.doneAt === null ? keys : keys.filter(key => run.steps.some(s => s.key === key))
+  const stopped = stoppedStage(run)
+  if (stopped === null) return shown
+  const at = shown.indexOf(stopped) + 1
+  return [...shown.slice(0, at), QUESTION, ...shown.slice(at)]
+}
+
+/** The stage a worker's latest question stopped; null where it asked none. */
+const stoppedStage = (run: Run): string | null => {
+  const at = run.steps.findLastIndex(s => s.key === QUESTION)
+  return run.steps.slice(0, Math.max(at, 0)).findLast(s => s.key !== QUESTION)?.key ?? null
 }
 
 /** How the pane names a route: read-it says prose or code only in its text, which no event carries. */
@@ -101,23 +124,24 @@ export const onSkill = (run: Run, skill: string, now: number): Run => {
 }
 
 const workerStage = (run: Run, skill: string): string => {
-  if (skill === 'make-it') return run.steps.some(s => s.key === CONFIRM) ? FIX : skill
-  if (skill === 'check-it') return run.steps.findLast(s => s.key === 'make-it' || s.key === FIX)?.key === FIX ? RECHECK : REVIEW
+  if (skill === 'make-it') return run.steps.some(s => s.key === REVIEW) ? FIX : skill
+  if (skill === 'check-it') return run.steps.some(s => s.key === FIX) ? RECHECK : REVIEW
   return skill
 }
 
 const stopAt = (run: Run, key: string, now: number): Run => logged({ ...run, isWaiting: true, steps: begin(run, key, now) }, now, 'step', key)
 
-const beginFix = (run: Run, now: number): Run => logged({ ...run, isWaiting: false, steps: begin(run, FIX, now) }, now, 'step', FIX)
+/** The question is answered: the stage it stopped goes on. */
+const resume = (run: Run, now: number): Run => {
+  const stage = stoppedStage(run)
+  return stage === null ? run : logged({ ...run, isWaiting: false, steps: begin(run, stage, now) }, now, 'step', stage)
+}
 
-/**
- * A worker sent its conductor a question. Sent while check-it reviews, fixes or rechecks, it is
- * check-it's question: the confirm, the person's turn. Any other question leaves the stage.
- */
+/** A worker sent its conductor a question: the person's turn, whichever stage it stopped. */
 export const onQuestion = (run: Run, now: number): Run => {
   const open = openStep(run)
-  if (run.kind !== 'worker' || run.doneAt !== null || ![REVIEW, FIX, RECHECK].includes(open?.key ?? '')) return run
-  return stopAt(run, CONFIRM, now)
+  if (run.kind !== 'worker' || run.doneAt !== null || open === undefined || open.key === QUESTION) return run
+  return stopAt(run, QUESTION, now)
 }
 
 /**
@@ -149,7 +173,7 @@ export const onAnswer = (run: Run, now: number): Run | null => {
   if (run.isDismissed) return { ...run, isWaiting: false, isDismissed: false }
   if (!run.isWaiting) return run
   const open = openStep(run)
-  if (open?.key === CONFIRM && run.kind === 'worker') return beginFix(run, now)
+  if (open?.key === QUESTION) return resume(run, now)
   if (open?.key === CONFIRM) return { ...run, isWaiting: false, steps: closeAll(run.steps, now) }
   if (open?.key === DECIDE || open?.key === 'ask-it') {
     return logged({ ...run, isWaiting: false, steps: closeAll(run.steps, now), doneAt: now }, now, 'end', 'done')
@@ -183,16 +207,16 @@ export const onReply = (run: Run, questions: readonly string[], isDismissed: boo
  * A main-thread file edit. Right after the confirm, with nothing begun, it is
  * make-it's work started without its skill being expanded: an inference, so it
  * only ever opens make-it there, and never on the decision route. In a herdr
- * worker, right after check-it's question, it is the fix begun.
+ * worker with a question open, it is the stage the question stopped going on.
  */
 export const onEdit = (run: Run, now: number): Run =>
   run.kind === 'worker'
-    ? run.doneAt === null && run.steps.at(-1)?.key === CONFIRM ? beginFix(run, now) : run
+    ? run.doneAt === null && openStep(run)?.key === QUESTION ? resume(run, now) : run
     : run.kind === 'thegraph' && run.doneAt === null && run.route !== 'decision' && isAtRoute(run) ? onSkill(run, 'make-it', now) : run
 
 export type StepState = 'done' | 'run' | 'wait' | 'todo'
 
-const STAGE_NAME: Record<string, string> = { [REVIEW]: '① review', [CONFIRM]: '② confirm', [FIX]: '③ fix', [RECHECK]: '④ recheck' }
+const STAGE_NAME: Record<string, string> = { [REVIEW]: '① review', [FIX]: '② fix', [RECHECK]: '③ recheck' }
 
 /** A step's name in the pane: a worker's check-it stages numbered, any other step its key. */
 export const stepName = (kind: Kind, key: string): string => (kind === 'worker' ? (STAGE_NAME[key] ?? key) : key)
@@ -205,6 +229,7 @@ export const stepName = (kind: Kind, key: string): string => (kind === 'worker' 
 export const stateOf = (run: Run, key: string): StepState => {
   const rec = run.steps.findLast(s => s.key === key)
   if (!rec) return 'todo'
+  if (key === QUESTION) return rec.endedAt === null ? 'wait' : 'done'
   const keys = plan(run.kind, run.route)
   const earlier = keys.slice(0, keys.indexOf(key))
   if (run.steps.some(s => earlier.includes(s.key) && s.startedAt > rec.startedAt)) return 'todo'
@@ -364,7 +389,7 @@ export const parseBrief = (path: string, text: string): Sheet => {
 /** The groups in the report's order, as the pane heads them. */
 export const GROUPS: readonly { group: FindingGroup; name: string; color: string | null; heading: RegExp }[] = [
   { group: 'fix', name: 'to fix', color: 'claude', heading: /\bto fix\b/i },
-  { group: 'passed', name: 'passed, a decision', color: 'warning', heading: /\bpassed\b/i },
+  { group: 'passed', name: 'passed, for a person', color: 'warning', heading: /\bpassed\b/i },
   { group: 'unproven', name: 'unproven', color: 'cyan', heading: /\bunproven\b/i },
   { group: 'dropped', name: 'dropped', color: null, heading: /\bdropped\b/i },
 ]
@@ -648,7 +673,7 @@ export const recordIn = (messages: readonly { toolUses: readonly { tool_use_id: 
 
 /** Each step's colour: its bar on the gantt, its name in a turn's closing line. */
 export const STEP_COLOR: Record<string, string> = {
-  'read-it': 'cyan', [CONFIRM]: 'warning', [WORKERS]: 'blue', 'make-it': 'claude', 'check-it': 'success', [REVIEW]: 'success', [FIX]: 'claude', [RECHECK]: 'success', 'ask-it': 'magenta', lens: 'blue', [DECIDE]: 'warning',
+  'read-it': 'cyan', [CONFIRM]: 'warning', [QUESTION]: 'warning', [WORKERS]: 'blue', 'make-it': 'claude', 'check-it': 'success', [REVIEW]: 'success', [FIX]: 'claude', [RECHECK]: 'success', 'ask-it': 'magenta', lens: 'blue', [DECIDE]: 'warning',
 }
 
 /**
@@ -702,7 +727,7 @@ export const turnSummary = (log: readonly LogEntry[], since: number, step: strin
 /** Every step's place: from the run sheet once there is one, else from the events. */
 export const stepsOf = (run: Run): { key: string; state: StepState }[] => {
   const sheet = run.sheet
-  if (sheet === null || sheet.steps.length === 0) return plan(run.kind, run.route).map(key => ({ key, state: stateOf(run, key) }))
+  if (sheet === null || sheet.steps.length === 0) return shownSteps(run).map(key => ({ key, state: stateOf(run, key) }))
   const steps = sheet.steps.map(s => ({ key: s.key, state: (s.mark === 'done' ? 'done' : s.mark === 'doing' ? 'run' : 'todo') as StepState }))
   // The sheet cannot say that the person holds the move; the events can.
   if (run.isWaiting) {
