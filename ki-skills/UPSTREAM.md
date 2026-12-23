@@ -72,8 +72,8 @@ identical to upstream is not listed.
 - `ki-tdd/SKILL.md`
 - `ki-pr/CREDITS.md`
 - `ki-pr/SKILL.md`
-- `ki-to-spec/SKILL.md`
-- `ki-grilling/SKILL.md`
+- `ki-to-spec/SKILL.md` — beyond names
+- `ki-grilling/SKILL.md` — beyond names
 - `ki-domain-modeling/SKILL.md`
 - `ki-domain-modeling/ADR-FORMAT.md` — kept at `abeeaf9`
 - `ki-prototype/SKILL.md`
@@ -133,7 +133,18 @@ cannot read this file. Why: repositories set up by upstream name skills that are
 no longer installed, and `ki-setup`'s improvements are to reach new and existing
 repositories from one place (decided in #134's grilling, 2026-11-24).
 
-Changed beyond names (kihyun1998/skills#241): `ki-to-tickets/SKILL.md` starts from
+Changed beyond names (kihyun1998/skills#241): `ki-grilling/SKILL.md` asks at most
+four questions a round, through the question tool where there is one, where upstream
+asks the whole frontier at once, and leaves how to carry a decision out to the run
+where the work can settle it. Why: the maintainer's own instructions ask for few
+questions at a time through that tool, and ADR-0064 keeps this repository's stops
+small for the same reason.
+
+`ki-to-spec/SKILL.md` has a *Done when* section, and asks for one user story for each
+behaviour that differs, where upstream asks for a long, extremely extensive list. Why:
+a spec can now be the ticket itself (below), so what shows it done has to be in it.
+
+`ki-to-tickets/SKILL.md` starts from
 one ticket for the whole spec and splits only for a reason it shows the user,
 where upstream breaks the work into narrow tracer-bullet slices from the start.
 Prefactoring is a step of the ticket that needs it, the quiz asks whether each reason
