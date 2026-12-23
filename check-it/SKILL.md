@@ -187,7 +187,10 @@ the row sets it.
 **A row may name another product's runner**: the Claude Code column's
 Codex rows do, and any row changes to another product's runner where the person
 asks. **A review on another product's runner falls back to the calling
-product** when that runner is missing or its run fails, unasked, and the result
+product** when it cannot run there for any reason, unasked: the runner is
+missing, its listing no longer holds the row's model, it is out of usage or its
+run fails. **Never put to the person which model takes its place**, and never
+drop the review for it: the fallback is the answer, and the result
 names it as fallen back, with what the script said: from Claude Code to the
 row's Claude model, from Codex to the row's
 Codex model, and from Antigravity to its Antigravity model, each through the
@@ -221,11 +224,10 @@ changed row takes effect for that run, given to `review` as `--row
 are what `codex debug models` lists for that model, an Antigravity model
 one `agy models` lists, with no effort apart from its slug, and a Claude model
 one of the aliases `opus`, `sonnet`, `haiku` and `fable`, with an effort `claude --effort`
-takes (`low`, `medium`, `high`, `xhigh`, `max`): the script refuses
-any other before the runner starts and puts no other in its place, so that
-review is not run. The confirm stop says so
-when it shows the table, and a change asked anyway that cannot apply is
-reported as not applied, with the reason. A row changed to a pairing that is
+takes (`low`, `medium`, `high`, `xhigh`, `max`): any other
+on another product's runner falls back as above, and on the calling product's
+own is refused before it starts, with no other in its place, so that review is
+not run. A change that cannot apply is reported as not applied, with the reason. A row changed to a pairing that is
 not verified (above) is shown at the confirm stop as unsupported, with the
 calling product's runner it will run on instead.
 
@@ -470,10 +472,12 @@ row, and each review that falls back starts again as soon as it fails, not
 once the others end. A row on a pairing no real run has verified, or one that
 puts a review the calling product keeps on its own on another product, runs
 on the calling product's own row from the start. A review whose runner is
-another product's and failed or is out of usage (exit 4 or 3) runs again on the
+another product's and failed, does not list the row's model or effort, or is
+out of usage (exit 4 or 3) runs again on the
 calling product's own row; both are printed as `fell back: <review> from
 <runner>: <what the script said>`. A review whose call the script refused
-(exit 1, a model or effort the runner does not list among them), or that
+(exit 1, a model or effort the calling product's own runner does not list among
+them), or that
 failed on the calling product's own runner, is printed as `not run: <review>:
 <what the script said>`, and nothing runs in its place. Where such a review left
 a report that did not read the whole change and may hold a finding, its path

@@ -761,13 +761,14 @@ function listModels(runner, located, review, repo, deps, failed) {
 }
 
 function checkModel(runner, located, review, opts, repo, deps, failed) {
+  const isOwn = opts.runner === CALLERS[opts.caller].own;
   const { fixed } = runner.models;
   const models = fixed ?? listModels(runner, located, review, repo, deps, failed);
   const refusal = modelRefusal(models, {
     name: runner.name, says: fixed ? 'takes' : 'lists', model: opts.model, effort: opts.effort,
-    notPut: `so ${review} was not started, and no other is put in its place`,
+    notPut: isOwn ? `so ${review} was not started, and no other is put in its place` : `so ${review} did not run on ${runner.name}`,
   });
-  if (refusal) fail(refusal);
+  if (refusal) (isOwn ? fail : failed)(refusal);
 }
 
 const sizeText = (bytes) => (bytes < 1024 ? `${bytes} B` : bytes < 1024 ** 2 ? `${(bytes / 1024).toFixed(1)}K` : `${(bytes / 1024 ** 2).toFixed(1)}M`);

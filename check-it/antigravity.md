@@ -22,7 +22,8 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
   models`, Antigravity's own listing, and stops with exit 1, starting nothing,
   where the slug is not in it or an effort is given. No other model is put in
   its place, so that review is not run, and the result names the row and what
-  the listing named. A listing `agy` could not give is a failure of the run
+  the listing named; from another product it is exit 4, and the review falls
+  back to that product. A listing `agy` could not give is a failure of the run
   (exit 4, below). Headless `agy` also exits 1 on a `--model` it does not know
   rather than run another (its headless-mode documentation).
 - **It runs headless in plan mode, with the prompt on stdin.** The exact

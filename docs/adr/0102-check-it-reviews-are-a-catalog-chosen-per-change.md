@@ -59,7 +59,12 @@ was decided, on what, and what would reopen it.
   script to the row's CLI, `claude -p` for a Claude row, shown at the
   confirm stop, and changed only where the person asks. The table is
   `check-it`'s. A Codex model or effort that `codex debug models` does not list
-  is refused before Codex starts and never replaced by another (#158).
+  is refused before Codex starts and never replaced by another Codex one (#158).
+  From another product the review then falls back to that product, as on any
+  other failure, and the person is not asked which model takes it (#242, the
+  maintainer, 2026-12-24): Codex's listing dropped `gpt-6.1-sol` within hours,
+  and every run since had stopped at that question. From Codex itself it is not
+  run.
   Since 2026-12-22 `lens`'s and `comment-it`'s frontmatter name a Claude model
   by its alias (`opus`, `sonnet`), as the script's table already did, so a new
   version is taken up with no edit here. The role still fixes the model family

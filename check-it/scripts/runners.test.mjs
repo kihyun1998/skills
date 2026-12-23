@@ -503,18 +503,28 @@ test('from Codex, a failed run is reported as not run, never as passed, with no 
   }
 });
 
-test('a model or an effort the runner\'s own listing does not name is refused before codex starts, from either product, and none is put in its place (test double for codex)', () => {
-  for (const caller of ['codex', 'claude']) {
-    const unknown = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
-    assert.throws(() => run(['run', 'reviewer', '--caller', caller, '--runner', 'codex', '--model', 'gpt-9-sol', ...base], unknown.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
-      && err.message === 'Codex lists no model named gpt-9-sol, so reviewer was not started, and no other is put in its place; it lists gpt-6.1-sol, gpt-6-luna', caller);
-    assert.equal(unknown.listed.length, 1, caller);
-    assert.equal(unknown.spawned.length, 0, caller);
-    const effort = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
-    assert.throws(() => run(['run', 'refactoring', '--caller', caller, '--runner', 'codex', '--model', 'gpt-6-luna', '--effort', 'xhigh', ...base], effort.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
-      && err.message === "Codex's gpt-6-luna takes no effort xhigh, so refactoring was not started, and no other is put in its place; it takes low, medium, high", caller);
-    assert.equal(effort.spawned.length, 0, caller);
+test('a model or an effort Codex does not list falls back from Claude Code, before codex starts (test double for codex)', () => {
+  for (const [review, model, effort, says] of [
+    ['reviewer', 'gpt-9-sol', [], 'Codex lists no model named gpt-9-sol, so reviewer did not run on Codex; it lists gpt-6.1-sol, gpt-6-luna. '],
+    ['refactoring', 'gpt-6-luna', ['--effort', 'xhigh'], "Codex's gpt-6-luna takes no effort xhigh, so refactoring did not run on Codex; it takes low, medium, high. "],
+  ]) {
+    const f = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
+    assert.throws(() => run(['run', review, '--caller', 'claude', '--runner', 'codex', '--model', model, ...effort, ...base], f.deps), (err) => err instanceof RunnerFailed && err.exitCode === 4
+      && err.message === `${says}${review} falls back to Claude Code, with --runner claude on its Claude model in check-it's table`, review);
+    assert.equal(f.spawned.length, 0, review);
   }
+});
+
+test('a model or an effort Codex does not list is refused from Codex itself, and none is put in its place (test double for codex)', () => {
+  const unknown = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
+  assert.throws(() => run(['run', 'reviewer', '--caller', 'codex', '--runner', 'codex', '--model', 'gpt-9-sol', ...base], unknown.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
+    && err.message === 'Codex lists no model named gpt-9-sol, so reviewer was not started, and no other is put in its place; it lists gpt-6.1-sol, gpt-6-luna');
+  assert.equal(unknown.listed.length, 1);
+  assert.equal(unknown.spawned.length, 0);
+  const effort = fakeDeps({ outcome: writes('R', completed(1, 0, 1)) });
+  assert.throws(() => run(['run', 'refactoring', '--caller', 'codex', '--runner', 'codex', '--model', 'gpt-6-luna', '--effort', 'xhigh', ...base], effort.deps), (err) => err instanceof CheckItError && !(err instanceof RunnerFailed)
+    && err.message === "Codex's gpt-6-luna takes no effort xhigh, so refactoring was not started, and no other is put in its place; it takes low, medium, high");
+  assert.equal(effort.spawned.length, 0);
 });
 
 test('the proving agent on Codex reproduces in a copy the script makes, the one folder its sandbox may write, and the copy goes with its ledger lines whether the run passed or failed (test double for codex)', () => {
@@ -1078,7 +1088,7 @@ test('a Claude model is one of the aliases Agent takes and an effort one claude 
     ['opus', 'extreme', /Claude's opus takes no effort extreme, so reviewer was not started, and no other is put in its place; it takes low, medium, high, xhigh, max/],
   ]) {
     const f = claudeDeps({ outcome: () => ({ stdout: claudeResult() }) });
-    throwsCheck(() => run(['run', 'reviewer', '--caller', 'antigravity', '--runner', 'claude', '--model', model, '--effort', effort, '--unverified', ...base], f.deps), pattern);
+    throwsCheck(() => run(['run', 'reviewer', '--caller', 'claude', '--runner', 'claude', '--model', model, '--effort', effort, ...base], f.deps), pattern);
     assert.equal(f.spawned.length, 0);
   }
   const bare = claudeDeps({ outcome: () => ({ stdout: claudeResult() }) });

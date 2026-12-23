@@ -17,7 +17,8 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   model listing, so the script holds what it takes: the aliases and efforts
   *Each review's runner and model* in SKILL.md names, from `claude --help`
   (Claude Code 2.1.332). Any other is refused with exit
-  1 before anything starts, and none is put in its place. The call passes no
+  1 before anything starts, and none is put in its place; from another product
+  it is exit 4, and the review falls back to that product. The call passes no
   `--fallback-model`, so Claude Code puts no other model in place either, and
   the cost line names the model it ran on.
 - **It runs as a fresh `claude -p`, with the prompt on stdin.** The

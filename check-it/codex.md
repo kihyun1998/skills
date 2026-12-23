@@ -19,11 +19,13 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   `lens` on `thegraph`'s open-decision route takes `--change`, as their
   `prompt` does.
 - **The model is checked before anything starts.** The script reads
-  `codex debug models`, Codex's own listing, and stops with exit 1, starting
-  nothing, where the model is not in it or the effort is not one of that
-  model's levels. No other model or effort is put in its place, so that review
-  is not run, and the result names the row and what the listing named. A
-  listing Codex could not give is a failure of the run (exit 4, below).
+  `codex debug models`, Codex's own listing, and starts nothing where the model
+  is not in it or the effort is not one of that model's levels. The listing
+  changes: on 2026-12-23 it dropped `gpt-6.1-sol` within hours of a review that
+  ran on it. From another product that is a failure of the run (exit 4, below),
+  as a listing Codex could not give is, so the review falls back. From Codex it
+  is refused with exit 1 and no other model or effort is put in its place: that
+  review is not run, and the result names the row and what the listing named.
 
 - **It is held read-only, with the network on.** The exact `codex
   exec` call is `RUNNERS.codex` in [scripts/runners.mjs](scripts/runners.mjs):
@@ -109,7 +111,8 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
 - **When it fails from another product, it falls back to that product
   without asking.** The
   script exits 3 when Codex says it is out of usage, and 4 on any other
-  failure: no `codex` on PATH, a model listing it could not give, a hook
+  failure: no `codex` on PATH, a model listing it could not give or one
+  without the row's model or effort, a hook
   command that would need quoting, a non-zero exit, the time limit, no report,
   no `turn.completed`. Either way the review runs again on the calling
   product, as the script's message names: from Claude Code on its row's Claude

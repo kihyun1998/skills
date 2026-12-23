@@ -105,11 +105,11 @@ test('a row for the proving agent on another product, from a product that keeps 
   assert.match(out, /^report: proving /m);
 });
 
-test('a call the script refused on another product\'s runner, such as a model it does not list, is not run, and nothing runs in its place (#218)', async () => {
-  const { deps, calls } = fakeDeps([{ review: 'reviewer', runner: 'codex', result: failedRun(1, 'Codex lists no model named bogus, so reviewer was not started') }]);
-  const out = await run(['review', 'reviewer', ...base, '--row', 'reviewer=codex:bogus'], deps);
+test('a call the script refused on another product\'s runner is not run, and nothing runs in its place (#218)', async () => {
+  const { deps, calls } = fakeDeps([{ review: 'reviewer', runner: 'codex', result: failedRun(1, 'the brief could not be written') }]);
+  const out = await run(['review', 'reviewer', ...base], deps);
   assert.deepEqual(started(calls), ['reviewer codex']);
-  assert.match(out, /^not run: reviewer: Codex lists no model named bogus, so reviewer was not started$/m);
+  assert.match(out, /^not run: reviewer: the brief could not be written$/m);
 });
 
 test('a review that falls back starts again at once, without waiting for the others to end (#218)', async () => {
