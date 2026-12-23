@@ -32,6 +32,7 @@ import {
   baseName,
   sheetLine,
   sheetPathFor,
+  stateDirIn,
   routeName,
   startRun,
   stepLabel,
@@ -97,9 +98,9 @@ const HC_MS = 5_000
 // This session's hc terminal, from $HC_TERMINAL_ID: unset outside Herdr, and then hc is never asked.
 let hcId: string | null = null
 
-// The session's folder, whose name heads each sheet's file name; and the OS temp folder, asked once.
+// The session's folder, whose name heads each sheet's file name; and the person's home folder, asked once.
 let cwd: string | null = null
-let tempDir: string | null | undefined
+let homeDir: string | null | undefined
 // The sheet's modification time when it was last read, so an unchanged sheet is not read again.
 let sheetSeen = -1
 
@@ -197,13 +198,13 @@ const readBrief = async ($: EngineInterface, path: string) => {
   await setRun($, r => (r === null || r.kind !== 'worker' ? r : { ...r, sheet }))
 }
 
-// The worker's brief in the thegraph temp folder, named after the run id and slug.
+// The worker's brief in thegraph's state folder, named after the run id and slug.
 const findBrief = async ($: EngineInterface) => {
   const herd = (await read($, run))?.herd
-  const temp = herd == null ? null : await askTempDir($)
-  if (herd == null || temp === null) return
-  const sep = temp.includes('\\') ? '\\' : '/'
-  const dir = `${temp.replace(/[\\/]+$/, '')}${sep}thegraph`
+  const home = herd == null ? null : await askHomeDir($)
+  if (herd == null || home === null) return
+  const dir = stateDirIn(home)
+  const sep = dir.includes('\\') ? '\\' : '/'
   let names: string[]
   try {
     names = (await $.fs.list(dir)).filter(f => f.kind === 'file').map(f => f.name)
@@ -293,27 +294,27 @@ const checkIssueGh = async ($: EngineInterface) => {
 }
 
 // No shell runs the argv: cmd answers on Windows, sh elsewhere.
-const TEMP_ASKS: readonly (readonly string[])[] = [
-  ['cmd', '/c', 'echo %TEMP%'],
-  ['sh', '-c', 'printf %s "${TMPDIR:-/tmp}"'],
+const HOME_ASKS: readonly (readonly string[])[] = [
+  ['cmd', '/c', 'echo %USERPROFILE%'],
+  ['sh', '-c', 'printf %s "$HOME"'],
 ]
 
-const askTempDir = async ($: EngineInterface): Promise<string | null> => {
-  if (tempDir !== undefined) return tempDir
-  tempDir = null
-  for (const argv of TEMP_ASKS) {
+const askHomeDir = async ($: EngineInterface): Promise<string | null> => {
+  if (homeDir !== undefined) return homeDir
+  homeDir = null
+  for (const argv of HOME_ASKS) {
     try {
       const r = await $.process.run(argv, { timeoutMs: 5_000 })
       const dir = r.stdout.trim()
       if (r.exitCode === 0 && dir !== '' && !dir.includes('%')) {
-        tempDir = dir
+        homeDir = dir
         break
       }
     } catch {
       // This one cannot start here; ask the next.
     }
   }
-  return tempDir
+  return homeDir
 }
 
 // Reads the sheet again when its file has changed since the last read.
@@ -726,9 +727,9 @@ export const register: Register = on => {
     if (e.skill === 'thegraph' || e.skill === 'thegraph-herdr') {
       // Name this run's sheet now and tell the run, so the one file is known to be ours.
       const kind: Kind = e.skill === 'thegraph' ? 'thegraph' : 'herdr'
-      const temp = await askTempDir($)
+      const home = await askHomeDir($)
       const hex = Math.floor(Math.random() * 0x100000000).toString(16).padStart(8, '0')
-      const sheetPath = temp === null ? null : sheetPathFor(temp, baseName(cwd ?? '') || 'repo', t, hex)
+      const sheetPath = home === null ? null : sheetPathFor(home, baseName(cwd ?? '') || 'repo', t, hex)
       await beginRun($, { ...startRun(pendingLabel, t, kind), sheetPath })
       pendingLabel = null
       forgetWatch()

@@ -229,8 +229,8 @@ option's name with `--mode`:
 | Claude Code | `auto` | `--permission-mode auto` | auto mode: Claude Code's classifier approves or refuses each call |
 | Claude Code | `manual` | `--permission-mode manual` | asks each time |
 | Codex | `yolo` | `--yolo` | no approvals and no sandbox: every command runs as the person, and the worker's `hc send` reaches this session directly |
-| Codex | `approve-for-me` | `--approve-for-me` | the `workspace-write` sandbox; a command that has to leave it goes to Codex's automatic reviewer instead of the person. The worker's `hc send` is one: it fails in the sandbox, and once run outside it with the reviewer's approval it arrives |
-| Codex | `on-request` | `-a on-request -s workspace-write` | the `workspace-write` sandbox; a command that has to leave it waits on the person's approval, which `hc` reports as `blocked`. The worker's `hc send` is one, so each report waits on an approval |
+| Codex | `approve-for-me` | `--approve-for-me --add-dir <the brief's folder>` | the `workspace-write` sandbox; a command that has to leave it goes to Codex's automatic reviewer instead of the person. The worker's `hc send` is one: it fails in the sandbox, and once run outside it with the reviewer's approval it arrives |
+| Codex | `on-request` | `-a on-request -s workspace-write --add-dir <the brief's folder>` | the `workspace-write` sandbox; a command that has to leave it waits on the person's approval, which `hc` reports as `blocked`. The worker's `hc send` is one, so each report waits on an approval |
 
 **A setting the calling product does not have is said before anything starts.**
 A Codex question shows only the three Codex rows; where the person names a

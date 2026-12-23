@@ -3,7 +3,7 @@ import type { Engine } from 'claude-code/testing'
 import type { On } from 'claude-code'
 import type { Chip, Run } from '../types'
 
-import { CONFIRM, DECIDE, REVIEW, FIX, RECHECK, GROUPS, onQuestion, findingsPathIn, parseFindings, parseBrief, CHIP_KEY, CONDUCTOR_KEY, WORKER_KEY, addLog, chipOf, gantt, isDone, pressOf, stepAt, turnSummary, isSheetPath, sheetLog, testCounts, testOf, labelOf, onAnswer, onEdit, onSkill, parseSheet, stepsOf, onTurnEnd, signalSummary, startRun, stateOf, keepTurnLine, turnLineOf } from '../hooks/run'
+import { CONFIRM, DECIDE, REVIEW, FIX, RECHECK, GROUPS, onQuestion, findingsPathIn, parseFindings, parseBrief, CHIP_KEY, CONDUCTOR_KEY, WORKER_KEY, addLog, chipOf, gantt, isDone, pressOf, stepAt, turnSummary, isSheetPath, sheetPathFor, sheetLog, testCounts, testOf, labelOf, onAnswer, onEdit, onSkill, parseSheet, stepsOf, onTurnEnd, signalSummary, startRun, stateOf, keepTurnLine, turnLineOf } from '../hooks/run'
 
 const MIN = 60_000
 
@@ -410,7 +410,7 @@ describe('thegraph-panel', () => {
 
   test('thegraph is told where its run sheet is, and a sheet written there by any tool is read', async ($, on) => {
     const fs = sheetFiles(on)
-    on('process.run', () => ({ value: { exitCode: 0, stdout: '/tmp\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
+    on('process.run', () => ({ value: { exitCode: 0, stdout: '/home/u\n', stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }))
     await start($, on)
     const ui = await band($)
     await say($, '/thegraph')
@@ -418,13 +418,13 @@ describe('thegraph-panel', () => {
     const path = /This run's run sheet: (\S+)/.exec(told)?.[1] ?? ''
     expect(told.startsWith('BODY')).toBe(true)
     expect(isSheetPath(path)).toBe(true)
-    expect(path.startsWith('/tmp/thegraph/w-')).toBe(true)
+    expect(path.startsWith('/home/u/.local/state/thegraph/w-')).toBe(true)
     // Written by the shell, as a run in bypass mode writes it; read once any tool call has run.
     fs.write(path, sheetText('~'))
     await bash($, `sed -i 's/x/y/' ${path}`)
     expect(flat(await ui.drawn())).toContain('make-it ◐ › check-it')
     // Another session's sheet in the same folder, newer and finished, is not this run's.
-    fs.write('/tmp/thegraph/w-20261008-0000-deadbeef.md', sheetText('x'))
+    fs.write('/home/u/.local/state/thegraph/w-20261008-0000-deadbeef.md', sheetText('x'))
     await bash($, 'true')
     expect(flat(await ui.drawn())).toContain('make-it ◐ › check-it')
     // The next shell write to this run's sheet is read again.
@@ -1293,6 +1293,9 @@ describe('run', () => {
     expect(isSheetPath(SHEET)).toBe(true)
     expect(isSheetPath('/tmp/thegraph/skills-20261007-0900-0123abcd.md')).toBe(true)
     expect(isSheetPath('D:\\github\\skills\\thegraph\\SKILL.md')).toBe(false)
+    const onWindows = sheetPathFor('C:\\Users\\u', 'skills', 0, '0123abcd')
+    expect(onWindows.startsWith('C:\\Users\\u\\.local\\state\\thegraph\\skills-')).toBe(true)
+    expect(isSheetPath(onWindows)).toBe(true)
     expect(isSheetPath('/tmp/notes/penterm-20261007-1542-7f3a9c2e.md')).toBe(false)
   })
 

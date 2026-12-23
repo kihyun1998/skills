@@ -20,7 +20,7 @@ argument. Where the brief
 lacks one of the three, say so first, and read what was given. Where the arguments are empty, or
 only point elsewhere (*"see task message"*), say the brief was empty and stop:
 that is the check not run, and the caller reports it so. **The report is the
-whole result**: return it as the final message, graded and cited. **Edit nothing, and write no file outside the OS temp folder.** A probe
+whole result**: return it as the final message, graded and cited. **Edit nothing, and write no file outside the OS temp folder and the run folder and ledger the brief names.** A probe
 the pass runs — a test, a script, a reproduction — is written there. Where it
 can only run inside the repository's tree, such as a test its toolchain finds
 only there, the pass copies the tree into the OS temp folder without its `.git`,

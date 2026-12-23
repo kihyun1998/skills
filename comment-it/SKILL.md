@@ -13,7 +13,7 @@ effort: medium
 **This runs in a fresh agent, not in the session that wrote the code**, as
 `lens` does. Everything it reads arrives in the argument the person types after
 `/comment-it`: the repository's root and the scope, since only that argument
-reaches the fork. **Edit nothing, and write no file outside the OS temp folder**: a probe
+reaches the fork. **Edit nothing, and write no file outside the OS temp folder and the run folder and ledger the argument names**: a probe
 that traces a claim is written there, and one that must run inside the tree runs
 in a copy made there without its `.git`, with `git init` where it needs git,
 since a linked worktree's `.git` points at the reviewed repository's own. That

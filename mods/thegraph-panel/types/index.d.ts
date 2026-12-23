@@ -14,7 +14,7 @@ export type SignalRec = { skill: string; at: number }
 /** One step line of a run sheet: `- [~] make-it`, and the note under it for the next step. */
 export type SheetStep = { key: string; mark: 'todo' | 'doing' | 'done'; note: string | null }
 
-/** The run sheet thegraph keeps in the OS temp folder (ADR-0080), as last written. */
+/** The run sheet thegraph keeps in `~/.local/state/thegraph/` (ADR-0080), as last written. */
 export type Sheet = {
   path: string
   /** The issue as read-it resolved it, and its title. */

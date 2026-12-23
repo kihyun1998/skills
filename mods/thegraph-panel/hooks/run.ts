@@ -243,17 +243,24 @@ export const stateOf = (run: Run, key: string): StepState => {
 const SHEET_PATH = /[\\/]thegraph[\\/][^\\/]+-\d{8}-\d{4}-[0-9a-f]{8}\.md$/i
 export const isSheetPath = (path: string): boolean => SHEET_PATH.test(path)
 
+/** Where runs keep their files: `<home>/.local/state/thegraph`, in the home folder's own separator. */
+export const stateDirIn = (home: string): string => {
+  const sep = home.includes('\\') ? '\\' : '/'
+  return [home.replace(/[\\/]+$/, ''), '.local', 'state', 'thegraph'].join(sep)
+}
+
 /**
- * The path a run's sheet gets: `<temp>/thegraph/<repo>-<yyyymmdd>-<hhmm>-<hex>.md`, in the
- * temp folder's own separator, the time as the engine's clock reads it locally.
+ * The path a run's sheet gets: `<repo>-<yyyymmdd>-<hhmm>-<hex>.md` in that folder, the
+ * time as the engine's clock reads it locally.
  */
-export const sheetPathFor = (tempDir: string, repo: string, now: number, hex: string): string => {
-  const sep = tempDir.includes('\\') ? '\\' : '/'
+export const sheetPathFor = (home: string, repo: string, now: number, hex: string): string => {
+  const dir = stateDirIn(home)
+  const sep = dir.includes('\\') ? '\\' : '/'
   const d = new Date(now)
   const two = (n: number) => String(n).padStart(2, '0')
   const stamp = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`
   const name = repo.replace(/[^\w.-]+/g, '-') || 'repo'
-  return `${tempDir.replace(/[\\/]+$/, '')}${sep}thegraph${sep}${name}-${stamp}-${hex}.md`
+  return `${dir}${sep}${name}-${stamp}-${hex}.md`
 }
 
 /** The line added to thegraph's text so the run writes where this plugin watches. */

@@ -48,8 +48,8 @@ const PRODUCTS = {
     cli: 'codex',
     modes: {
       yolo: { flags: ['--yolo'] },
-      'approve-for-me': { flags: ['--approve-for-me'] },
-      'on-request': { flags: ['-a', 'on-request', '-s', 'workspace-write'] },
+      'approve-for-me': { flags: ['--approve-for-me'], isSandboxed: true },
+      'on-request': { flags: ['-a', 'on-request', '-s', 'workspace-write'], isSandboxed: true },
     },
   },
 };
@@ -174,13 +174,13 @@ function checkCodexModel(model, effort) {
 }
 
 function launchArgs({ product, model, effort, mode, task, hooks, conductor, brief }) {
-  const { flags } = modeOf(product, mode);
+  const { flags, isSandboxed } = modeOf(product, mode);
   if (product === 'claude') {
     return ['claude', '--model', model, '--effort', effort, ...flags, '--settings', hooks, task];
   }
   const guard = hookCommand(process.execPath, join(here, 'codex-hook.mjs'), brief);
   if (guard === undefined) fail(`the path of node (${process.execPath}), of ${join(here, 'codex-hook.mjs')} or of the brief (${brief}) holds a space, a quote or a shell character, which Codex's hook command does not take; nothing was started`);
-  return ['codex', '--no-daemon', '-m', model, '-c', `model_reasoning_effort=${JSON.stringify(effort)}`, ...flags, ...codexHookArgs(conductor, guard), task];
+  return ['codex', '--no-daemon', '-m', model, '-c', `model_reasoning_effort=${JSON.stringify(effort)}`, ...flags, ...(isSandboxed ? ['--add-dir', dirname(brief)] : []), ...codexHookArgs(conductor, guard), task];
 }
 
 function settle(name, seconds) {

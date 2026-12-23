@@ -17,8 +17,10 @@ stays correct by *not* absorbing the concerns of the things that consume it.
 
 ## The run sheet
 
-A run keeps one file while it lasts: its **run sheet**, in a `thegraph/` folder
-of the OS temp directory (`$TMPDIR`, `%TEMP%`), named
+A run keeps one file while it lasts: its **run sheet**, in
+`~/.local/state/thegraph/` (`%USERPROFILE%\.local\state\thegraph\` on Windows),
+made where it is not there: the OS temp folder is not used, since macOS empties
+it on a reboot and a run's files went with it. It is named
 `<repo>-<yyyymmdd-hhmm>-<8 random hex>.md` — **unless this text ends by naming
 the path (`This run's run sheet: …`); then use that one**, since whatever named it
 reads the run there. It is what lets a step tell the next
@@ -63,7 +65,8 @@ the line for the next step under it, and mark the next one `[~]` before calling
 it. A note that would have to wait for the end is the note the next step needed.
 
 **Make it once `read-it` has resolved the issue**, before the confirm stop. The
-sheets of a repository are those in that folder with some step not `[x]` whose
+sheets of a repository are those in that folder, or in `thegraph/` in the OS temp
+folder (`$TMPDIR`, `%TEMP%`), where earlier runs kept them, with some step not `[x]` whose
 `repo`, resolved to its real path, is this working tree's real path (on macOS
 `/var` and `/private/var` are one folder). First look among them for one with
 this issue — by where it lives *or* its title, since a local issue moves when

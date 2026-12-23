@@ -112,6 +112,14 @@ outside Codex's sandbox:
 | `-a on-request -s workspace-write` | fails in the sandbox the same way; run again outside it, Codex asked the person ("Would you like to run the following command?"), hc reported the worker `blocked` meanwhile, and once approved it arrived |
 | `-a never -s workspace-write` | fails, and nothing can run it outside the sandbox, so the worker can never report: not offered |
 
+**The two sandboxed choices are started with `--add-dir <the brief's folder>`**,
+where the run sheet, the ledger, the run folder and the worker's report are. The
+sandbox lets a command write the tree and the OS temp folder only: `codex sandbox
+-c 'sandbox_mode="workspace-write"'` refused a write under `~/.local/state/`
+(`EPERM`) and made it once the folder was in
+`sandbox_workspace_write.writable_roots` (codex-cli 0.172.0, Windows). Not run
+with a worker: that `--add-dir` does the same is its help text's word.
+
 Adding hc's state folder as writable (`--add-dir ~/.local/state/herdr-core`)
 did not help: `hc send` then hung for more than 10 seconds and never arrived.
 

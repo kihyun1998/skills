@@ -22,12 +22,14 @@ Each group is measured with `du -sh` on the paths it names, in parallel.
 **Can be deleted, after the person confirms:**
 
 - **Ledger leftovers.** Every ledger, at the places [RULES.md](RULES.md) puts
-  one: `<OS temp>/thegraph/*.made.md`, `<OS temp>/made-*/made.md`, and for Claude
+  one: `~/.local/state/thegraph/*.made.md`, `<OS temp>/thegraph/*.made.md` (runs
+  started before the folder moved), `<OS temp>/made-*/made.md`, and for Claude
   Code `<scratchpad root>/*/*/scratchpad/made/made.md`, its lines read together
   by path as RULES.md says. Each item still open in it: its path, what it is,
   who made it and when (the file's date). A kept item is listed apart and never
   offered.
-- **Run folders**: `<OS temp>/thegraph/*.made/`, `<OS temp>/made-*/` and
+- **Run folders**: `~/.local/state/thegraph/*.made/`, `<OS temp>/thegraph/*.made/`,
+  `<OS temp>/made-*/` and
   `<scratchpad root>/*/*/scratchpad/made/`, each read through its ledger.
 - **Folders with an owner marker**: `<OS temp>/*/.made`, the marker's line read
   for who made it.

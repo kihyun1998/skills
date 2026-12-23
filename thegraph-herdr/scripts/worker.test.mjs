@@ -303,7 +303,7 @@ test('a Codex worker starts on codex with --no-daemon, its trusted hooks and the
   const argv = JSON.parse(readFileSync(join(w.state, 'argv-codex.json'), 'utf8'));
   const hook = `${process.execPath} ${join(here, 'codex-hook.mjs')} ${w.brief}`;
   assert.deepEqual(argv, [
-    '--no-daemon', '-m', 'gpt-x', '-c', 'model_reasoning_effort="high"', '-a', 'on-request', '-s', 'workspace-write',
+    '--no-daemon', '-m', 'gpt-x', '-c', 'model_reasoning_effort="high"', '-a', 'on-request', '-s', 'workspace-write', '--add-dir', dirname(w.brief),
     '--dangerously-bypass-hook-trust',
     '-c', `hooks.Stop=[{hooks=[{type="command",command="hc send t99 'turn ended' >/dev/null"}]}]`,
     '-c', `hooks.PreToolUse=[{matcher="^(Bash|apply_patch)$",hooks=[{type="command",command="${hook}",timeout=30}]}]`,

@@ -14,6 +14,16 @@
 > and the children are listed without checkboxes so `thegraph-panel` does not read
 > them as steps.
 
+> **Amended 2026-12-24 for #208: the sheet and the files named after it are in
+> `~/.local/state/thegraph/`, no longer in the OS temp folder.** macOS empties that
+> folder on a reboot, and one mid-run removed the sheet, the briefs, the reports
+> and the ledger; only the conductor's conversation still held the answers. Where
+> this record says the OS temp folder, read the new one. The OS no longer clears a
+> run nobody ended, its copies and builds included, so `clean-it` is what finds
+> it. Runs already in the temp folder are not moved over. A Codex worker in
+> a sandbox is given the folder with `--add-dir`, since it may otherwise write only
+> the tree and the temp folder.
+
 **Status:** accepted. Amends [ADR-0071](0071-thegraph-is-four-skills-in-order.md),
 which left `thegraph` with no run state.
 
