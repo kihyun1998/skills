@@ -148,9 +148,6 @@ way to "no action" is handing that reasoning over instead of the errand.
   defect.
 - **A pass that finds nothing changes nothing.** A clean read, reported as clean,
   is a real result.
-- **The trigger is a spike, not a schedule.** A reactive series that keeps
-  catching *new* gaps one probe at a time is not bad luck — it is the signal that
-  an enumeration is incomplete, and it is what this pass is for.
 
 ## Verification
 
