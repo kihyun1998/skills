@@ -122,6 +122,14 @@
 > what is offered. Not measured: whether Herdr's own "agent needs you" notification
 > fires for a worker without a pane, and where Esc goes while a worker is peeked.
 >
+> **Amended on 2026-12-23 (#241).** Repeated mechanical edits are proposed on Opus
+> `low`, not Sonnet `medium`; every other issue stays at `medium` or above. The
+> maintainer chose this. claude.dev's "What a task costs on Opus 5.5" says to keep
+> Opus and set `low` for a mechanical edit across many files. A small issue alone
+> does not get `low`: "Spending your effort" keeps it for work a person is
+> watching, and a worker runs unwatched. Not measured: whether a worker at `low`
+> follows `make-it` and `check-it` whole. One that skips a step reopens this.
+>
 > **Amended on 2026-12-22.** A Claude Code worker's turn that ends while its own
 > `check-it.mjs review` runs in the background no longer wakes the conductor
 > (#216). The `Stop` hook's input lists the session's background tasks, each shell

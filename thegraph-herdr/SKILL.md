@@ -187,7 +187,7 @@ shows its route and the worker model and effort proposed for it, with the reason
 | The work | Proposed on Claude Code | Proposed on Codex (itself a proposal, as *Who picks a model* says) |
 |---|---|---|
 | any route, by default | `opus`, `medium` | `gpt-6.1-sol`, `medium` |
-| well defined and repeated, with little judgement: one wording swept across files, the same mechanical edit many times | `sonnet`, `medium` | `gpt-6-luna`, `medium` |
+| well defined and repeated, with little judgement: one wording swept across files, the same mechanical edit many times | `opus`, `low` | `gpt-6-luna`, `medium` |
 | one of: a bug whose cause is unconfirmed; a change to a public API or a boundary between modules; code with no test to lean on; a large refactor, a migration, or an architecture change | `opus`, `high` | `gpt-6.1-sol`, `high` |
 
 The route does not pick the model: a skill change that carries several decisions
@@ -608,7 +608,7 @@ commits: <the short hash of each commit no `## Children` line names, as it lands
 - #37 — opus medium, done, 703ccfd
 - #36 — opus medium, committed, 5d1e0aa, open: <its human check>
 - #38 — opus high, tg-3f9a01c2-38 under way
-- #39 — sonnet medium, waiting
+- #39 — opus low, waiting
 
 ## Answers
 - #38: <the question> — <the person's answer>

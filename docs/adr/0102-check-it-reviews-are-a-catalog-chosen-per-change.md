@@ -261,6 +261,11 @@ maintainer was shown:
   made unasked is not seen beforehand, and how busy the machine will be when
   the suite runs is not known at the confirm stop. Nothing was run to measure
   the new set.
+- **For keeping `high` on Opus 5.6** (#241, 2026-12-23): the reviewer's Claude
+  row and `lens` keep the effort set on Opus 5.5, though the same post says to
+  retest. The maintainer chose not to run the comparison: `lens` now runs only
+  where there is risk, and that Claude row only where Codex fails. Whether
+  `medium` would do is not known; the cost lines of real runs reopen it.
 - **For the runner** (#141): one trial of the bug prompt on `codex exec`
   (codex-cli 0.171.0, 2026-11-23, on the issue's decision comment): 60 s,
   136,205 input tokens (95,104 cached), 1,994 output, no bug reported; writes
