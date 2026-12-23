@@ -323,8 +323,10 @@ In a
 `## Question` and its `hc send` line); anywhere else, in a `thegraph` session or
 a direct `/check-it`, it is asked directly, as `thegraph`'s *What holds
 everywhere* says a question is put. A report
-with no finding in it asks nothing, except whether to run a review again that
-printed `tree changed:`, and the result says the reviews found nothing.
+with no finding in it asks nothing about findings, and the result says the
+reviews found nothing. The other two questions are still asked where they
+apply: whether to run the suite or a lane still to run, and whether to run a
+review again that printed `tree changed:`.
 
 **Before the question, the report is summed up in the chat.** The
 **summary** is written from the saved file, the findings report where
