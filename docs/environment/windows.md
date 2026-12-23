@@ -55,3 +55,22 @@ compiled at test time with .NET Framework 4's
 46650895205): `csc.exe` was there, and the launcher passed its arguments,
 standard input and output, and exit code through. Where `csc.exe` is missing
 the test file fails rather than skipping. Not measured on this machine.
+
+## A `claude` that nvm retired
+
+`hc run` finds `claude` on the PATH of the `herdr-core` daemon. Where npm
+installed it under nvm for Windows 2, that is nvm's shim folder. A shim that is
+gone there stops every `thegraph-herdr` worker from starting (`spawn_failed:
+cannot start "claude": claude: not found on PATH`), while the conductor's own
+shell may still find `claude`, since its PATH also holds node's install folder.
+
+Seen once, on 2026-12-22 (Windows 11, nvm 2.0.1): the shim folder held
+`claude.exe.nvm-retired-…` and no `claude.exe`, hours after workers had started
+normally. npm's `claude` files had been rewritten that afternoon, so a Claude
+Code auto-update is the likely cause; that is read from the times, not
+reproduced.
+
+`nvm reshim` linked `claude.exe` again and the next worker started. It changes
+the machine, so a session asks before running it. nvm for Windows 1.2.2 has no
+`reshim` command (its usage text, 2026-12-23), and a `claude` from Claude
+Code's own installer (`~/.local/bin`) does not go through nvm.

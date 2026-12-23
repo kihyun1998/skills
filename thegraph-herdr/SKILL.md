@@ -386,7 +386,8 @@ For each issue:
    - **`exited`** or **`gone`**, exit 1: it did not start. The script prints
      the end of its screen; handle it as `stuck`. Exit 1 with no JSON line, a
      refusal or `hc run`'s own failure (`spawn_failed` where the product is
-     not on the PATH `hc` starts programs with), started nothing.
+     not on the PATH `hc` starts programs with, whose message says what to try;
+     a fix that changes the machine is the person's to agree to), started nothing.
 4. **End the turn, and let the workers' news come to this session.** `hc` types
    into this session, tagged `<hc …>`, every report a worker sends with `hc send`,
    a note when a worker is blocked or exits, and the run's Stop hook's `turn ended`

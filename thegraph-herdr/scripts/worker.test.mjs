@@ -475,6 +475,8 @@ test('no Claude worker starts where claude is missing from the PATH hc starts pr
   const r = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /spawn_failed: .* claude is not on the PATH hc starts programs with/);
+  if (windows) assert.match(r.stderr, /claude\.exe\.nvm-retired-.*nvm reshim.*docs\/environment\/windows\.md.*Nothing is running/s);
+  else assert.doesNotMatch(r.stderr, /reshim/);
   assert.deepEqual(w.hcState().terminals, {});
 });
 

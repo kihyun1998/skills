@@ -314,7 +314,8 @@ function launch(argv) {
   if (started.status !== 0) {
     rmSync(mark, { force: true });
     const e = hcError(started);
-    const missing = e.kind === 'spawn_failed' ? ` ${product.cli} is not on the PATH hc starts programs with (docs/environment/herdr-path.md).` : '';
+    const retired = process.platform === 'win32' ? ` Where nvm's shim folder holds a ${product.cli}.exe.nvm-retired-… file and no ${product.cli}.exe, nvm reshim (nvm for Windows 2) links it again (docs/environment/windows.md); it changes the machine, so ask the person before running it.` : '';
+    const missing = e.kind === 'spawn_failed' ? ` ${product.cli} is not on the PATH hc starts programs with (docs/environment/herdr-path.md).${retired}` : '';
     fail(`hc run did not start ${o.name}: ${e.kind}: ${e.message}.${missing} Nothing is running`);
   }
   const result = { name: o.name, product: o.product, argv: args, ...settle(o.name, seconds) };
