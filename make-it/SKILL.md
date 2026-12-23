@@ -34,6 +34,17 @@ file agents read (`AGENTS.md`, `CLAUDE.md`), call `ki-writing-for-agents` before
 writing it: how such prose is shaped is its. A skill that also carries scripts
 takes the test section below for those scripts as well.
 
+## A goal that is a number
+
+**Where the issue asks for a number to move** (faster, smaller, more accurate),
+measure it before changing anything, and say what must stay the same. How to
+reach it is yours: try what the measurement points at, and *one behaviour at a
+time*, below, does not apply. Keep what is clearly better, by more than the
+measurement varies between runs, with the tests that cover it passing, and take
+the rest out. Stop at the number asked for, or where nothing left is worth its
+cost, and hand on the command and the numbers before and after. A number not
+reached is reported as not reached.
+
 ## Tests
 
 **Where the change alters what code does** — a new behaviour, or a bug fixed —

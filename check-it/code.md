@@ -6,7 +6,9 @@ Read this where the change compiles or runs, or where the reviewer (5) reported 
 
 **Cost (7)**: no defect without a number. A slowdown that was measured, with
 something to compare it against, is a defect. A shape nobody measured is a
-question, and it is asked as one. **Read [benchmark.md](benchmark.md) when** the
+question, and it is asked as one. Where the issue asked for a number to move,
+`make-it` handed on the command and the numbers before and after: read those, and
+run the command again only where the code changed since. **Read [benchmark.md](benchmark.md) when** the
 change claims a performance effect, a review flags a possible slowdown, or the
 repository's build guidance names the path as needing a benchmark; otherwise it
 is not read. The reviews run beside this check, so where a finding of theirs is
