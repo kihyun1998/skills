@@ -139,6 +139,15 @@
 > for `review`: nothing was sent at the turn that waited, one `turn ended` at the
 > turn after it. A Codex worker is as before.
 
+> **Amended on 2026-12-23 (#202).** Every conductor, not only a Codex one, reads
+> each live worker's report file and runs `hc get` on it before ending a turn.
+> The Stop hook and a worker's `hc send` both type into the conductor, and `hc`
+> refuses that while the conductor shows a question: a `done` was refused every
+> 30 s for 30 minutes on 2026-12-08 and lost. The report is saved before it is
+> sent, so a look after the question closes finds it, and a refused worker ends
+> its turn instead of sending again. `hc` holding the message was not chosen,
+> since `hc` is outside this repository (0.1.23's `send` has no option for it).
+
 **Status:** proposed.
 
 `thegraph-herdr` is a separate, user-invoked skill for runs inside Herdr. The

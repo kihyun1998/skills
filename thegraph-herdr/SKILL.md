@@ -400,12 +400,17 @@ For each issue:
    whatever started it, `hc get <worker> --json` each live worker still at
    `turn` 0: one `working` is under way, one `blocked` is handled as
    `blocked` in 3, and any other as `unknown` in 3.
-   **A Codex conductor can miss a note.** A message typed into a Codex session
+   **A conductor can miss a note.** While this session shows a question or a
+   permission prompt, `hc` refuses every message to it, a worker's `done`
+   included, since typing would answer the prompt. From Codex, a message typed
    while its turn is under way joins that turn and can go unanswered
-   ([codex.md](codex.md)), and a worker's note arrives whenever it is sent. So
-   from Codex, before ending each turn, read each live worker's report file: a
-   `## Question` or `## Result` not yet handled is handled as if its note had
-   come, and `hc get` each live worker for an exit or a block.
+   ([codex.md](codex.md)). So before ending each turn, one that put a question
+   to the person above all, read each live worker's report file: a `## Question`
+   or `## Result` not yet handled is handled as if its note had come. Then
+   `hc get <worker> --json` each: an exit, a block, or a turn that ended with
+   nothing new in the report is handled as its row in 5 says. A worker whose
+   screen shows its own reviews running in the background is under way, and is
+   left alone.
 5. **Act on what arrives.** First write the whole tagged message, as it
    arrived, to the issue's `….<slug>.text.txt` with this session's file tool,
    never through the shell, since its text is the worker's and a quote in it
@@ -424,7 +429,7 @@ For each issue:
    | `question <report path>` | Put the report's question to the person with the question tool, options included. Write it and the answer under `## Answers`, then send the worker the answer, as *Every message to a worker* below says, and end the turn. |
    | `stuck <report path>` | The issue departed from the plan or cannot proceed. Stop and put it to the person: their answer resumes the cluster, or ends it with `ask-it` over the children done. Write it under `## Answers`. Where the answer lets this worker go on, send it the answer and end the turn; otherwise end it with `worker.mjs end`, and check the tree as in 1, before anything else starts. Where the model fell short, including the same failure surviving three fixes, offer these options, the first that applies recommended: a way for the worker to check its own work, where it has none; a new worker one effort level up on the same model, as far as `high`; a second worker on the same model and effort; where Sonnet fell short at `high`, a new worker on Opus at `medium`; after two Opus `high` workers fell short on the issue, a new worker on Fable at `medium`; on Codex the same ladder runs `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-astra` in their place. Where a Claude worker was refused, or fell back to another model, on a cyber classifier, offer the same brief on Mythos 5.2 (`--model claude-mythos-5-2`, `high`); Codex lists no counterpart, so a Codex worker refused that way goes to the person as it is. A new worker's brief carries what this one tried and why it fell short |
    | `turn ended`, with no report from that worker since its last one | `hc read` it. A question in plain text is handled as `question`, from its screen. Anything else: send it that a turn ending is not a report, and that it reports with the brief's `hc send` lines. A turn ending that follows a report already handled is no news |
-   | `blocked` | `hc read` the worker. A question on its screen, from a skill that asked directly instead of through the report file, goes to the person with the question tool, options included; write it and the answer under `## Answers`. Send the chosen option with `hc keys`, using the keys the screen shows; an answer the options do not hold, the person types into the peeked worker. A permission prompt goes to the person the same way. Then end the turn |
+   | `blocked` | `hc read` the worker. A question on its screen, from a skill that asked directly instead of through the report file, goes to the person with the question tool, options included; write it and the answer under `## Answers`. Before sending keys, `hc read` it again: a prompt can be gone by the time the person answers, since Claude Code refuses some by itself after a while, and the keys would land in the input line. Where it is gone, send nothing and tell the person what became of it. Send the chosen option with `hc keys`, using the keys the screen shows; an answer the options do not hold, the person types into the peeked worker. A permission prompt goes to the person the same way. Then end the turn |
    | `error`, or exit | `hc read` the worker, then handle it as `stuck` |
 
    **The conductor looks a correction up.** A worker's question or permission
@@ -561,6 +566,10 @@ the report file. Write that section in full and save the file first; then run
 its line as a command of its own, and end your turn:
 - `hc send <conductor> "question <report file>"`, once `## Question` is written;
 - `hc send <conductor> "done <report file>"` or `hc send <conductor> "stuck <report file>"`, once `## Result` is written.
+
+Where `hc send` is refused because the conductor is blocked, a question is open
+on its screen: do not send again and do not use `--force`, which would answer
+it. End your turn; the conductor reads your report file before its own turn ends.
 
 The line is the kind, one space and the report file's path, and nothing else:
 the conductor's `worker.mjs note` refuses any other line, so a correction or an
