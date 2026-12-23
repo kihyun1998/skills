@@ -10,7 +10,7 @@ const refusal = rules.refusal ?? runners.refusal;
 
 const verdict = (stdin) => (refusal
   ? JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: refusal } })
-  : runners.module.codexVerdict(stdin, { platform: process.platform, env: process.env, rules: rules.module.WORKER_RULES, who: 'thegraph-herdr worker on Codex' }));
+  : runners.module.codexVerdict(stdin, { platform: process.platform, env: process.env, rules: rules.module.WORKER_RULES, who: 'thegraph-herdr worker on Codex', agreed: rules.module.agreedIn(process.argv[2]) }));
 
 function answer(stdin) {
   let input;

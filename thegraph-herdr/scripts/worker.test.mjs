@@ -301,7 +301,7 @@ test('a Codex worker starts on codex with --no-daemon, its trusted hooks and the
   assert.equal(r.status, 0, r.stderr);
   assert.equal(json(r).state, 'working');
   const argv = JSON.parse(readFileSync(join(w.state, 'argv-codex.json'), 'utf8'));
-  const hook = `${process.execPath} ${join(here, 'codex-hook.mjs')}`;
+  const hook = `${process.execPath} ${join(here, 'codex-hook.mjs')} ${w.brief}`;
   assert.deepEqual(argv, [
     '--no-daemon', '-m', 'gpt-x', '-c', 'model_reasoning_effort="high"', '-a', 'on-request', '-s', 'workspace-write',
     '--dangerously-bypass-hook-trust',
@@ -529,7 +529,7 @@ test('the Claude route runs through the same script: the hooks file is the one S
   const hooks = join(w.root, 'run.stop-hook.json');
   const r = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'done' });
   assert.equal(r.status, 0, r.stderr);
-  const shown = readFileSync(join(here, '..', 'SKILL.md'), 'utf8').match(/```json\r?\n\s*(\{"hooks".*\})\r?\n\s*```/)[1].replaceAll('<$HC_TERMINAL_ID>', 't99').replaceAll('<node>', windows ? process.execPath.replaceAll('\\', '/') : process.execPath);
+  const shown = readFileSync(join(here, '..', 'SKILL.md'), 'utf8').match(/```json\r?\n\s*(\{"hooks".*\})\r?\n\s*```/)[1].replaceAll('<$HC_TERMINAL_ID>', 't99').replaceAll('<node>', windows ? process.execPath.replaceAll('\\', '/') : process.execPath).replaceAll('<brief>', windows ? w.brief.replaceAll('\\', '/') : w.brief);
   assert.deepEqual(JSON.parse(readFileSync(hooks, 'utf8')), JSON.parse(shown));
   const guard = JSON.parse(readFileSync(hooks, 'utf8')).hooks.PreToolUse[0].hooks[0].command;
   const home = join(w.root, 'home');
@@ -541,6 +541,10 @@ test('the Claude route runs through the same script: the hooks file is the one S
   const plain = guarded('git status');
   assert.equal(plain.status, 0, plain.stderr);
   assert.equal(guarded('taskkill //F //IM python.exe').status, 2);
+  assert.equal(guarded('npm test').status, 2);
+  writeFileSync(w.brief, `${readFileSync(w.brief, 'utf8')}\nTest suite and lanes the person agreed to: \`npm test\`\n`);
+  assert.equal(guarded('npm test').status, 0);
+  assert.equal(guarded('cargo test --workspace').status, 2);
   assert.deepEqual(JSON.parse(readFileSync(join(w.state, 'argv-claude.json'), 'utf8')), [
     '--model', 'opus', '--effort', 'medium', '--dangerously-skip-permissions', '--settings', hooks, `Read ${w.brief} and do what it says.`,
   ]);
@@ -1222,4 +1226,15 @@ test('fetch exits 1 naming what is wrong where the tree or a --repo is missing o
     assert.match(r.stderr, message);
     assert.equal(r.stdout, '');
   }
+});
+
+test("the Codex worker's PreToolUse hook refuses the whole suite until the brief it is given names the command", () => {
+  const brief = join(scratch, 'suite.brief.md');
+  const hook = (command, ...args) => spawnSync(process.execPath, [join(here, 'codex-hook.mjs'), ...args], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command }, cwd: scratch }), encoding: 'utf8', windowsHide: true });
+  writeFileSync(brief, 'Test suite and lanes the person agreed to: none\n');
+  for (const args of [[], [brief], [join(scratch, 'missing.md')]]) {
+    assert.match(JSON.parse(hook('cargo test --workspace', ...args).stdout).hookSpecificOutput.permissionDecisionReason, /names no test, so it runs the whole suite/);
+  }
+  writeFileSync(brief, 'Test suite and lanes the person agreed to: `cargo test --workspace`\n');
+  assert.equal(hook('cargo test --workspace', brief).stdout, '');
 });

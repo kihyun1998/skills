@@ -122,7 +122,9 @@ as they are.
   `PreToolUse` hook refuses a shell command that kills processes by image name,
   one that kills the worker's own process or one it runs under, or does
   not write the number of the process it kills, and a write other than an append on the run's ledger, which every
-  worker and reviewer of the run shares; the repository, model-run and
+  worker and reviewer of the run shares, and a test run that names no test,
+  unless the brief's line of the suite and lanes the person agreed to holds
+  that command; the repository, model-run and
   tracker rules of a review's hook are not a worker's, since a worker edits
   the tree and runs what it needs.
   - **On Claude Code** they are a file, the run sheet's path without `.md`,
@@ -131,7 +133,7 @@ as they are.
     review among the background tasks Claude Code lists in the hook's input, so
     a script that fails sends; its `PreToolUse` hook
     runs `check-it`'s `scripts/no-image-kill.mjs` at its installed link, on
-    `Bash`, `PowerShell`, `Write` and `Edit`, with `<node>` the absolute path
+    `Bash`, `PowerShell`, `Write` and `Edit`, given the brief's path, with `<node>` the absolute path
     of the node running `worker.mjs`, since the PATH `hc` starts programs with
     need not hold it (a node installed by nvm on macOS is not on it, and the
     hook then refuses every call). It is quoted, with forward slashes on
@@ -139,7 +141,7 @@ as they are.
     unquoted backslash and again refuses every call, and node's path there
     may hold a space (`…\AppData\Local\Author Software\nvm\…`):
     ```json
-    {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"<node>\" \"$HOME/.claude/skills/thegraph-herdr/scripts/waits-on-review.mjs\" || hc send <$HC_TERMINAL_ID> 'turn ended'"}]}],"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit","hooks":[{"type":"command","command":"\"<node>\" \"$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs\"","onFailure":"block"}]}]}}
+    {"hooks":{"Stop":[{"hooks":[{"type":"command","command":"\"<node>\" \"$HOME/.claude/skills/thegraph-herdr/scripts/waits-on-review.mjs\" || hc send <$HC_TERMINAL_ID> 'turn ended'"}]}],"PreToolUse":[{"matcher":"Bash|PowerShell|Write|Edit","hooks":[{"type":"command","command":"\"<node>\" \"$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs\" \"<brief>\"","onFailure":"block"}]}]}}
     ```
   - **On Codex** they are `-c hooks.Stop=[…]` and `-c hooks.PreToolUse=[…]`
     on the worker's command line, with `--dangerously-bypass-hook-trust`,
@@ -436,6 +438,10 @@ For each issue:
    `## Carried` as a correction. The conductor looks it up the same way when it
    reads the report, and writes it under `## Answers`.
 
+   **Where the person agrees to the suite or a lane later in the run**, write the
+   command into the brief's *Test suite and lanes* line before telling the worker:
+   its hook reads that line at each call and refuses the suite until it is there.
+
    An answer that changes what the issue must do goes into that issue's
    `….<slug>.issue.md` before it is sent, as `thegraph`'s signal row *the person
    changes what the work must do* says; one the person types into a worker, the
@@ -508,7 +514,7 @@ Corrections received so far in this run, which hold for this work too: <each wit
 Earlier attempts at this issue: <or "none": what each tried and why it fell short>
 Left in the tree for you: <or "nothing": the files the person handed over>
 Reviews the person added or removed at the confirm stop: <each, or "none"; check-it chooses the rest>
-Test suite and lanes the person agreed to: <each command, or "none": then check-it reports them as not run; nothing asks again>
+Test suite and lanes the person agreed to: <each command as it is to be typed, in backticks, on this one line, separated by ";", or "none": then check-it reports them as not run; nothing asks again>
 Review runners and models changed at the confirm stop: <each row of check-it's runner and model table the person changed, its runner or its model, or "none">
 Issue file: <its ….<slug>.issue.md>, the issue's body and decision comments, with the path of each image it carries at its end; open those before starting, and give it to every check-it prompt and run call as --issue-file
 Report file: <its report file>

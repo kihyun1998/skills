@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startsAiCli, killsByImageName, decide, ownProcesses, WORKER_RULES } from './model-run-check.mjs';
+import { startsAiCli, killsByImageName, agreedCommands, decide, ownProcesses, WORKER_RULES } from './model-run-check.mjs';
 
 const REPO = 'D:/repo';
 const COPY = 'C:/Temp/run/copy';
@@ -195,10 +195,10 @@ test('inside the reviewed repository, only read commands run', () => {
     'cp -r src C:/Temp/run/copy/',
     'Copy-Item -Recurse src -Destination C:\\Temp\\run\\copy',
     'tar -cf - . | tar -xf - -C C:/Temp/run/copy',
-    'cd C:/Temp/run/copy && cargo clean && npm test',
+    'cd C:/Temp/run/copy && cargo clean && npm test a.test.js',
     'cd /c/Temp/run/copy && make',
-    'cd C:/Temp/run/copy && git init -q && npm test && rm -rf target',
-    'pushd C:/Temp/run/copy && npm test && popd && git status',
+    'cd C:/Temp/run/copy && git init -q && npm test a.test.js && rm -rf target',
+    'pushd C:/Temp/run/copy && npm test a.test.js && popd && git status',
   ]) assert.equal(run(c).code, 0, c);
 });
 
@@ -221,7 +221,7 @@ test('inside the reviewed repository, anything else is refused with "run it in y
     'cd C:/Temp/missing\nnpm test',
     'cd C:/Temp/x || true; npm test',
     'cd C:/Temp/x | cat; npm test',
-    'cd C:/Temp/run/copy && npm test; npm test',
+    'cd C:/Temp/run/copy && npm test a.test.js; npm test a.test.js',
     "sed '1e cargo clean' f.md",
     'sed s/a/b/ f.md',
     'git -c diff.external=evil diff',
@@ -287,7 +287,7 @@ test('a write into the reviewed repository is refused, from inside it or from th
 test('the copy stays fully usable, its own .git included', () => {
   for (const c of [
     'cargo clean',
-    'npm test',
+    'npm test a.test.js',
     'rm -rf target',
     'git init && git add -A && git commit -qm base',
     'echo x > out.txt',
@@ -363,7 +363,7 @@ test('reads of the reviewed repository, and commands on paths outside it, run fr
     ['git -C D:/repo diff', COPY],
     ['git diff --no-index D:/repo/f.md f.md', COPY],
     ['make -C C:/Temp/run/copy', COPY],
-    ['npm --prefix C:/Temp/run/copy test', COPY],
+    ['npm --prefix C:/Temp/run/copy test a.test.js', COPY],
     ['curl -o out.txt https://example.com/x', COPY],
     ['cargo build --manifest-path C:/Temp/run/copy/Cargo.toml', COPY],
     ['node x.mjs D:/repository/f.md', COPY],
@@ -382,7 +382,7 @@ test('reads of the reviewed repository, and commands on paths outside it, run fr
   ]) assert.equal(run(c, cwd).code, 0, c + ' in ' + cwd);
   for (const c of [
     'Get-Content D:\\repo\\f.md',
-    'npm --prefix C:\\Temp\\run\\copy test',
+    'npm --prefix C:\\Temp\\run\\copy test a.test.js',
   ]) assert.equal(ps(c, COPY).code, 0, c);
 });
 
@@ -450,13 +450,13 @@ test('PowerShell tool calls are read with PowerShell quoting, where a backslash 
   ]) assert.equal(ps(c).code, 2, c);
   for (const c of [
     'Get-Content f.md | Select-Object -First 5',
-    'Set-Location C:\\Temp\\run\\copy -ErrorAction Stop; npm test',
+    'Set-Location C:\\Temp\\run\\copy -ErrorAction Stop; npm test a.test.js',
     'Set-Location C:\\Temp\\run\\copy -ea Stop; Remove-Item -Recurse -Force .\\target',
     'Get-Content D:\\repo\\.github\\workflows\\ci.yml',
   ]) assert.equal(ps(c).code, 0, c);
 });
 
-test('the worker rules hold the kill and ledger rules only', () => {
+test('the worker rules hold the kill, ledger and suite rules only', () => {
   const worker = (command) =>
     decide(JSON.stringify({ tool_name: 'Bash', cwd: REPO, tool_input: { command } }), { env, fs, rules: WORKER_RULES, who: 'thegraph-herdr worker' });
   assert.equal(worker('taskkill /IM node.exe').code, 2);
@@ -852,4 +852,51 @@ test('the process list holds this process and the one that started it', () => {
   const own = ownProcesses({});
   assert.ok(own.has(process.pid) && own.has(process.ppid), [...own].join(' '));
   assert.ok(ownProcesses({ CLAUDE_PID: '424242' }).has(424242));
+});
+
+const suite = (command, options = {}) => run(command, COPY, { rules: ['suite'], ...options });
+
+test('a test run that names no test is refused as the whole suite, however it is started', () => {
+  for (const c of [
+    'npm test', 'npm t', 'npm run test', 'npm test -- --coverage', 'npm --prefix app test', 'pnpm test', 'pnpm -r test', 'yarn test', 'bun test',
+    'npx vitest run', "npx vitest run ''", "npx vitest run ' '", 'vitest', 'pnpm vitest run', 'pnpm exec vitest run', 'yarn vitest run .',
+    'npx vitest run --reporter dot', 'npx vitest run -t adds', 'npx vitest run --exclude src/a.test.ts', 'npx jest', 'jest --runInBand',
+    'pytest', 'pytest -q', 'python -m pytest .', 'uv run pytest -x',
+    'cargo test', 'cargo test --workspace', 'cargo +nightly test --all-targets', 'cargo test --no-fail-fast -- --nocapture', 'cargo test -- --test-threads 1',
+    'cargo test --features a', 'cargo nextest run', 'go test ./...', 'go test -v ./...', 'flutter test', 'flutter test --coverage', 'dart test',
+    'npx vitest run $(git ls-files "src/**/lint/*.test.ts")', 'npx vitest run "$(git ls-files x)"',
+    'cd app && CI=1 timeout 600 npm test 2>&1 | tail -5', 'bash -c "cargo test --workspace"',
+  ]) {
+    const r = suite(c);
+    assert.equal(r.code, 2, c);
+    assert.match(r.message, /names no test, so it runs the whole suite/, c);
+  }
+});
+
+test('a test run that names what it runs, and a command that runs no test, are not the whole suite', () => {
+  for (const c of [
+    'npm test -- src/a.test.ts', 'npm run test:unit', 'npm run build', 'npm --workspace app test', 'pnpm --filter app test', 'pnpm install',
+    'npx vitest run src/a.test.ts', 'npx vitest run src/a.test.ts --silent', 'npx vitest run --reporter=dot src/a.test.ts', 'npx vitest run --reporter dot src/a.test.ts',
+    'npx vitest related src/a.ts', 'npx vitest list', 'npx vitest --version', 'npx jest -i src/a.test.ts', 'npx jest --findRelatedTests src/a.ts',
+    'git ls-files "*.test.ts" | xargs npx vitest run', 'pytest tests/test_a.py', 'pytest -q tests/test_a.py', 'pytest -k adds',
+    'npx vitest run \\\n  src/a.test.ts', 'for t in a b; do cargo test "$t"; done', 'cargo test adds', 'cargo test --workspace adds', 'cargo test -- adds', 'cargo test --test integration', 'cargo test -p core', 'cargo test --lib', 'cargo test --no-run', 'cargo build',
+    'go test ./pkg', 'go test ./... -run TestAdds', 'go build ./...', 'flutter test test/a_test.dart', 'flutter build', 'node --test a.test.mjs',
+    'echo npm test', 'grep -rn "cargo test" docs', "git commit -m 'npm test passes'",
+  ]) assert.equal(suite(c).code, 0, c);
+});
+
+test('the whole suite runs where the person agreed to that command, and only that one', () => {
+  const agreed = agreedCommands('Route: code\nTest suite and lanes the person agreed to: `npx vitest run` (6 min); `cargo test --workspace`\nIssue file: x\n');
+  assert.deepEqual(agreed, ['npx vitest run', 'cargo test --workspace']);
+  for (const c of ['npx vitest run', 'vitest run', 'pnpm exec vitest run', 'cd app && cargo test --workspace 2>&1']) assert.equal(suite(c, { agreed }).code, 0, c);
+  for (const c of ['npm test', 'cargo test', 'npx vitest run --coverage']) assert.equal(suite(c, { agreed }).code, 2, c);
+  assert.equal(suite('vitest run', { agreed: ['vitest run src/a.test.ts'] }).code, 2);
+  assert.deepEqual(agreedCommands('Test suite and lanes the person agreed to: npm test; cargo test\n'), ['npm test', 'cargo test']);
+  for (const none of ['', 'Test suite and lanes the person agreed to: none\n', 'Test suite and lanes the person agreed to: "none": `npm test` was declined\n', 'Test suite and lanes the person agreed to:\nIssue file: `npm test`\n']) assert.deepEqual(agreedCommands(none), [], none);
+});
+
+test('a review is refused the whole suite in its own copy, and a worker is too', () => {
+  assert.match(run('cd C:/Temp/run/copy && cargo test --workspace').message, /names no test/);
+  assert.equal(run('cd C:/Temp/run/copy && cargo test adds').code, 0);
+  assert.match(run('cargo test --workspace', REPO, { rules: WORKER_RULES }).message, /names no test/);
 });

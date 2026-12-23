@@ -15,15 +15,15 @@ const TERMINAL = /^[A-Za-z0-9_-]{1,32}$/;
 
 const HC = { notFound: 3, blocked: 9, finished: 11 };
 
-const quotedNode = (path) => {
+const quotedPath = (path) => {
   const p = process.platform === 'win32' ? path.replaceAll('\\', '/') : path;
   return /["`$\\]/.test(p) ? undefined : `"${p}"`;
 };
 
-const claudeHooks = (conductor, node) => JSON.stringify({
+const claudeHooks = (conductor, node, brief) => JSON.stringify({
   hooks: {
     Stop: [{ hooks: [{ type: 'command', command: `${node} "$HOME/.claude/skills/thegraph-herdr/scripts/waits-on-review.mjs" || hc send ${conductor} 'turn ended'` }] }],
-    PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit', hooks: [{ type: 'command', command: `${node} "$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs"`, onFailure: 'block' }] }],
+    PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit', hooks: [{ type: 'command', command: `${node} "$HOME/.claude/skills/check-it/scripts/no-image-kill.mjs" ${brief}`, onFailure: 'block' }] }],
   },
 });
 
@@ -173,13 +173,13 @@ function checkCodexModel(model, effort) {
   if (refusal) fail(refusal);
 }
 
-function launchArgs({ product, model, effort, mode, task, hooks, conductor }) {
+function launchArgs({ product, model, effort, mode, task, hooks, conductor, brief }) {
   const { flags } = modeOf(product, mode);
   if (product === 'claude') {
     return ['claude', '--model', model, '--effort', effort, ...flags, '--settings', hooks, task];
   }
-  const guard = hookCommand(process.execPath, join(here, 'codex-hook.mjs'));
-  if (guard === undefined) fail(`the path of node (${process.execPath}) or of ${join(here, 'codex-hook.mjs')} holds a space, a quote or a shell character, which Codex's hook command does not take; nothing was started`);
+  const guard = hookCommand(process.execPath, join(here, 'codex-hook.mjs'), brief);
+  if (guard === undefined) fail(`the path of node (${process.execPath}), of ${join(here, 'codex-hook.mjs')} or of the brief (${brief}) holds a space, a quote or a shell character, which Codex's hook command does not take; nothing was started`);
   return ['codex', '--no-daemon', '-m', model, '-c', `model_reasoning_effort=${JSON.stringify(effort)}`, ...flags, ...codexHookArgs(conductor, guard), task];
 }
 
@@ -298,14 +298,16 @@ function launch(argv) {
     checkCodexModel(o.model, o.effort);
   } else {
     need(o, 'hooks');
-    const node = quotedNode(process.execPath);
+    const node = quotedPath(process.execPath);
     if (node === undefined) fail(`the path of node (${process.execPath}) holds a quote, a backslash or a shell character, which the worker's hook command does not take; nothing was started`);
-    writeFileSync(o.hooks, `${claudeHooks(o.conductor, node)}\n`);
+    const brief = quotedPath(o.brief);
+    if (brief === undefined) fail(`the path of the brief (${o.brief}) holds a quote, a backslash or a shell character, which the worker's hook command does not take; nothing was started`);
+    writeFileSync(o.hooks, `${claudeHooks(o.conductor, node, brief)}\n`);
   }
   const seconds = o.settle === undefined ? 30 : Number(o.settle);
   if (!Number.isFinite(seconds) || seconds < 0) fail('--settle takes a number of seconds; nothing was started');
   const task = `Read ${o.brief} and do what it says.`;
-  const args = launchArgs({ product: o.product, model: o.model, effort: o.effort, mode: o.mode, task, hooks: o.hooks, conductor: o.conductor });
+  const args = launchArgs({ product: o.product, model: o.model, effort: o.effort, mode: o.mode, task, hooks: o.hooks, conductor: o.conductor, brief: o.brief });
   const mark = workerMark(o['run-folder'], o.name);
   writeFileSync(mark, '');
   const started = hc('run', '--bg', '--json', '--name', o.name, '--cwd', o.tree, ...args);

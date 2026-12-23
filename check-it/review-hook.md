@@ -6,7 +6,7 @@ fresh agents* in [SKILL.md](SKILL.md) points here.
 
 **No review starts a model run**, and none writes to a tracker:
 each runner's hook holds it to both, deciding a shell call with
-[scripts/model-run-check.mjs](scripts/model-run-check.mjs), which refuses five
+[scripts/model-run-check.mjs](scripts/model-run-check.mjs), which refuses six
 kinds of call:
 
 - one that starts an AI CLI: `claude`, `codex`, `agy` or `gemini`;
@@ -65,17 +65,33 @@ kinds of call:
   `tee -a`, `Out-File -Append`, a read, and its path handed to a script or
   set in a variable pass. A path with a glob, a brace, a variable or a
   command substitution in its file name cannot be read as written, so one
-  ending `made.md` is taken for a ledger (`rm <dir>/*.made.md`). A
-  `thegraph-herdr`
-  worker's hook ([scripts/no-image-kill.mjs](scripts/no-image-kill.mjs) on
-  Claude Code, [`codex-hook.mjs`](../thegraph-herdr/scripts/codex-hook.mjs) on
-  Codex, which reads an `apply_patch` call's files as a `Write`) holds this
-  rule, the kill rule and one more, which a review's does not: it refuses a kill
-  by number (`kill`, `taskkill /PID`, `Stop-Process -Id`, `wmic process`) of
-  the worker's own process or any it runs under, and one whose number is not
-  written in the command, since which process it ends cannot be told. `$!`, a
-  variable set from it and a `Start-Process -PassThru` variable's `.Id` pass, as
-  does `kill -0`. A kill from inline code (`node -e`, `python -c`) is not read.
+  ending `made.md` is taken for a ledger (`rm <dir>/*.made.md`);
+- one that runs the whole test suite, a test run that names no test:
+  `npm test` and `t` (pnpm, yarn, bun and `run test` too), `vitest`, `jest`,
+  `pytest`, `cargo test` and `cargo nextest run`, `go test ./...`,
+  `flutter test` and `dart test`. An empty name, `.` and a command
+  substitution (`$(git ls-files …)`, which may print nothing) name no test, and
+  neither does a word after an option that may take it as its value, so the
+  files go before the options. One package (`-p`, `--filter`, `--workspace
+  <name>` in npm), a cargo target or test name, `pytest -k` and `go test -run`
+  name what runs, and names piped through `xargs` pass. **Not caught**: a
+  command that names every file or target one by one, a script under another
+  name (`npm run test:unit`), another runner (`node --test`, `mvn test`), a
+  repository's own lane, and a variable that turns out empty; the brief holds
+  those.
+
+A `thegraph-herdr`
+worker's hook ([scripts/no-image-kill.mjs](scripts/no-image-kill.mjs) on
+Claude Code, [`codex-hook.mjs`](../thegraph-herdr/scripts/codex-hook.mjs) on
+Codex, which reads an `apply_patch` call's files as a `Write`) holds the
+ledger rule, the kill rule, the suite rule, which lets through a command the
+worker's brief names in its line of the suite and lanes the person agreed to,
+read at each call, and one more, which a review's does not: it refuses a kill
+by number (`kill`, `taskkill /PID`, `Stop-Process -Id`, `wmic process`) of
+the worker's own process or any it runs under, and one whose number is not
+written in the command, since which process it ends cannot be told. `$!`, a
+variable set from it and a `Start-Process -PassThru` variable's `.Id` pass, as
+does `kill -0`. A kill from inline code (`node -e`, `python -c`) is not read.
 
 The hook runs the `node` the script itself runs on, named by its absolute path
 in the hook the script writes for the run, so it needs no `node` on the hook

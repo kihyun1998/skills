@@ -16,8 +16,9 @@ prompt is all you get.
   command that is not a read and has an argument naming a path in the
   repository, so point such a command at your copy; it refuses a kill
   by image name, which may hit the person's processes, it refuses any
-  `gh` or `glab` command but a tracker read from anywhere, and it
-  refuses a rewrite of the ledger. On Claude the session has no
+  `gh` or `glab` command but a tracker read from anywhere, it
+  refuses a rewrite of the ledger, and it refuses a test run that names no
+  test. On Claude the session has no
   file-writing tool but the proving agent's, and the hook refuses that
   agent's file write outside its copy. On Antigravity it also refuses
   every file-writing tool, the proving agent's in its copy aside and with no
@@ -44,6 +45,15 @@ prompt is all you get.
   file whole or edit a line in it, your own included: a deletion is a new line,
   `<path> | deleted, <size>`. A rewrite drops what another agent appended
   meanwhile.
+- **Never run the repository's whole test suite, nor a lane of its own** (a
+  blackbox harness, a fuzz or benchmark lane), in your copy either: they hold
+  the whole machine and run only on the person's yes, which no review has. Run
+  the tests that show what you check, named one by one, straight after the
+  command and before any option, since an option can take the next word as its
+  value (`npx vitest run src/a.test.ts`, `cargo test --test integration
+  adds`). A command that names every test file or every target is the whole
+  suite too. Look at what a file list holds before you pass it: an empty one
+  runs everything. What only the whole suite would show, say so in the report.
 - **Start no model run**: no `claude`,
   `codex`, `agy` or `gemini` in a shell; a CLI started there is an agent
   outside your grant, which can spend tokens nobody approved and write. A finding whose reproduction needs a model's answers (a change to a

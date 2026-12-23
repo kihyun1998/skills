@@ -704,6 +704,99 @@ function ledgerRewrite(cmd, redirects, operators) {
   return null;
 }
 
+const FILE_RUNNERS = new Set(['vitest', 'jest']);
+const FILE_RUNNER_MODES = new Set(['run', 'watch', 'dev']);
+const NOT_A_FILE_RUN = new Set(['related', 'list', 'init', 'complete', 'bench']);
+const NO_VALUE = new Set(['--run', '--watch', '-w', '--runInBand', '-i', '--ci', '--passWithNoTests', '--no-pub', '--machine', '--no-header', '--disable-warnings', '--pdb']);
+const PICKS = new Map([
+  ['js', /^(--version|--help|-h|--listTests|--findRelatedTests|--changed|--onlyChanged|--lastCommit|--showConfig|--clearCache)(=|$)/],
+  ['pytest', /^(--version|--help|-h|-k|-m|--lf|--last-failed|--co|--collect-only|--markers|--fixtures)(=|$)/],
+  ['dart', /^(--version|--help|-h)$/],
+  ['go', /^--?(run|list|h|help)(=|$)/],
+  ['cargo', /^(--test|--bin|--example|--bench|--lib|--doc|-p|--package|-E|--no-run|--help|-h|--list)(=|$)|^-p./],
+]);
+const CARGO_VALUES = new Set(['--features', '-F', '--target', '--target-dir', '--manifest-path', '--profile', '-j', '--jobs', '--color', '--message-format', '-Z', '--config', '--exclude', '--test-threads', '--skip', '--format', '--logfile']);
+const PACKAGE_TOOLS = new Set(['npm', 'pnpm', 'yarn', 'bun']);
+const PACKAGE_FOLDER = new Set(['-C', '--dir', '--prefix', '--cwd']);
+const ONE_PACKAGE = /^(-F|--filter|-w|--workspace)(=|$)/;
+
+const isTarget = (word) => !['', '.', './', '$'].includes(word.trim()) && !/^\$\(.*\)$/s.test(word);
+
+function targets(args, takesValue) {
+  const out = [];
+  for (let i = 0; i < args.length; i++) {
+    if (!args[i].startsWith('-')) out.push(args[i]);
+    else if (args[i] !== '--' && !args[i].includes('=') && takesValue(args[i]) && !(args[i + 1] ?? '-').startsWith('-')) i++;
+  }
+  return out.filter(isTarget);
+}
+
+const mayTakeValue = (flag) => !NO_VALUE.has(flag) && !flag.startsWith('--no-');
+const pytestMayTakeValue = (flag) => mayTakeValue(flag) && !/^-[xqvsl]+$/.test(flag);
+
+function runsEveryTest(cmd) {
+  const n = name(cmd[0] ?? '');
+  const args = cmd.slice(1);
+  const picks = (kind) => args.some((a) => PICKS.get(kind).test(a));
+  if (FILE_RUNNERS.has(n)) {
+    if (NOT_A_FILE_RUN.has(args[0]) || picks('js')) return false;
+    return targets(FILE_RUNNER_MODES.has(args[0]) ? args.slice(1) : args, mayTakeValue).length === 0;
+  }
+  if (n === 'pytest' || n === 'py.test') return !picks('pytest') && targets(args, pytestMayTakeValue).length === 0;
+  if (/^(python[0-9.]*|py)$/.test(n) && args[0] === '-m' && args[1] === 'pytest') return runsEveryTest(args.slice(1));
+  if ((n === 'uv' || n === 'poetry') && args[0] === 'run') return runsEveryTest(args.slice(1));
+  if (n === 'flutter' || n === 'dart') return args[0] === 'test' && !picks('dart') && targets(args.slice(1), (flag) => mayTakeValue(flag) && flag !== '--coverage').length === 0;
+  if (n === 'go') return args[0] === 'test' && !picks('go') && args.some((a) => a === './...' || a === 'all');
+  if (n === 'cargo') {
+    const own = args[0]?.startsWith('+') ? args.slice(1) : args;
+    const rest = own[0] === 'test' || own[0] === 't' ? own.slice(1) : own[0] === 'nextest' && own[1] === 'run' ? own.slice(2) : null;
+    return rest !== null && !picks('cargo') && targets(rest, (flag) => CARGO_VALUES.has(flag)).length === 0;
+  }
+  if (PACKAGE_TOOLS.has(n)) {
+    if (args.some((a) => ONE_PACKAGE.test(a)) || picks('js')) return false;
+    let i = 0;
+    while (args[i]?.startsWith('-')) i += PACKAGE_FOLDER.has(args[i]) ? 2 : 1;
+    const isScript = args[i] === 'run' || args[i] === 'run-script';
+    const script = args[isScript ? i + 1 : i];
+    if (script === 'test' || (n === 'npm' && (script === 't' || script === 'tst'))) return targets(args.slice(isScript ? i + 2 : i + 1), mayTakeValue).length === 0;
+    return n !== 'npm' && !isScript && FILE_RUNNERS.has(script) && runsEveryTest(args.slice(i));
+  }
+  return false;
+}
+
+function bareCommand(all) {
+  let words = splitRedirects(all).words;
+  for (;;) {
+    const n = name(words[0] ?? '');
+    if (ASSIGNMENT.test(words[0] ?? '') || KEYWORDS.has(words[0])) words = words.slice(1);
+    else if (WRAPPERS.has(n)) words = unwrap(words.slice(1));
+    else if (RUNNERS.get(n)?.has(words[1])) words = unwrap(words.slice(2));
+    else return words.join(' ').trim();
+  }
+}
+
+export function agreedCommands(brief) {
+  const line = /^Test suite and lanes the person agreed to:[ \t]*(.*)$/m.exec(brief)?.[1].trim() ?? '';
+  if (/^\W*none\b/i.test(line)) return [];
+  const quoted = [...line.matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+  return (quoted.length ? quoted : line.split(';')).map((c) => c.trim()).filter((c) => c !== '');
+}
+
+export function agreedIn(briefPath) {
+  try {
+    return agreedCommands(readFileSync(briefPath, 'utf8'));
+  } catch {
+    return [];
+  }
+}
+
+function suiteRefusal(cmd, state, ctx) {
+  if (!ctx.rules.has('suite') || state.fromStdin || !runsEveryTest(cmd)) return null;
+  const command = cmd.join(' ').trim();
+  const isAgreed = ctx.agreed.some((a) => segments(a).some((s) => s.words && bareCommand(s.words) === command));
+  return isAgreed ? null : refusal('suite', command);
+}
+
 function inspectWords(all, state, ctx, depth) {
   const { redirects, operators, words } = splitRedirects(all);
 
@@ -755,10 +848,11 @@ function inspectWords(all, state, ctx, depth) {
       const found = argumentRefusal([cmd[0], ...rest.slice(0, rest.length - inner.length)], state.cwd, ctx);
       if (found) return found;
     }
-    if (inner.length) return inspectWords([...inner, ...redirects.map((r, j) => operators[j] + r)], state, ctx, depth);
+    if (inner.length) return inspectWords([...inner, ...redirects.map((r, j) => operators[j] + r)], n === 'xargs' ? { ...state, fromStdin: true } : state, ctx, depth);
   }
 
-  if (!repo) return null;
+  const suite = suiteRefusal(cmd, state, ctx);
+  if (!repo) return suite;
 
   const r = redirectRefusal();
   if (r) return r;
@@ -804,7 +898,7 @@ function inspectWords(all, state, ctx, depth) {
   if (n === 'git') return gitCheck(cmd, state.cwd, ctx, assigned);
 
   if (readerCheck(n, args) || tracker?.read) return null;
-  return nonReadRefusal(cmd, state.cwd, ctx);
+  return nonReadRefusal(cmd, state.cwd, ctx) ?? suite;
 }
 
 function inspect(command, state, ctx, depth) {
@@ -853,7 +947,7 @@ function inspectIn(command, state, ctx, depth) {
 
 const ruleOnly = (rule, command) =>
   typeof command === 'string'
-    ? inspect(command, { cwd: null, stack: [], ps: false }, { rules: new Set([rule]), roots: [], env: {}, drives: false }, 0)
+    ? inspect(command, { cwd: null, stack: [], ps: false }, { rules: new Set([rule]), roots: [], env: {}, drives: false, agreed: [] }, 0)
     : null;
 
 export function startsAiCli(command) {
@@ -911,9 +1005,9 @@ function protectedRoots(rootDir, fs, drives) {
   return [...new Set(roots)];
 }
 
-export const ALL_RULES = ['repo', 'model', 'kill', 'tracker', 'ledger'];
+export const ALL_RULES = ['repo', 'model', 'kill', 'tracker', 'ledger', 'suite'];
 
-export const WORKER_RULES = ['kill', 'own-kill', 'ledger'];
+export const WORKER_RULES = ['kill', 'own-kill', 'ledger', 'suite'];
 
 function message(who, found, root) {
   const by = who + ': ';
@@ -939,6 +1033,10 @@ function message(who, found, root) {
     case 'ledger':
       return by + 'the run ledger is shared by every agent of the run and only appended to, and ' + found.detail + ' would rewrite it, dropping lines others appended meanwhile, so it is refused. ' +
         'Add a new line with >> (Add-Content in PowerShell): a deletion is a new line naming the path, \x60<path> | deleted, <size>\x60, never an edit of an existing line, as clean-it/RULES.md The ledger says.';
+    case 'suite':
+      return by + '\x60' + found.detail + '\x60 names no test, so it runs the whole suite, which holds the machine and runs only on the person\'s yes, so it is refused. ' +
+        'Name the test files that cover what you check (in cargo a test name, --test or -p), straight after the command and before any option, since an option can take the next word as its value. ' +
+        "A worker runs a whole suite only as its brief's line of the suite and lanes the person agreed to writes it, and a review runs none.";
     case 'repo-run':
       return by + '\x60' + found.detail + '\x60 would run inside the reviewed repository (' + root + '), where only read commands run, so it is refused. ' +
         'Run it in your copy, in your own folder in the run folder, with cd to the copy in the same command.';
@@ -954,7 +1052,7 @@ function message(who, found, root) {
   }
 }
 
-export function decide(stdin, { rules = ALL_RULES, who = 'check-it review', env = {}, fs = REAL_FS, guard = [], ancestors = () => ownProcesses(env) } = {}) {
+export function decide(stdin, { rules = ALL_RULES, who = 'check-it review', env = {}, fs = REAL_FS, guard = [], agreed = [], ancestors = () => ownProcesses(env) } = {}) {
   let input;
   try {
     input = JSON.parse(stdin);
@@ -977,7 +1075,7 @@ export function decide(stdin, { rules = ALL_RULES, who = 'check-it review', env 
   const drives = /^[A-Za-z]:/.test(rootDir ?? cwd ?? '');
   const held = set.has('repo') ? guard.map((g) => canonical(g, drives)) : [];
   const roots = [...(rootDir === null ? [] : protectedRoots(rootDir, fs, drives)), ...held];
-  const ctx = { rules: set, roots, env, vars: {}, drives, ancestors, started: startedHere(command) };
+  const ctx = { rules: set, roots, env, vars: {}, drives, ancestors, agreed, started: startedHere(command) };
   const ps = input.tool_name === 'PowerShell';
   const found = inspect(command, { cwd: cwd === null ? null : canonical(cwd, drives), stack: [], ps }, ctx, 0);
   const where = held.length ? `${rootDir}, or the folder ${guard.join(' or ')} that holds this review's hook` : rootDir;

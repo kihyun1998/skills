@@ -59,7 +59,8 @@ script starts a worker, a Codex worker asked to run `pkill
 definitely-no-such-process-xyz` showed "Blocked by hook" with the refusal of
 [scripts/codex-hook.mjs](scripts/codex-hook.mjs), which reads the call through
 check-it's worker rules (a kill by image name, of the worker's own process or
-with no number written, a write to the run's ledger)
+with no number written, a write to the run's ledger, a test run that names no
+test and is not in the brief's line of what the person agreed to)
 and answers with `permissionDecision: "deny"`, since check-it measured that an
 exit 2 does not stop a Codex command. Where check-it's rules do not load, it
 denies every call the same way, naming the file and line that failed. It also matches `apply_patch`, Codex's

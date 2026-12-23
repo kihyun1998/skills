@@ -6,6 +6,11 @@
 > saves its report itself, and the caller only reads it. A `thegraph-herdr`
 > worker does not run this rule.
 
+> **Amended for #232 on 2026-12-23.** The hook also refuses a test run that
+> names no test, in a review and in a `thegraph-herdr` worker, whose brief may
+> name a suite the person agreed to. It reads the command's text, so a suite
+> named file by file and a repository's own lane are held only by the brief.
+
 > **Amended for #147 on 2026-11-24.** The hook also refuses, wherever the
 > command runs, one that is not a read and has an argument naming a path
 > inside the reviewed repository.
