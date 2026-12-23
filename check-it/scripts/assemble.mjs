@@ -510,6 +510,17 @@ export function pathsOnly(files) {
   return `${paths.join('\n')}\n`;
 }
 
+const savedOriginals = (folder, deps, under = '') => deps.listDir(join(folder, under)).flatMap((n) => {
+  const path = under ? `${under}/${n}` : n;
+  return deps.isFile(join(folder, path)) ? [path] : savedOriginals(folder, deps, path);
+});
+
+function refuseMutated(runFolder, named, deps) {
+  const folder = join(runFolder, 'mutated');
+  const left = savedOriginals(folder, deps).filter((p) => !named.length || named.includes(p));
+  if (left.length) fail(`the original of ${left.map(shown).join(', ')} is still in ${folder}, so the tree may hold a mutation and nothing was committed: compare each file with its original, put back what the mutation changed, run its tests, and delete the original (make-it, watching a test fail)`);
+}
+
 export function commitChange(repo, files, message, deps) {
   const paths = changePaths(files);
   const asPath = relative(deps.realPath(repo), deps.realPath(message)).split(sep).join('/');
@@ -940,7 +951,9 @@ export function run(argv, deps) {
       const message = resolve(deps.cwd, opts.file);
       if (!deps.isFile(message)) fail(`the message file ${message} is not a file`);
       const repo = repoRoot(opts, deps);
-      const files = pickChange(changeIn(repo, opts, deps), args, { repo, runFolder: runFolderOf(opts, deps), all: opts.all === true }, deps);
+      const runFolder = runFolderOf(opts, deps);
+      refuseMutated(runFolder, args.map((p) => repoPath(repo, p)), deps);
+      const files = pickChange(changeIn(repo, opts, deps), args, { repo, runFolder, all: opts.all === true }, deps);
       return commitChange(repo, files, message, deps);
     }
     case 'name': {

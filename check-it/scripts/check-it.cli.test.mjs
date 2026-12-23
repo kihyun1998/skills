@@ -422,6 +422,38 @@ test('commit given a path that is not in the change, or paths and --all, commits
   assert.equal(git(c.tree, 'diff', '--cached', '--name-only'), '');
 });
 
+test('commit refuses a change while the original of a mutated file is still saved in the run folder, and names it', () => {
+  const c = commitTree('mutated', { 'src/a.c': 'int a;\n', 'b.c': 'int b;\n' });
+  writeFileSync(join(c.tree, 'src/a.c'), 'int broken;\n');
+  writeFileSync(join(c.tree, 'b.c'), 'int b2;\n');
+  mkdirSync(join(c.folder, 'mutated', 'src'), { recursive: true });
+  writeFileSync(join(c.folder, 'mutated', 'src', 'a.c'), 'int a2;\n');
+  const before = c.head();
+  for (const extra of [[], ['--all'], ['src/a.c', 'b.c']]) {
+    const r = c.commit(extra);
+    assert.equal(r.status, 1, r.stdout);
+    assert.match(r.stderr, /the original of `src\/a\.c` is still in .*mutated.*nothing was committed/s);
+  }
+  assert.equal(c.head(), before);
+  const other = c.commit(['b.c']);
+  assert.equal(other.status, 0, other.stderr);
+  assert.deepEqual(c.committed(), ['b.c']);
+  rmSync(join(c.folder, 'mutated', 'src', 'a.c'));
+  const r = c.commit(['--all']);
+  assert.equal(r.status, 0, r.stderr);
+  assert.deepEqual(c.committed(), ['src/a.c']);
+});
+
+test('commit refuses the whole change where the mutation left a file as HEAD has it', () => {
+  const c = commitTree('mutated-off', { 'a.c': 'int a;\n', 'b.c': 'int b;\n' });
+  writeFileSync(join(c.tree, 'b.c'), 'int b2;\n');
+  mkdirSync(join(c.folder, 'mutated'));
+  writeFileSync(join(c.folder, 'mutated', 'a.c'), 'int a2;\n');
+  const r = c.commit(['--all']);
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /the original of `a\.c`/);
+});
+
 test('commit takes a change of 700 paths, past what a Windows command line holds', () => {
   const c = commitTree('many', { 'a.c': 'int a;\n' });
   writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');

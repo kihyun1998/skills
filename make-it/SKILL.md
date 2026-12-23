@@ -104,8 +104,20 @@ fixture, golden, snapshot and guard.
   **not** fire, the exact count and the resulting state. A single positive
   assertion can be made true by a bug. Where it stays green, **confirm the edit
   that turned the change off landed** before reading anything into it ([ADR-0035](../docs/adr/0035-a-mutation-is-confirmed-to-have-landed.md)).
+- **Save the original before you mutate a file**: copy it to
+  `<run folder>/mutated/<its path from the repository's root>`
+  ([`clean-it`'s rules](../clean-it/RULES.md) say which folder that is), since
+  a session or a script that stops half way takes an original held in memory
+  with it. A script that mutates does the same. `check-it.mjs commit` refuses
+  the change while an original is there.
 - **Restore, and re-run the baseline in the same pass**. It must be green
-  again.
+  again. Then see that the file is the same as its original, and delete the
+  original.
+- **Where work goes on after a stop** (a restart, a resumed session, another
+  attempt at the issue), look in `<run folder>/mutated/` before anything else:
+  compare each file there with the tree's, put back what the mutation changed
+  and nothing else, since the tree's may hold later work, and delete the
+  original.
 - **Mutate a file a live hook loads in a copy.** Where installed skills or
   hooks run straight from the working tree, as this catalog's links make
   them, a mutation written over such a file is live for every session on the

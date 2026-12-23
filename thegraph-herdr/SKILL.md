@@ -634,7 +634,8 @@ the one that worker was started with, whether or not it is still there. Then,
 after the look for another live run, check the tree as in step 4.1, in the
 worktree the sheet's `tree` line names where it names one. To continue, read `git log` and resume at the first
 child without a commit, its brief carrying what the earlier attempt left in its
-report.
+report, and each file under the run folder's `mutated/`, whose copy in the tree
+may still hold a mutation (`make-it` says how it is put back).
 
 **A worker ends when this session's terminal program ends, which is not always
 when this session ends.** It starts without `--outlive-parent`, because a worker
