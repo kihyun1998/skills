@@ -139,6 +139,12 @@ the value up; it settles nothing, and a later step that finds the code disagreei
 follows the code. The one exception is a call you watched the maintainer make —
 that one is theirs to reverse, so carry it forward as theirs and say so.
 
+**Open every image the issue and its comments carry**, and an image file the
+person gave: download it and look at it, since the text around it seldom says
+what it shows. The restatement says what each one shows where it bears on the
+change, and where an image and the text disagree. One that could not be opened is
+named as unread, never described from its caption.
+
 ## Restate it, then stop
 
 **Say what you read the issue to be, in your own words, and what this change will

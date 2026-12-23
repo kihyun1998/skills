@@ -505,7 +505,7 @@ Left in the tree for you: <or "nothing": the files the person handed over>
 Reviews the person added or removed at the confirm stop: <each, or "none"; check-it chooses the rest>
 Test suite and lanes the person agreed to: <each command, or "none": then check-it reports them as not run; nothing asks again>
 Review runners and models changed at the confirm stop: <each row of check-it's runner and model table the person changed, its runner or its model, or "none">
-Issue file: <its ….<slug>.issue.md>, the issue's body and decision comments; give it to every check-it prompt and run call as --issue-file
+Issue file: <its ….<slug>.issue.md>, the issue's body and decision comments, with the path of each image it carries at its end; open those before starting, and give it to every check-it prompt and run call as --issue-file
 Report file: <its report file>
 This run's run sheet: <its per-issue run sheet path>. It does not exist; the skills
 you call keep their files beside it, check-it's reports named with `--sheet <that path>`

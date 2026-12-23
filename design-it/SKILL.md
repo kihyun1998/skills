@@ -41,7 +41,8 @@ reading and mark it *assumed*; a field step 1 settled carries its source.
   reader, motor, low vision, colour, second language, cognitive load),
   localisation, brand, deadline.
 - **Taste signals**: products the person admires and how the screen should
-  feel, in words; CSS values and style pickers are the variants' to show.
+  feel, in words or as a sketch, photo or screenshot, each opened and named with
+  what to take from it; CSS values and style pickers are the variants' to show.
 
 ```markdown
 ## Design brief: <screen>

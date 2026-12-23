@@ -368,7 +368,10 @@ and its decision comments as the tracker holds them, or an issue file whole,
 at the path `check-it`'s script prints for `name issue --sheet <run sheet>`
 (in a cluster with `--child`), and pass it to every `check-it` `prompt` and
 `run` call as `--issue-file`. Every review then judges against that text, whether or not it
-can reach the tracker (`check-it`'s *Briefing the fresh agents*).
+can reach the tracker (`check-it`'s *Briefing the fresh agents*). **An image
+`read-it` opened that bears on the change is saved in the run folder**, and its
+path with a line on what it shows goes at the end of that text, so a worker and a
+review can open it too.
 
 **This is not `ask-it`.** That one comes at the end and asks what to *file*; this
 one asks whether the reading is right, before anything has run.

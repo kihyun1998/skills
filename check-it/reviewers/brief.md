@@ -88,7 +88,8 @@ prompt is all you get.
   make; make it where it is not there yet
 - The repository: `{{repo}}`
 - The issue: {{issue}}
-- The issue's text: {{issue_text}}.
+- The issue's text: {{issue_text}}. Where it ends with the paths of images,
+  open the ones that bear on what you judge.
 - The repository's records: its guidance files, read as
   `{{skills}}/read-it/guidance.md` says, its decision records and the
   conventions it writes down.

@@ -21,6 +21,12 @@ The design the person picks, its look included, is what this step then writes,
 test-first; the prototype's code is not promoted. `design-it` has already moved
 the variants out of the working tree, beside the run sheet.
 
+**Where the change alters how a screen looks**, a style fix included, render it
+once when it is written, look at the image beside the design or the issue's
+images, and fix what looks worst. Use a way that leaves the person's screen and
+keyboard alone; where there is none, carry it as not looked at. A fresh agent's
+critique runs only where the person asks for polish, two rounds at most.
+
 ## A check
 
 When the change adds a check that stops a repeated mistake (a structure, a type,
