@@ -308,10 +308,10 @@ kept with this catalog, and a copy in every repo would drift from them.
 **Then the refactoring standard**: `docs/agents/refactoring.md`, which
 `check-it`'s refactoring reviewer reads, so a refactoring the person has
 declined for a reason comes back marked against the standard and is never
-pre-ticked. Setup makes it empty and asks
+fixed unasked. Setup makes it empty and asks
 nothing for it: a fork asked cold is chosen in the abstract, which condition 2
 exists to prevent. Its lines come later, one at a time, from what the person
-drops or accepts at `check-it`'s question, kept at `ask-it`. The file holds
+drops or accepts in `ask-it`'s list of findings. The file holds
 one line of its own:
 
 > The refactoring standard: one line per choice, its reason and the issue it

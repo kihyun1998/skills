@@ -1146,11 +1146,12 @@ describe('run', () => {
     expect(onQuestion(plain, 2)).toBe(plain)
   })
 
-  test("the findings report is the one the worker's report names under ## Question, not elsewhere", () => {
+  test("the findings report is the one the worker's report names under ## Question, else under ## Result, not elsewhere", () => {
     const report = (question: string) => ['# #152 worker report', '', '## Carried', '- old: C:\\Temp\\thegraph\\x.151.findings.md', '', '## Question', '', question, '', '## Result', '- C:\\Temp\\thegraph\\x.150.findings.md'].join('\n')
     expect(findingsPathIn(report('리뷰 결과 보고서: C:\\Temp\\thegraph\\x.152.findings.md\n\n어떻게 할까요?'))).toBe('C:\\Temp\\thegraph\\x.152.findings.md')
     expect(findingsPathIn(report('Findings: \`/tmp/thegraph/x.152.findings.md\`.'))).toBe('/tmp/thegraph/x.152.findings.md')
-    expect(findingsPathIn(report('(none open)'))).toBe(null)
+    expect(findingsPathIn(report('(none open)'))).toBe('C:\\Temp\\thegraph\\x.150.findings.md')
+    expect(findingsPathIn('## Carried\n\n- C:\\Temp\\x.findings.md\n\n## Question\n\n(none open)\n')).toBe(null)
     expect(findingsPathIn(report('보고서: C:\\Users\\Ki Hyun\\AppData\\Local\\Temp\\thegraph\\x.152.findings.md\n'))).toBe('C:\\Users\\Ki Hyun\\AppData\\Local\\Temp\\thegraph\\x.152.findings.md')
     expect(findingsPathIn(report('report at C:/Users/Jane Doe/AppData/x.findings.md, open in your viewer'))).toBe('C:/Users/Jane Doe/AppData/x.findings.md')
     expect(findingsPathIn(report('Findings: `/home/jane doe/tmp/x.findings.md`'))).toBe('/home/jane doe/tmp/x.findings.md')
@@ -1766,10 +1767,10 @@ describe('a herdr worker', () => {
     const text = flat(await pane.drawn())
     expect(text).toContain('make-it ✓ → ① review ✓ → ② confirm ◆ (you) → ③ fix → ④ recheck')
     expect(text).toContain('findings skills-20261116-0925-e5cec753.52.findings.md')
-    expect(text).toContain('to fix, pre-ticked (1)')
+    expect(text).toContain('to fix (1)')
     expect(text).toContain('1: ▸ `open` hands any file to ShellExecute, so a `.vbs` is run, not opened.  security (7)')
     expect(text).toContain('4: ▸ with no argument the message ends empty (`open takes 1 argument, given: `).  refactoring (4) and lens (8)')
-    const at = ['to fix, pre-ticked (1)', 'passed, a decision (1)', 'unproven (1)', 'dropped (1)'].map(g => text.indexOf(g))
+    const at = ['to fix (1)', 'passed, a decision (1)', 'unproven (1)', 'dropped (1)'].map(g => text.indexOf(g))
     expect(at.every(i => i >= 0)).toBe(true)
     expect([...at].sort((a, b) => a - b)).toEqual(at)
     expect(text).not.toContain('probe ran')
@@ -1803,10 +1804,10 @@ describe('a herdr worker', () => {
     fs.write(REPORT, ['# #52 worker report', '', '## Question', '', `리뷰 결과 보고서: ${FINDINGS}`].join('\n'))
     await bash($, `hc send t2x "question ${REPORT}"`)
     const pane = await $.ui.mount({ plugin: 'thegraph-panel', surface: 'terminal', component: 'Pane', requestId: 'thegraph', props: PANE_PROPS })
-    expect(flat(await pane.drawn())).not.toContain('to fix, pre-ticked')
+    expect(flat(await pane.drawn())).not.toContain('to fix')
     fs.write(FINDINGS, FINDINGS_BOLD)
     await clock.advance(5_000)
-    expect(flat(await pane.drawn())).toContain('to fix, pre-ticked (1)')
+    expect(flat(await pane.drawn())).toContain('to fix (1)')
   })
 
   test('a findings report rewritten after the recheck is read again; a question that no longer names it keeps the last', async ($, on) => {

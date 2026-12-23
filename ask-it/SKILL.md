@@ -34,9 +34,8 @@ is a technical question asked of them, which is **offloading**.
 cause is found and the fix's shape is known, do it now as its own commit and
 report it; *"file it"* is not an option beside it. The context that makes it
 cheap is loaded now, and a filed item pays the reading again. Filing is for an
-item a judgement still holds open. A finding the person chose not to fix at
-`check-it`'s question is not done here unasked: it goes to them as an item,
-with that choice named.
+item a judgement still holds open. What `check-it` left unfixed is not done here
+unasked: it goes to them as *What `check-it` left unfixed* says.
 
 **Collect, and do not file as you go.** Several sightings of one gap are one
 item, with the rest as evidence under it. **Only what is real now**: a
@@ -116,6 +115,28 @@ A ground is citable (the record, the contract, the measurement). A drop that
 has none, or that would need fresh investigation to justify, is not a drop: it
 comes to the person as an item.
 
+## What `check-it` left unfixed
+
+**The findings `check-it` carried are one list and one question**, asked before
+the other items: each with its number, the issue it came from in a cluster, its
+file and line, the finding in one sentence, why it was not fixed (not this
+change's, a file outside the diff, a decision, or unproven), and for an unproven
+one what would show it. One line gives each report's path, which also holds what
+was dropped and why.
+
+- **fix by number**: they are fixed through `make-it` and rechecked by `check-it`
+  for 1 to 3 only, as its *One report* says for group 1, in one commit for each
+  issue. An unproven one is measured first, with the model runs or the stand-in
+  its line names, and fixed where that shows it; the report says what was run,
+  what it showed and, for model runs, what they cost. Picking it is the yes
+  *Before an item goes out unmeasured* asks for, so its line gives the exact
+  command and whether it opens a window, and it is not asked about apart;
+- **file by number**: each goes on as an item to file;
+- **leave the rest**: recorded as dropped, the person's choice.
+
+No answer fixes and files nothing: the closing report lists the findings as
+unanswered, and no draft line below is made from them.
+
 ## The refactoring standard
 
 **First, look for the file.** Where `docs/agents/refactoring.md` does not
@@ -123,8 +144,8 @@ exist, no draft is made and nothing is asked about one: in your own repository
 say once that there is no standard and name `grill-the-graph`, whose update
 makes it; in a repository you contribute to, which gets none, say nothing.
 
-**Where it exists, a refactoring finding the person dropped or accepted at `check-it`'s
-question comes back as a draft line** for the repository's refactoring
+**Where it exists, a refactoring finding the person dropped or accepted in that
+list comes back as a draft line** for the repository's refactoring
 standard, `docs/agents/refactoring.md`: the choice, its reason and the issue
 it came from, in one line, as `a duplicated parser in two skills is not merged:
 sharing would tie two skills together (#140)`. The reason is the one the person

@@ -31,7 +31,7 @@ wherever in it it writes them, and one without both is not.
 **Running it.** It runs with the rest of (1), before the reviews and the
 benchmark (7), so a check such as TLC, which can take every core, never shares
 the machine with a benchmark that wants it quiet. It runs again with (1) after
-the fixes the person picks. It runs in this session. Follow the verify skill's steps for whether
+the fixes. It runs in this session. Follow the verify skill's steps for whether
 the change touches the verified code and for running its command, its tool
 state sent to a set place and deleted after as [`clean-it`'s rules](../clean-it/RULES.md)
 say, run bare as

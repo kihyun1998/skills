@@ -921,7 +921,7 @@ function message(who, found, root) {
     case 'model':
       return by + 'a review starts no model run, so this command, which starts ' + found.detail + ', is refused. ' +
         'Report the finding unproven instead, with what would show it: how many runs, on which model, and their estimated cost. ' +
-        "Whether to spend them is the person's, at check-it's question.";
+        "Whether to spend them is the person's, asked at the end of the run.";
     case 'kill':
       return by + 'this command kills processes by image name (' + found.detail + "), and a process found by name may be the person's, so it is refused. " +
         "Kill only a process whose command line holds the run folder's path, by its id, as clean-it/RULES.md Processes says.";

@@ -51,7 +51,10 @@
 > worker's `check-it` picks once, on its diff, and the brief carries only the
 > reviews the person added or removed in words. Since 2026-12-15 (ADR-0102)
 > nothing picks: the worker's `check-it` runs every review, and the brief
-> carries only the reviews the person removed.
+> carries only the reviews the person removed. Since 2026-12-23 (ADR-0102, #241)
+> it runs all of them only where the change carries risk, the brief carries the
+> reviews added or removed and the test suite agreed to, and its findings no
+> longer stop the worker with a question.
 
 > **Amended by [ADR-0102](0102-check-it-reviews-are-a-catalog-chosen-per-change.md),
 > for #102.** The default reviews asked at the confirm stop include `check-it`'s

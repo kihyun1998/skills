@@ -7,7 +7,8 @@ on 2026-12-09 after a prompt audit (the decision model's unsettled answer,
 and its pick made once), on 2026-12-10 for #218 (every review through the
 script, from Claude Code too), and on 2026-12-15 (one reviewer in place of the
 spec and rules, bug and security reviewers and `comment-it`, and no decision
-model), and on 2026-12-22 (Claude models named by alias). The file keeps its
+model), on 2026-12-22 (Claude models named by alias), and on 2026-12-23 for #241
+(fewer reviews without risk, fixes made unasked, the suite agreed up front). The file keeps its
 name, from when the reviews were picked per change, so links to it hold.
 The amendment history is in git:
 `git log -p -- docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md`
@@ -43,12 +44,16 @@ was decided, on what, and what would reopen it.
   `comment-it`'s findings, which on Claude carried their own evidence, are now
   the reviewer's, and the session no longer re-runs a finding's command
   itself.
-- **No review is picked** (2026-12-15, replacing #112's decision model). The
-  three reviews run on every change, and the proving agent whenever one of
-  their reports holds a finding (2026-12-09: with none it has nothing to
-  reproduce). No review is asked per change; at the confirm stop a person may
-  remove a review in words, the proving agent included, and nothing adds it
-  back.
+- **The reviewer runs on every change; the other two where there is risk**
+  (#241, 2026-12-23, replacing 2026-12-15's three on every change). The
+  refactoring reviewer and `lens` run on a code change with an unconfirmed
+  cause, a public API or module boundary, no test to lean on, or a large
+  refactor, migration or architecture change. The run reads that list itself,
+  on the plan and again on the diff; no model picks. The proving agent runs
+  whenever a report holds a finding. At the confirm stop a person may add or
+  remove a review in words, and a removed one is not added back.
+- **The test suite is agreed at the confirm stop** (#241, 2026-12-23), with
+  each command and its time, and not asked about later.
 - **Each review's model** (#86, #105, #158): fixed for its role and the
   calling product whatever model the calling session runs on, passed by the
   script to the row's CLI, `claude -p` for a Claude row, shown at the
@@ -139,16 +144,15 @@ was decided, on what, and what would reopen it.
   hook; and a `PreToolUse` error, timeout or malformed answer lets the command
   run. Files stay read-only through the sandbox in both. Where the hook command would
   need quoting, the review falls back to Claude as any Codex failure does.
-- **One report, one question** (#105): after the proving agent, every finding
-  goes into one numbered report, and one question offers *fix as pre-ticked*,
-  *fix nothing* or *pick by number*; no answer fixes nothing. A refactoring
-  proposal is pre-ticked only where the change re-made something that already
-  existed and the fix changes no behaviour, even where the fix edits a file
-  outside the diff, the question naming each such file; any other refactoring
-  proposal, and one the repository's `docs/agents/refactoring.md` settles
-  against, is not (#149, #150). `thegraph-herdr`'s `done` check accepts a file outside what the
-  confirm stop left alone where a fix the person picked touched it, listed with
-  its finding's number.
+- **One report, and no question in the middle of a run** (#105, changed for
+  #241 on 2026-12-23): after the proving agent, every finding goes into one
+  numbered report. A finding reproduced, introduced by this change, asking for
+  no decision and fixed inside the diff's files is fixed without asking. A
+  refactoring proposal is among those only where the change re-made something
+  that already existed and the fix changes no behaviour; any other, and one the
+  repository's `docs/agents/refactoring.md` settles against, is not (#149,
+  #150). The rest is one list at `ask-it`, fixed or filed by number, and no
+  answer there fixes nothing.
 - **The verify check is part of check (1), not a review** (#102, #105): where a
   project's verify skill covers a file the diff touches, its check runs unasked.
 - **The briefs are files, and the fixed steps a script** (#114). Each brief is a
@@ -249,6 +253,14 @@ maintainer was shown:
   maintainer chose the third, the merged review named the reviewer, on Codex
   from Claude Code falling back to Claude. The runs are in the research
   document's three 2026-12-15 sections.
+- **For fewer reviews and stops** (#241, 2026-12-23): Anthropic's "Getting the
+  most out of Opus 5.6" (2026-12-21) says to decide how much checking a task
+  needs, and to tell the model when to stop on a minor fix. The maintainer
+  chose all three changes, shown their costs: on 2026-12-15's cases the
+  refactoring reviewer and `lens` found defects the reviewer did not, a fix
+  made unasked is not seen beforehand, and how busy the machine will be when
+  the suite runs is not known at the confirm stop. Nothing was run to measure
+  the new set.
 - **For the runner** (#141): one trial of the bug prompt on `codex exec`
   (codex-cli 0.171.0, 2026-11-23, on the issue's decision comment): 60 s,
   136,205 input tokens (95,104 cached), 1,994 output, no bug reported; writes
@@ -363,6 +375,9 @@ The runs, times, tokens and costs behind each are in
 
 ## What would reopen it
 
+- A defect that reached a commit on a change without risk, which `lens` or the
+  refactoring reviewer would have found (#241).
+- A fix made unasked that the person had to undo (#241).
 - `check-it` reviewing changes written by someone else, where a security
   defect the reviewer's item misses costs more than a separate review.
 - A measurement with security keys, more runs per case or the reviewer on

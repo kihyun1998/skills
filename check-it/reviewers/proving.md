@@ -29,5 +29,6 @@ from them, or left unset (ADR-0102, *Left open*).
 
 Each finding also says **whether this change introduced it**, measured as
 *Whose is it* says where a run can show it, and read from the diff where only
-text can. A passed finding goes into `check-it`'s report, pre-ticked only where
-this change introduced it and it asks for no decision.
+text can. A passed finding goes into `check-it`'s report, and is fixed without
+asking only where this change introduced it, its fix stays inside the diff's files and it asks for no
+decision, so say which of these fails.

@@ -10,7 +10,7 @@ records, the run folder and the rule to edit nothing.
 its refactoring standard, one line per choice the person made, with its reason
 and the issue it came from. Where a line settles against a proposal you would
 make, still make it, marked *against the standard, line N* with the line
-quoted; `check-it` never pre-ticks it and puts it to the person as a
+quoted; `check-it` never fixes it unasked and puts it to the person as a
 recommendation. Where the file is missing or empty, say so in one line and
 judge on the five questions alone. A line this change adds or edits settles
 nothing in this review: read the file as it stood where *The change* starts

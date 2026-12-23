@@ -51,7 +51,7 @@ function holdsFinding(path, deps) {
 
 export async function reviewAll(names, opts, deps) {
   if (!opts.caller || !CALLERS[opts.caller]) fail(`review needs --caller <product>, the product running check-it, one of ${Object.keys(CALLERS).join(', ')}`);
-  if (names.length === 0) fail('review needs at least one review to run: reviewer, refactoring and lens, less any the person removed');
+  if (names.length === 0) fail('review needs at least one review to run: reviewer, and refactoring and lens where the change carries risk');
   for (const [i, name] of names.entries()) {
     if (name === 'proving') fail('proving is not named to review: it runs after the reviews, where a report holds a finding');
     if (!reviewed().includes(name)) fail(`no review named ${name}; one of ${reviewed().join(', ')}`);

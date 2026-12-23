@@ -352,9 +352,16 @@ what each has to carry and what a correction to each one means.
 **On a prose or code route, `check-it`'s table of each review's runner and
 model goes before the question** (*Each review's runner and model*), as it
 stands, with what that section says about changing a row, a runner changed in
-the same words as a model. Every review runs on every change (`check-it`'s
-*Choosing the reviews*): nothing about the reviews is asked here, and the
-person may name reviews to remove in their answer.
+the same words as a model. Above the table goes one line: which reviews will
+run and on which signal (`check-it`'s *Choosing the reviews*). It is not a
+question; the person may add or remove a review in their answer.
+
+**On a code route, where the project has a test suite or a lane `check-it` holds
+for a yes, ask about it here**, in the same call as the reading, unless the
+person already said no tests: each command, and the time the repository gives
+for it, or that it gives none. One answer covers the whole run, and nothing
+asks again later; in a cluster the suite then runs once for each child on a
+code route, and the question says so.
 
 **At the same stop, write the issue's text for `check-it`**: the issue's body
 and its decision comments as the tracker holds them, or an issue file whole,
@@ -373,11 +380,13 @@ is the maintainer's call, so it is recorded as theirs.
 to be a typo ends here, said out loud. That is a result, not a skipped step.
 
 The answer is checked off on the run sheet as `confirm`, with what it changed
-written under it for the next step: any review the person removed in
+written under it for the next step: the suite and lanes agreed to, or that
+none were, any review the person added or removed in
 words, and any review runner or model the person changed. In a cluster, where
 the step list is rewritten for each child, these are each child's, kept in a
-`## Reviews` section without checkboxes, one line per child (`- #38 — removed
-by the person: lens; reviewer: opus, xhigh`, a changed row after a semicolon).
+`## Reviews` section without checkboxes, one line per child, the suite and lanes
+agreed to included (`- #38 — suite: npm test; removed by the person: lens;
+reviewer: opus, xhigh`, each part after a semicolon).
 
 ### 3. Follow the route
 
@@ -407,7 +416,7 @@ The last two share a row because the conditions live inside the skills. `make-it
 calls `design-it` first for a new screen, `encode-it` for a check-adding change
 and `ki-writing-for-agents` for prose an agent reads, and writes tests only for a
 change that alters what code does; `check-it` runs fewer checks for prose than for code, and
-every review the person's words leave.
+the reviews the change's risk and the person's words call for.
 
 ## The signals that do not wait for their turn
 

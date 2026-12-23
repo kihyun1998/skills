@@ -196,14 +196,9 @@ is judgement, and a code sweep may not be. Fable and Mythos 5.2, and
 `stuck` row, or where the person names them. A Codex model and effort are one
 `codex debug models` lists, and `worker.mjs launch` refuses any other before
 the worker starts and puts no other in its place, so the confirm stop shows the
-listing where the person names one it does not hold. Two of the signals are read narrowly:
-
-- **A cause is confirmed** where it was reproduced, a failing test shows it, or
-  `read-it` traced it to a code path that explains every symptom the issue
-  reports. Only a cause with none of these is unconfirmed.
-- **There is no test to lean on** where no test runs the code being changed and
-  would go red if it broke. A test that passes whether or not that code works
-  counts as none.
+listing where the person names one it does not hold. The signals in the last row
+are the ones `check-it` picks its reviews by, read as its *Choosing the reviews*
+says.
 
 Each model question names the row it rests on, in the table's words, with the
 evidence for each signal, or says that no signal applies. Every question this
@@ -213,8 +208,9 @@ outside Plan mode as numbered plain-text questions that end the turn. The
 question tool takes
 at most four questions a call: the reading goes first, then the conductor's model where it is asked, then the children's models
 in order, then the permission mode, in as many calls as that
-takes. The reviews are not a question at all: `check-it` runs every one in
-the worker (below). The worker runs on what the person's
+takes. Where any issue is on the code route, the test suite goes in the first
+call, beside the reading, as `thegraph`'s confirm stop asks it. The reviews are not a question at all
+(below). The worker runs on what the person's
 answers leave standing. Any other model or effort runs only where the person names
 it.
 
@@ -249,15 +245,15 @@ keep-as-tab and close controls.
 **`check-it`'s table of each review's runner and model goes before the
 reading question** (*Each review's runner and model*), with what that section
 says about changing a row, a runner changed in the same words as a model.
-Every review runs in the worker (`check-it`'s *Choosing the reviews*):
-nothing about the reviews is asked here, and the person may name reviews to
-remove in their answer. What they named
+Above it goes one line for each issue: which reviews will run and on which
+signal (`check-it`'s *Choosing the reviews*). The reviews run in the worker, and
+the person may add or remove one in their answer. What they named
 goes into that worker's brief, and so does the path of the issue's text this
 session writes then (`….<slug>.issue.md`).
 
 Check `confirm` on the sheet with what it changed written under it, the
-permission mode, each review the person removed in words for each
-issue, and any review runner or model changed included.
+permission mode, the suite and lanes agreed to, each review the person added or
+removed in words for each issue, and any review runner or model changed included.
 
 ### 3. Follow the route
 
@@ -421,8 +417,8 @@ For each issue:
 
    | Arrives | Do |
    |---|---|
-   | `done <report path>` | Read the report, and check it with `node <this skill>/scripts/worker.mjs verify --report <the brief's report path> --tree <the run's tree> --base <the hash noted in 2> --run-folder <run folder>`. It reads the commit from the line of its own `Commit: <hash>` in the report's `## Result`, the line the brief asks for, a `-` or `*` list marker before it and text after the hash taken too (a hash anywhere else there, such as the base a worker names, is not read), checks it is on the run's branch (`git merge-base --is-ancestor <hash> HEAD`, `HEAD` read in the run's tree since a run alongside may have moved it) and after the commit this worker started from, so not one an earlier worker made, and that the tree is clean as in 1, and prints the files the commit touches; exit 1 names each that differs, a missing report, a `## Result` with no `Commit:` line and one whose line names no commit among them. It also exits 1 where `## Human checks` is missing or empty, does not hold a check the brief names, or holds an open one while the commit's message closes an issue; an issue file's `Status:` it does not read. It prints the open ones as `humanChecks`, and under `notes`, which stop nothing, each file the commit adds or moves whose home `## New files` does not hold. Where it exits 1, or the commit touches files ② left alone other than those a fix the person picked at `check-it`'s question touched, each listed in the report's `## Result` with its finding's number in the gathered report, send the worker what differs, as *Every message to a worker* below says, and end the turn. Once they agree, copy its carried items under `## Carried`, with each of `notes` and each open human check, update `## Children`, where an issue with an open human check is **committed**, never done, and is reported so, then end the worker with `node <this skill>/scripts/worker.mjs end --name <worker> --run-folder <run folder>`, which, for every terminal `hc ls --all` lists under the name, runs `hc kill` on a live one's address and `hc rm` on each one's, since a worker `hc` or Herdr restored leaves two; it exits 0 once `hc ls --all` lists none under the name, and 1 naming each one's address and state where any is left, or where none was there to end. In a worktree run, merge the commit into the main tree's branch as `thegraph`'s *A run alongside another* says, which also says what happens while git refuses the fast-forward, and write the new hash on the child's line; a conflict stops the run there and goes to the person with that section's three options |
-   | `question <report path>` | Put the report's question to the person with the question tool, options included. Where `check-it` asks only whether to run the suite or a lane, or to run a review again, and nothing about findings, put it as it came, with no findings report looked for and no summary. For `check-it`'s one question on its gathered report, `note`'s `findings` says whether the findings report is `there`, at the path this session reads; where it is not, read the one under `elsewhere` whose findings are this issue's, and where none is, send the worker the `expected` path to write it to before anything is put to the person. Write it and the answer under `## Answers`, then send the worker the answer, as *Every message to a worker* below says, and end the turn. Where it is `check-it`'s one question on its gathered report (`check-it`, *One report, one question*), first write its summary in the chat from the file `node <check-it>/scripts/check-it.mjs name findings --sheet <run sheet>` prints, the issue's run sheet path as this conductor wrote it in that worker's brief, never a path taken from the question, as `check-it` lays the summary out; then put its three options as they came, with the report's path and the pre-ticked findings, and send back what the person chose, or that they gave no answer, which fixes nothing and stops the worker uncommitted, reporting `stuck` |
+   | `done <report path>` | Read the report, and check it with `node <this skill>/scripts/worker.mjs verify --report <the brief's report path> --tree <the run's tree> --base <the hash noted in 2> --run-folder <run folder>`. It reads the commit from the line of its own `Commit: <hash>` in the report's `## Result`, the line the brief asks for, a `-` or `*` list marker before it and text after the hash taken too (a hash anywhere else there, such as the base a worker names, is not read), checks it is on the run's branch (`git merge-base --is-ancestor <hash> HEAD`, `HEAD` read in the run's tree since a run alongside may have moved it) and after the commit this worker started from, so not one an earlier worker made, and that the tree is clean as in 1, and prints the files the commit touches; exit 1 names each that differs, a missing report, a `## Result` with no `Commit:` line and one whose line names no commit among them. It also exits 1 where `## Human checks` is missing or empty, does not hold a check the brief names, or holds an open one while the commit's message closes an issue; an issue file's `Status:` it does not read. It prints the open ones as `humanChecks`, and under `notes`, which stop nothing, each file the commit adds or moves whose home `## New files` does not hold. Where it exits 1, or the commit touches files ② left alone, send the worker what differs, as *Every message to a worker* below says, and end the turn. Once they agree, copy its carried items under `## Carried`, with each of `notes` and each open human check, update `## Children`, where an issue with an open human check is **committed**, never done, and is reported so, then end the worker with `node <this skill>/scripts/worker.mjs end --name <worker> --run-folder <run folder>`, which, for every terminal `hc ls --all` lists under the name, runs `hc kill` on a live one's address and `hc rm` on each one's, since a worker `hc` or Herdr restored leaves two; it exits 0 once `hc ls --all` lists none under the name, and 1 naming each one's address and state where any is left, or where none was there to end. In a worktree run, merge the commit into the main tree's branch as `thegraph`'s *A run alongside another* says, which also says what happens while git refuses the fast-forward, and write the new hash on the child's line; a conflict stops the run there and goes to the person with that section's three options |
+   | `question <report path>` | Put the report's question to the person with the question tool, options included. Write it and the answer under `## Answers`, then send the worker the answer, as *Every message to a worker* below says, and end the turn. |
    | `stuck <report path>` | The issue departed from the plan or cannot proceed. Stop and put it to the person: their answer resumes the cluster, or ends it with `ask-it` over the children done. Write it under `## Answers`. Where the answer lets this worker go on, send it the answer and end the turn; otherwise end it with `worker.mjs end`, and check the tree as in 1, before anything else starts. Where the model fell short, including the same failure surviving three fixes, offer these options, the first that applies recommended: a way for the worker to check its own work, where it has none; a new worker one effort level up on the same model, as far as `high`; a second worker on the same model and effort; where Sonnet fell short at `high`, a new worker on Opus at `medium`; after two Opus `high` workers fell short on the issue, a new worker on Fable at `medium`; on Codex the same ladder runs `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-astra` in their place. Where a Claude worker was refused, or fell back to another model, on a cyber classifier, offer the same brief on Mythos 5.2 (`--model claude-mythos-5-2`, `high`); Codex lists no counterpart, so a Codex worker refused that way goes to the person as it is. A new worker's brief carries what this one tried and why it fell short |
    | `turn ended`, with no report from that worker since its last one | `hc read` it. A question in plain text is handled as `question`, from its screen. Anything else: send it that a turn ending is not a report, and that it reports with the brief's `hc send` lines. A turn ending that follows a report already handled is no news |
    | `blocked` | `hc read` the worker. A question on its screen, from a skill that asked directly instead of through the report file, goes to the person with the question tool, options included; write it and the answer under `## Answers`. Send the chosen option with `hc keys`, using the keys the screen shows; an answer the options do not hold, the person types into the peeked worker. A permission prompt goes to the person the same way. Then end the turn |
@@ -474,14 +470,19 @@ For each issue:
 
 ### 5. Call `ask-it`
 
-Over the carried items of every worker, in this session, each passed finding a
-person left unfixed at `check-it`'s question among them. A worker's measurement is
+Over the carried items of every worker, in this session, the findings each
+`check-it` left unfixed among them. Those picked to fix go, for each issue, to one
+new worker with the findings as its work, on the model that issue ran on: its brief
+says that `check-it` runs 1 to 3 only, and it makes one commit, its hash on the
+sheet's `commits` line. What that worker carries is put to the person before the
+push. A worker's measurement is
 the worker's: reproduce it before carrying it as measured, or carry it marked
 *reported by the worker, not reproduced*. Where the person answers *needed, now*,
 the run continues: each new issue gets its own confirm, with a model proposed as
 in step 2, and its own worker, and the run ends with another `ask-it`. The push,
 and the question of closing the anchor, belong to the last one. The closing report
-states the `conductor` line and which proposed worker models the person changed.
+states the `conductor` line, which proposed worker models the person changed, and
+each finding a worker's `check-it` fixed without asking, by issue and number.
 
 ## The worker's brief
 
@@ -501,7 +502,8 @@ What the earlier workers changed that bears on this: <or "nothing">
 Corrections received so far in this run, which hold for this work too: <each with whether it was a repeat, or "none">
 Earlier attempts at this issue: <or "none": what each tried and why it fell short>
 Left in the tree for you: <or "nothing": the files the person handed over>
-Reviews the person removed at the confirm stop: <each review the person removed in words, or "none"; check-it runs the rest>
+Reviews the person added or removed at the confirm stop: <each, or "none"; check-it chooses the rest>
+Test suite and lanes the person agreed to: <each command, or "none": then check-it reports them as not run; nothing asks again>
 Review runners and models changed at the confirm stop: <each row of check-it's runner and model table the person changed, its runner or its model, or "none">
 Issue file: <its ….<slug>.issue.md>, the issue's body and decision comments; give it to every check-it prompt and run call as --issue-file
 Report file: <its report file>
@@ -562,8 +564,7 @@ Work on this one issue and start no hc terminals. Subagents are fine.<on a Codex
 Finish by writing `## Result`: the commit on one line of its own,
 `Commit: <hash>`, in English whatever language the rest is in (the conductor's
 `verify` reads the commit from that line and no other), what check-it ran and its
-result, what the person chose at check-it's question, and each file outside
-② that a picked fix touched, with its finding's number. Then report `done`.
+result, and each finding it fixed, by number. Then report `done`.
 Where the issue departs from the plan or cannot proceed, write why under
 `## Result` and report `stuck`.
 ```

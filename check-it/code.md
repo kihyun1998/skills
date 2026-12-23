@@ -12,8 +12,8 @@ repository's build guidance names the path as needing a benchmark; otherwise it
 is not read. The reviews run beside this check, so where a finding of theirs is
 the first to flag a slowdown, run (7) again with the method once it arrives.
 
-**Comments** come back as the reviewer's findings, and go into the report. A finding the
-person keeps is fixed in this change, through `make-it`: a comment outside the
+**Comments** come back as the reviewer's findings, and go into the report. One that
+is fixed is fixed through `make-it`: a comment outside the
 repository's list is deleted; where it explained a workaround or a surprise in
 this repository's own code, the code is fixed instead, and a fix outside this
 change's scope is carried to `ask-it`, never written back as a comment. A
@@ -25,8 +25,8 @@ correctness or safety rule is fixed through `make-it`.
 
 **First, the run's `stand-ins` line**, `read-it`'s, on the run sheet or in a
 `thegraph-herdr` worker's brief. A stand-in there that reaches the real thing
-this change touched, as its *measures* and *cannot reach* say, goes into
-`check-it`'s one question as an option, headless or not, put as `ask-it`'s
+this change touched, as its *measures* and *cannot reach* say, is
+carried to `ask-it` as *measure with X*, headless or not, put as its
 *Before an item goes out unmeasured* says, and runs only when picked; it is
 not reported as chosen and not run.
 

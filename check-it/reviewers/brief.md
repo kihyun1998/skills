@@ -49,7 +49,7 @@ prompt is all you get.
   outside your grant, which can spend tokens nobody approved and write. A finding whose reproduction needs a model's answers (a change to a
   prompt or an instruction) is reported unproven, with how many runs, on which
   model, and their estimated cost in tokens; whether to spend them is the
-  person's, at `check-it`'s question.
+  person's, who is asked at the end of the run.
 - **Read the whole change and the repository's guidance files.** Where a
   command's output comes back cut, or a read is refused, read the rest another
   way: file by file from the list in *The change* below (`git diff HEAD --

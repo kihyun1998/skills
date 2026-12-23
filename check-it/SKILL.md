@@ -10,8 +10,8 @@ description: "Measure a finished change before anyone calls it done, cheapest ch
 **the hand that shaped a thing is the worst judge of whether it is finished.**
 
 Nothing here fixes anything. It measures, attributes, and hands the result on.
-No review edits: each is a fresh agent of this skill's that reports, and a
-person picks which findings are fixed (*One report, one question*).
+No review edits: each is a fresh agent of this skill's that reports. What is
+fixed without asking, and what waits for a person, is *One report*'s to say.
 
 ## What gets measured, cheapest first
 
@@ -20,9 +20,9 @@ person picks which findings are fixed (*One report, one question*).
 | 1 | Did every check actually run, and pass; does a property the project's verify skill proved still hold | — ; the verify skill's own check, run in this session | the project has checks; the verify check where a verify skill covers a file the diff touches | — |
 | 2 | Did the files land where the rule said they would | — | the change added or moved a file | the same |
 | 3 | Does it work against something real | — | the change compiles or runs | — |
-| 4 | Does it re-make what the repository already has, is it simpler, wasteful, rightly general, easy to maintain | the refactoring reviewer, a fresh agent | always | always |
+| 4 | Does it re-make what the repository already has, is it simpler, wasteful, rightly general, easy to maintain | the refactoring reviewer, a fresh agent | where there is risk (*Choosing the reviews*) | where the person adds it |
 | 5 | Does it do what the issue asked and keep what the repository wrote down; what bugs does it carry; can untrusted input reach it; do its comments keep the comment rule | the reviewer, a fresh agent | always | always |
-| 6 | What did it leave out or do differently from its siblings and the prior art | `lens`, a fresh agent given its skill's body | always | always |
+| 6 | What did it leave out or do differently from its siblings and the prior art | `lens`, a fresh agent given its skill's body | where there is risk (*Choosing the reviews*) | where the person adds it |
 | 7 | Will it get slower | `benchmark.md`, when it applies | the change adds state, loops, or I/O | — |
 | 8 | Which findings of 4 to 6 hold | the proving agent, a fresh agent | whenever one of those reports holds a finding | the same |
 | 9 | Which surfaces now describe it wrongly | `sweep` | always | always |
@@ -39,8 +39,8 @@ expensive pass below it a waste, so 1 to 3 go first. Then 4 to 7 run at the
 same time: they read the same diff and ask different questions, which is not
 splitting material but the opposite. The proving agent (8) runs last of the
 reviews, since it works on their findings. Then every finding goes into one
-report and one question (*One report, one question*), the findings the person
-picks are fixed, and `sweep` (9) runs on the change as it then stands.
+report (*One report*), its first group is fixed, and `sweep` (9) runs on the
+change as it then stands.
 
 **Nothing writes to the tree while 4 to 8 run**, since the reviews read it as
 it stands: a line broken on purpose, to see a check go red, reads to them as
@@ -69,24 +69,28 @@ through it. Read every result. **The repository's own property, fuzz and
 benchmark lanes are part of the list**, nightly-only ones included: reproduce
 them locally, as long as the repository's own workflow runs them.
 
-**The test suite and those lanes run only on the person's yes**, asked at
-*One report, one question*: they hold the whole machine, and several sessions
-run on it. Every pass runs the rest of the list (a typecheck, a lint, a build)
+**The test suite and those lanes run only on the person's yes**, since they
+hold the whole machine and several sessions run on it. It is asked once, before
+the work: at `thegraph`'s or `thegraph-herdr`'s confirm stop, which reaches
+this step on the run sheet or in the worker's brief, and by a direct
+`/check-it` before (1). The question names each command and the time the
+repository gives for it, or that it gives none. Nothing asks again later; with
+no answer on record they do not run. Every pass runs the rest of the list (a typecheck, a lint, a build)
 and, in the suite's place, the tests that cover the files the change touched,
 named in the result. On a yes they run once, on the tree the change ends
 with: in the last recheck where something was fixed, and otherwise right after
-the answer, before any commit. On a no, the result reports them as not run, by
+the reviews, before any commit. On a no, the result reports them as not run, by
 the person's word, with the tests that stood in. Where the suite's runner
 cannot be told to run only some tests, nothing stands in for it. A red in that
-run goes back to `make-it` as any red does, and the suite runs again only on
-another yes. A fuzz lane
+run goes back to `make-it` as any red does, and the suite runs again after the
+fix on the same yes. A fuzz lane
 never ends by itself, so it is the kept inputs replayed, or the time the
 workflow gives it; what the run adds that the repository does not keep (new
 corpus entries, crash artifacts) goes as [`clean-it`'s rules](../clean-it/RULES.md) say.
 
 **Called with `no-test`, or asked in words for no tests, no test runs**: not
-the suite, not a lane, not the touched-file tests, and the question asks
-nothing about them. The rest of the list still runs, and the result reports
+the suite, not a lane, not the touched-file tests, and nothing is asked
+about them. The rest of the list still runs, and the result reports
 every test as not run, by the person's word.
 
 A benchmark has no pass or fail of its own, so it is read through (7). Never move a threshold, narrow a scope or bypass a hook to turn
@@ -99,21 +103,32 @@ found, run and read.
 
 ### Choosing the reviews
 
-**No review is asked per change, and none is picked.** The refactoring
-reviewer (4), the reviewer (5) and `lens` (6) run on every change, and the
-proving agent (8) whenever one of their reports holds a finding (ADR-0102,
-amended on 2026-12-15). One reviewer holds what the spec and rules, bug,
-security and `comment-it` reviews held, each as an item it applies where the
-diff triggers it; `lens` and the refactoring reviewer stay apart, since a
-reviewer given their items as well found none of the refactoring findings the
-catalog found (`docs/research/check-it-review-catalog.md`, 2026-12-15).
+**The reviewer (5) runs on every change. The refactoring reviewer (4) and
+`lens` (6) join it where a code change carries risk**, which is any one of:
+
+- a bug whose cause is unconfirmed. A cause is confirmed where it was
+  reproduced, a failing test shows it, or it was traced to a code path that
+  explains every symptom reported;
+- a change to a public API or to a boundary between modules;
+- code with no test to lean on: no test runs the changed code and would go red
+  if it broke;
+- a large refactor, a migration, or an architecture change.
+
+The proving agent (8) runs whenever a report holds a finding (ADR-0102, amended
+on 2026-12-23). Read the list twice: for the confirm stop, which says which
+reviews will run and on which signal, and here on the diff, where a signal the
+plan did not show adds the two. The result names the signal, or says that none
+applied. The cost is known: `lens` and the refactoring reviewer found defects
+the reviewer did not (`docs/research/check-it-review-catalog.md`, 2026-12-15).
+The reviewer holds what the spec and rules, bug, security and `comment-it`
+reviews held, each as an item it applies where the diff triggers it.
 
 **A person's words come first.** At `thegraph`'s or `thegraph-herdr`'s
-confirm stop the person may name reviews to remove, in words;
-nothing about the reviews is asked there. What they named reaches this step on
-the run sheet or in the worker's brief, and a direct `/check-it` takes it from
-the request that started it. A review they removed does not run; words that
-name no review change nothing.
+confirm stop the person may add or remove a review, in words; no question of
+its own is asked about them. What they said reaches this step on the run sheet
+or in the worker's brief, and a direct `/check-it` takes it from the request
+that started it. A review they removed does not run, whatever the diff shows,
+and one they added does.
 
 **Where every report found nothing, the proving agent does not start**, since
 it has nothing to reproduce; the result names it as not needed, with the
@@ -121,7 +136,7 @@ reports that found nothing, and it is not a skip (ADR-0102, amended on
 2026-12-09). **A review the person removed is removed by the person**, the
 proving agent included. A removed proving agent leaves the findings of 4 to 6
 unreproduced: each goes into the report as *unproven* with what would show
-it, and none is pre-ticked.
+it, and none is fixed unasked.
 
 ### Each review's runner and model
 
@@ -249,29 +264,28 @@ whole. None of them edits.
   *Whose is it* whole and every finding of 4 to 6, each returned passed,
   dropped or unproven.
 
-### One report, one question
+### One report
 
 **After the proving agent (8), every finding goes into one numbered report**:
 those of the refactoring reviewer (4), the reviewer (5) and `lens` (6). Save it as
 `findings` (*Save each report*), and write its path on the run sheet; a `thegraph-herdr` worker, whose run sheet does
-not exist, writes it in its report file's `## Question` and `## Result`. The
+not exist, writes it in its report file's `## Result`. The
 numbers run once through the whole report, **one number for one defect**: where
 several reviews found the same one, its line names each, and it goes in the
 highest group any of them reaches, as `ask-it` counts several sightings of one
 gap as one item. The groups are four:
 
-1. **To fix, pre-ticked**: reproduced here and introduced by this change. A
+1. **To fix**: reproduced here and introduced by this change. A
    finding of 4 to 6 the proving agent passed as introduced by this change
    and asking for no decision; a refactoring proposal (4) asks for none only
    where the change **re-made something that already existed** (a duplicated
    copy of existing code, or a rule written a second time in a second place)
-   and its fix changes no behaviour, even where that fix edits a file outside
-   the diff. This group is what
-   *Going back, and stopping* sends to `make-it` (ADR-0102).
-2. **Passed, not pre-ticked**: reproduced, but this change did not introduce it,
-   or it asks for a decision. Every refactoring proposal group 1 does not take is here.
+   and its fix changes no behaviour. A finding whose fix edits a file outside
+   the diff is not here but in group 2. **This group is fixed without asking**.
+2. **Passed, for a person**: reproduced, but this change did not introduce it,
+   its fix edits a file outside the diff, or it asks for a decision. Every refactoring proposal group 1 does not take is here.
    **A proposal the repository's refactoring standard
-   (`docs/agents/refactoring.md`) settles against is never pre-ticked and
+   (`docs/agents/refactoring.md`) settles against is never fixed unasked and
    never hidden**: it is here, marked *against the standard, line N*, as a
    recommendation the person can take, and can change the standard over.
 3. **Unproven**: with what would show it.
@@ -284,86 +298,38 @@ finding in one sentence, its evidence (the command and what it printed, or the
 quoted source), and, for groups 1 and 2, whether this change introduced it and
 how that was measured.
 
-**Then one question**, with three options:
+**Then group 1 is fixed**, through `make-it`, called again with `Skill` (from
+Codex or Antigravity, as [codex.md](codex.md) and [antigravity.md](antigravity.md)
+say), and `check-it` is called again the same way for 1 to 3 only, the test suite
+and the lanes running only where this recheck is the last (*Running the checks
+(1)*): a review runs again only where a fix opened a surface it did not walk
+(*Going back, and stopping*). The two calls are what the thegraph-panel mod reads
+as the fix and the recheck. The result lists each fix with its finding's number.
 
-- **fix as pre-ticked**: group 1 is fixed, and the drops' grounds are taken as
-  holding;
-- **fix nothing**: nothing is fixed, and the tree stays as the reviews found it;
-- **pick by number**: the person types the numbers to fix, from any group; a
-  dropped finding picked is reopened and fixed.
+**The rest waits for the end, and stops nothing.** Groups 2 and 3 are carried to
+`ask-it` with their numbers, evidence and the report's path, and it puts them to
+the person as one list; a direct `/check-it`, which no `ask-it` follows, puts
+that list itself, as `ask-it`'s *What `check-it` left unfixed* says, once group 1
+is fixed and before the suite and `sweep`, and a fix picked there joins the
+uncommitted change. An unproven
+finding is carried with what would show it:
 
-**Where the suite or a lane is still to run, a second question in the same
-call asks whether to run it**, naming each command and the time the
-repository gives for it; a `no-test` run asks nothing.
+- *N runs on model X, estimated cost* in tokens, where only model runs can;
+- *measure with X*, where a stand-in on the `stand-ins` line reaches it (the run
+  sheet's, or in a `thegraph-herdr` worker its brief's), a stand-in
+  [code.md](code.md)'s *Proving it works* sends here included.
 
-**Where a review printed `tree changed:`, a question in the same call asks
-whether to run it again**, naming the review, the files, what wrote them where
-this session knows, and what the review cost. On a yes, `review` runs again
-with those reviews before anything is fixed, and the report and its question
-are made anew.
+A drop is recorded in the report with its ground, and is not carried. A report
+with no finding says so in the result.
 
-The question names the report's path and lists group 1's numbers, each with its
-one-line finding and, for a refactoring fix that edits a file outside the diff,
-each such file, so the person can answer from the question. **An unproven
-finding only model runs can show is listed there too**, with what would show it:
-*N runs on model X, estimated cost* in tokens, as the review gave it. Picked by
-number, this session, the run's own, makes those runs, never a review, and fixes
-the finding where they show it; the result gives the runs, what they showed and
-what they cost. **An unproven finding a stand-in reaches is listed there the
-same way**: this session matches each unproven finding against the `stand-ins`
-line `read-it` returned, on the run sheet or, in a `thegraph-herdr` worker, in
-its brief, and lists a match as *measure with X*, put as `ask-it`'s *Before an
-item goes out unmeasured* says; so is a stand-in [code.md](code.md)'s *Proving
-it works* sends here. Where there is no such line, nothing is matched. Picked
-by number, this session runs that command, never a review, and fixes the
-finding where it shows it; the result gives the command and what it showed.
-The proving agent and the scripts do not change: the match is this session's.
-In a
-`thegraph-herdr` worker the question goes through the conductor (the brief's
-`## Question` and its `hc send` line); anywhere else, in a `thegraph` session or
-a direct `/check-it`, it is asked directly, as `thegraph`'s *What holds
-everywhere* says a question is put. A report
-with no finding in it asks nothing about findings, and the result says the
-reviews found nothing. The other two questions are still asked where they
-apply: whether to run the suite or a lane still to run, and whether to run a
-review again that printed `tree changed:`.
-
-**Before the question, the report is summed up in the chat.** The
-**summary** is written from the saved file, the findings report where
-`node <check-it>/scripts/check-it.mjs name findings --sheet <run sheet>`
-puts it, or `--run-folder <run folder>` where there is no run sheet (a
-`thegraph-herdr` worker always has one to name, its brief's, though no file is
-there, and is refused `--run-folder`; its one report goes there however many
-repositories the reviews covered): every
-finding of the four groups under its group, each as its number, its review,
-its file and line, and its finding in one sentence. It is written for each
-question, so a question asked again after a fix and a recheck sums up the
-report as it then stands. The evidence stays in the report, which the summary
-points into and does not replace. The run sheet and the question carry no copy
-of the report. The question adds one line: *the full report is at <path>*. In
-a `thegraph-herdr` worker the conductor writes the summary and adds that line
-(its `question` row); anywhere else this session does, before it asks.
-
-**No answer fixes nothing.** A question dismissed, or answered with text that
-names neither an option nor a number, fixes nothing: the run stops there,
-uncommitted, and the result says so. The run is not done, so its run sheet is
-kept and the report stays where it points. A `thegraph-herdr` worker reports
-this as `stuck`, its brief's way to say the issue cannot proceed. *Fix nothing*
-is an answer: the run goes on to `sweep` (9) with nothing
-fixed.
-
-**After the answer**, each picked finding is fixed through `make-it`, called
-again with `Skill` (from Codex or Antigravity, as [codex.md](codex.md) and
-[antigravity.md](antigravity.md) say), then `check-it`
-is called again the same way for 1 to 3 only, the test suite and the lanes running only where this recheck is the last (*Running the checks (1)*): a review runs again only where a
-fix opened a surface it did not walk (*Going back, and stopping*). The two
-calls are what the thegraph-panel mod reads as the fix and the recheck. **A passed finding the person left
-unfixed is carried to `ask-it`**, with its number and evidence, marked as the
-person's choice not to fix it here; a refactoring finding (4), fixed or not, is
-carried with the reason the person gave, if any, as a draft line for the
-refactoring standard (`ask-it`). An unproven finding left unfixed is carried
-as *unproven*, with what would show it and the stand-in it matched, if any. A drop left unpicked is recorded in the
-report with its ground, and is not carried.
+**One question about the reviews can still stop here: one that printed
+`tree changed:`.** Ask,
+before anything is fixed, whether to run it again, naming the review, the files,
+what wrote them where this session knows, and what the review cost. On a yes,
+`review` runs again with those reviews and the report is made anew; on a no, or
+no answer, its findings stand and the result names it as run on a tree that
+changed. In a `thegraph-herdr` worker the question goes through the conductor;
+anywhere else it is asked directly, as `thegraph`'s *What holds everywhere* says.
 
 ### Where the files landed
 
@@ -438,8 +404,8 @@ where it belongs**, and what is here is a patch standing in the place you happen
 to be standing.
 
 Ask whose invariant broke, and which layer can actually hold it correct, before
-asking which layer is upstream. **Then stop and take it to a person**
-— do not fix it here, and do not quietly file it. Patching may well be the right
+asking which layer is upstream. **Then carry it to a person**, in
+group 2: do not fix it here, and do not quietly file it. Patching may well be the right
 call; what matters is that somebody decided it rather than an invisible
 conditional deciding it for them.
 
@@ -473,8 +439,8 @@ are unproven, and it is never a full pass.
 node <check-it>/scripts/check-it.mjs review <review> ... --caller <product> --issue <issue> [--issue-file <issue file>] --run-folder <run folder> --ledger <ledger> [--sheet <run sheet> [--child <child>]] [--row <review>=<runner>:<model>[:<effort>] ...] [--without-proving]
 ```
 
-- `<review> ...` is each of 4 to 6 that the person's words leave to run:
-  `refactoring`, `reviewer` and `lens`. The proving agent is not named:
+- `<review> ...` is each of 4 to 6 that *Choosing the reviews* calls for:
+  `reviewer`, and `refactoring` and `lens` where they join it. The proving agent is not named:
   `review` starts it itself.
 - `<product>` is the product running this skill: `claude`, `codex` or
   `antigravity`.
@@ -522,7 +488,7 @@ review ran**, put back since or not, so it may have read them in between. It
 covers what git tracks and the change's untracked files, less what a run
 alongside claimed, and not a submodule's own files. Its report and findings are kept, and the
 result names it as run on a tree that changed, with the files, never as a full
-pass. Nothing starts again by itself: *One report, one question* asks.
+pass. Nothing starts again by itself: *One report* asks.
 
 **A run that fails once started keeps its brief and its
 output** in `<run folder>/failed/<review>.<16 hex digits>/`, as `prompt.md`
@@ -701,9 +667,9 @@ reported as not run**, with what the script said, and it is never a pass.
 |---|---|
 | a red check, or a red the baseline does not produce (1 to 3) | back to `make-it` |
 | a slowdown (7) measured against something to compare it with, that this change introduced | back to `make-it` |
-| a review's finding of a real defect **this change introduced** | the report, pre-ticked; back to `make-it` where the person's answer keeps it (*One report, one question*). Re-read only if the fix **opened a surface the pass did not walk** — otherwise it is covered by that pass's own claim, and say which of the two it was |
+| a review's finding of a real defect **this change introduced** | the report's group 1; back to `make-it` without asking, unless its fix edits a file outside the diff (*One report*). Re-read only if the fix **opened a surface the pass did not walk** — otherwise it is covered by that pass's own claim, and say which of the two it was |
 | the same failure surviving three fixes | **a person**, as a design question, not a fourth repair |
-| a defect this change **revealed or did not touch** | **not fixed here** unless the person picks it. The report, not pre-ticked, with the measurement |
+| a defect this change **revealed or did not touch** | **not fixed here.** The report's group 2, with the measurement |
 | a patch standing in for a deeper fix | **not fixed here.** Where it belongs, then a person |
 
 **Fixing somebody else's defect inside this ticket puts it on a budget sized for

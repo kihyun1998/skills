@@ -363,7 +363,7 @@ export const parseBrief = (path: string, text: string): Sheet => {
 
 /** The groups in the report's order, as the pane heads them. */
 export const GROUPS: readonly { group: FindingGroup; name: string; color: string | null; heading: RegExp }[] = [
-  { group: 'fix', name: 'to fix, pre-ticked', color: 'claude', heading: /\bto fix\b/i },
+  { group: 'fix', name: 'to fix', color: 'claude', heading: /\bto fix\b/i },
   { group: 'passed', name: 'passed, a decision', color: 'warning', heading: /\bpassed\b/i },
   { group: 'unproven', name: 'unproven', color: 'cyan', heading: /\bunproven\b/i },
   { group: 'dropped', name: 'dropped', color: null, heading: /\bdropped\b/i },
@@ -376,9 +376,13 @@ export const FINDING_KEY = 'finding-'
 export const toggled = (unfolded: readonly number[], n: number): number[] =>
   unfolded.includes(n) ? unfolded.filter(m => m !== n) : [...unfolded, n]
 
-/** The findings report a worker's report names under `## Question`, as check-it has it written there; null with none. */
+/** The findings report a worker's report names under `## Question` or, with none there, `## Result`; null with none. */
 export const findingsPathIn = (report: string): string | null => {
-  const at = report.search(/^##\s+Question\b/m)
+  return findingsPathUnder(report, /^##\s+Question\b/m) ?? findingsPathUnder(report, /^##\s+Result\b/m)
+}
+
+const findingsPathUnder = (report: string, heading: RegExp): string | null => {
+  const at = report.search(heading)
   if (at < 0) return null
   const rest = report.slice(at).replace(/^.*\n?/, '')
   const end = rest.search(/^##\s/m)
@@ -442,7 +446,7 @@ const findingHead = (line: string): Omit<Finding, 'n' | 'group' | 'introduced' |
 }
 
 /**
- * Reads check-it's findings report (its *One report, one question*), which a model writes as
+ * Reads check-it's findings report (its *One report*), which a model writes as
  * prose: the four groups by their headings, each finding from a line opening with its number to
  * the blank line its prose ends at. Lines it does not know are skipped.
  */

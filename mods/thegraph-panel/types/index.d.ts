@@ -31,7 +31,7 @@ export type Sheet = {
   report?: string | null
 }
 
-/** A group of check-it's findings report: to fix pre-ticked, passed (a decision), unproven, dropped. */
+/** A group of check-it's findings report: to fix, passed (for a person), unproven, dropped. */
 export type FindingGroup = 'fix' | 'passed' | 'unproven' | 'dropped'
 
 /**
