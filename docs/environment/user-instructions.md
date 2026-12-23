@@ -49,7 +49,7 @@ except `kihyun-skills` (`-Users-parkkihyun-development-github-local-kihyun-skill
 | 17 | A comment is on the allow-list, nothing else | maintainer | Asked for while #42 was grilled (2026-10-28) as *a comment says what the code is*; narrowed to pstack's allow-list on #75 (2026-11-18), the rule `grill-the-graph` now installs per repository |
 | 18 | Agree before holding the machine or the screen | 2 | "여기서 하니까 컴퓨터를 못쓰겠어서." veyra/9875ff6d:950; "AI가 계속 창 띄웠다가 내 키보드 뺏었다가 이러는게 불편해서" pokit/c9d801ca:110. The maintainer narrowed it to *agree first*, not *never*. The whole test suite named on 2026-12-16: "전체테스트 하고 싶으면 항상 승인 받기" and "수정한거만 테스트 하는걸 쓰라고 제발", penterm `~/.claude/projects/D--github-penterm/af19e0ab*.jsonl:142` and `:191` |
 | 19 | REST limit: go around with GraphQL | 5 | "graphql로 머지하면되자나" x509-cert-store/3ea26eb7:801; "아냐 굳이. graphql로 머지해" just-admin-page/bb912ba7:1313. The maintainer narrowed it to the rate-limit case |
-| 20 | Ask before checking my claims | inferred | Not stated by the maintainer as a rule. Drafted from "내가 그렇게 말해서 그런거아님? 근거 가져와" (this repo, `decant`'s retirement, ADR-0092). The maintainer set its form: ask, rather than agree or stop to research |
+| 20 | Check my claims at once where it is quick, ask before longer research | inferred | Not stated by the maintainer as a rule. Drafted from "내가 그렇게 말해서 그런거아님? 근거 가져와" (this repo, `decant`'s retirement, ADR-0092). The maintainer set its form: ask, rather than agree or stop to research. Narrowed by the maintainer on 2026-12-23 (#241): a quick check runs unasked, since asking first went against lines 5 and 6 |
 
 ## Considered and left out
 

@@ -79,3 +79,11 @@ with it.
   no sweep set, and the 30-minute limit itself. Still not recorded: a worker's
   tokens. Not known: whether a refusal by a safety classifier shows as the
   reason a Claude review failed.
+- **2026-12-23, prompt-audit**, scope `docs/environment/CLAUDE.md`, target Opus
+  5.6. No dated wording found, and none of the blanket style rules the audit
+  names for Opus 5.6. One conflict, put to the maintainer and changed: the line
+  on checking what the maintainer asserts said to ask first, against the lines
+  that say to research before asking and to check what you can; a quick check
+  now runs unasked. Left: "decide on my behalf" names a category and no action,
+  which the audit says can make a model stop on routine steps; no such stop has
+  been traced to it.
