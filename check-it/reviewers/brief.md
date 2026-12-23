@@ -89,7 +89,8 @@ prompt is all you get.
 - The repository: `{{repo}}`
 - The issue: {{issue}}
 - The issue's text: {{issue_text}}. Where it ends with the paths of images,
-  open the ones that bear on what you judge.
+  open the ones that bear on what you judge. What it holds under `## Changed by
+  the person during the run` was asked for, and wins over the text above it.
 - The repository's records: its guidance files, read as
   `{{skills}}/read-it/guidance.md` says, its decision records and the
   conventions it writes down.

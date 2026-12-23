@@ -436,6 +436,11 @@ For each issue:
    `## Carried` as a correction. The conductor looks it up the same way when it
    reads the report, and writes it under `## Answers`.
 
+   An answer that changes what the issue must do goes into that issue's
+   `….<slug>.issue.md` before it is sent, as `thegraph`'s signal row *the person
+   changes what the work must do* says; one the person types into a worker, the
+   worker adds there itself.
+
    **Every message to a worker goes through
    `node <this skill>/scripts/worker.mjs send --product <claude or codex> --name <worker> --text-file <file>`**,
    the text written first to the issue's `….<slug>.text.txt` with this
