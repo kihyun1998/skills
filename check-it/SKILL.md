@@ -317,7 +317,10 @@ finding is carried with what would show it:
 - *N runs on model X, estimated cost* in tokens, where only model runs can;
 - *measure with X*, where a stand-in on the `stand-ins` line reaches it (the run
   sheet's, or in a `thegraph-herdr` worker its brief's), a stand-in
-  [code.md](code.md)'s *Proving it works* sends here included.
+  [code.md](code.md)'s *Proving it works* sends here included;
+- *drive the screen, about N minutes*, where only the running app shows it and
+  this session has a tool that sees and clicks a screen: with what it would open
+  and do, and whether it takes the person's screen and mouse meanwhile.
 
 A drop is recorded in the report with its ground, and is not carried. A report
 with no finding says so in the result.

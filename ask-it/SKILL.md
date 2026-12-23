@@ -126,8 +126,8 @@ was dropped and why.
 
 - **fix by number**: they are fixed through `make-it` and rechecked by `check-it`
   for 1 to 3 only, as its *One report* says for group 1, in one commit for each
-  issue. An unproven one is measured first, with the model runs or the stand-in
-  its line names, and fixed where that shows it; the report says what was run,
+  issue. An unproven one is measured first, the way its line names (model runs, a
+  stand-in or driving the screen), and fixed where that shows it; the report says what was run,
   what it showed and, for model runs, what they cost. Picking it is the yes
   *Before an item goes out unmeasured* asks for, so its line gives the exact
   command and whether it opens a window, and it is not asked about apart;
