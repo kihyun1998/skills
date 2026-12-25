@@ -7,9 +7,11 @@ on 2026-12-09 after a prompt audit (the decision model's unsettled answer,
 and its pick made once), on 2026-12-10 for #218 (every review through the
 script, from Claude Code too), and on 2026-12-15 (one reviewer in place of the
 spec and rules, bug and security reviewers and `comment-it`, and no decision
-model), on 2026-12-22 (Claude models named by alias), and on 2026-12-23 for #241
-(fewer reviews without risk, fixes made unasked, the suite agreed up front). The file keeps its
-name, from when the reviews were picked per change, so links to it hold.
+model), on 2026-12-22 (Claude models named by alias), on 2026-12-23 for #241
+(fewer reviews without risk, fixes made unasked, the suite agreed up front),
+and on 2026-12-25 (from Claude Code the reviewer runs on Claude). The file
+keeps its name, from when the reviews were picked per change, so links to it
+hold.
 The amendment history is in git:
 `git log -p -- docs/adr/0102-check-it-reviews-are-a-catalog-chosen-per-change.md`
 shows the record before the fold.
@@ -73,14 +75,15 @@ was decided, on what, and what would reopen it.
   `read-it`'s evals keep a full model name
   ([ADR-0087](0087-thegraph-reading-step-has-a-regression-suite.md)).
 - **Each review's runner** (#141): the table also names the CLI each review
-  runs in, changed at the confirm stop as a model is. The reviewer defaults to
-  Codex `gpt-6.1-sol`, as the spec and rules and bug reviewers it replaced did;
-  the refactoring reviewer, `lens` and the proving agent stay on Claude. A Codex
+  runs in, changed at the confirm stop as a model is. From Claude Code every
+  review defaults to Claude; until 2026-12-25 the reviewer defaulted to Codex
+  `gpt-6.1-sol`, and the maintainer took it out of the default; a person can
+  still move a row to Codex for one run. A Codex
   review runs from the same prompt through `check-it.mjs run`, as `codex exec`
   held read-only with the prompt on stdin, is a static review whose findings
   the proving agent reproduces, reports its tokens and wall time with no
-  dollar figure, is stopped after 30 minutes, and falls back unasked to its
-  row's Claude model when Codex is out of usage or fails otherwise, the result
+  dollar figure, is stopped after 30 minutes, and, from Claude Code, falls back unasked to
+  the review's Claude model when Codex is out of usage or fails otherwise, the result
   saying so. Another CLI is one more runner entry.
 - **The runner is keyed to the calling product** (#158, amending the fixed
   runner per role above). Each product completes the check with only its own
@@ -271,6 +274,12 @@ maintainer was shown:
   retest. The maintainer chose not to run the comparison: `lens` now runs only
   where there is risk, and that Claude row only where Codex fails. Whether
   `medium` would do is not known; the cost lines of real runs reopen it.
+- **For the reviewer on Claude** (2026-12-25): the maintainer asked for the GPT
+  review to be taken out. Nothing was run to compare the two. The Claude row
+  above now runs on every change, and a failed run has no other product to fall
+  back to, so it is reported as not run. The ground above for not retesting
+  `high`, that this row runs only where Codex fails, no longer holds for the
+  reviewer.
 - **For the runner** (#141): one trial of the bug prompt on `codex exec`
   (codex-cli 0.171.0, 2026-11-23, on the issue's decision comment): 60 s,
   136,205 input tokens (95,104 cached), 1,994 output, no bug reported; writes
@@ -377,8 +386,10 @@ The runs, times, tokens and costs behind each are in
 - **Security is one item of the reviewer**, applied where the diff triggers
   it. None of the 18 defects measured on 2026-12-15 was a security defect, so
   whether the item finds what the security reviewer found is not measured.
-- **The reviewer on Codex** has not run on the merged brief: the 2026-12-15
-  measurements ran it on Claude.
+- **How the reviewer on Codex compares with the reviewer on Claude** on the
+  merged brief is not measured: the 2026-12-15 measurements ran it on Claude.
+- **Whether the reviewer's Claude row needs `high` on Opus 5.6**, now that it
+  runs on every change, is not measured.
 - **Whether the new reviewers catch what the bundled ones caught**, and whether
   the proving agent gets a time cap: each finding's time is recorded for #96's
   measurements to decide.
@@ -405,9 +416,10 @@ The runs, times, tokens and costs behind each are in
   the file tools, or ending in a plan rather than a report, or another hook's
   answer overriding this hook's `deny`, or a run with `--sandbox`, which the
   call does not pass, holding what the hook lets through.
-- #96's measurements, or a later trial, showing a Codex review missing what a
-  Claude review of the same change caught, or Codex out of usage printing what
-  the script does not read as out of usage.
+- A trial showing the reviewer on Claude missing what a Codex review of the
+  same change caught, or the reviewer often reported as not run because Claude
+  failed or was out of usage (2026-12-25).
+- Codex out of usage printing what the script does not read as out of usage.
 - A bundled review gaining what removes the ground for replacing it:
   `/simplify` or `/security-review` a report-only mode that reads uncommitted
   and untracked files, or `/review` a way to leave out its rules and cleanups.

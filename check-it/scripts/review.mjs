@@ -12,9 +12,7 @@ const reviewed = () => Object.keys(REVIEWS).filter((r) => REVIEWS[r].proved);
 const describe = (r) => `${r.runner} ${r.model}${r.effort ? ` ${r.effort}` : ''}`;
 
 export function rowsText(caller) {
-  const own = CALLERS[caller].own;
-  return Object.entries(ROWS[caller]).map(([review, r]) =>
-    `${review}: ${describe(r)}${r.fallback ? `; falls back to ${describe({ runner: own, ...r.fallback })}` : ''}\n`).join('');
+  return Object.entries(ROWS[caller]).map(([review, r]) => `${review}: ${describe(r)}\n`).join('');
 }
 
 function parseRow(text, reviews) {
@@ -24,12 +22,6 @@ function parseRow(text, reviews) {
   if (!reviews.includes(review) && review !== 'proving') fail(`--row names ${review}, which this review does not run`);
   if (!RUNNERS[runner]) fail(`--row names no runner ${runner}; one of ${Object.keys(RUNNERS).join(', ')}`);
   return [review, { runner, model, ...(effort && { effort }) }];
-}
-
-function ownRow(caller, review) {
-  const own = CALLERS[caller].own;
-  const r = ROWS[caller][review];
-  return r.runner === own ? r : { runner: own, ...r.fallback };
 }
 
 function argvFor(review, r, opts, findings = []) {
@@ -73,13 +65,13 @@ export async function reviewAll(names, opts, deps) {
     const { refused } = route(review, opts.caller, row.runner, { unverified: opts.unverified === true });
     if (refused && row.runner !== own) {
       out.push(`fell back: ${review} from ${row.runner}: ${refused}`);
-      row = ownRow(opts.caller, review);
+      row = ROWS[opts.caller][review];
     }
     let r = await runOne(review, row, findings);
     const partial = [r.partial];
     if (!r.report && RUNNER_FAILED.has(r.status) && row.runner !== own) {
       out.push(`fell back: ${review} from ${row.runner}: ${r.failed}`);
-      row = ownRow(opts.caller, review);
+      row = ROWS[opts.caller][review];
       r = await runOne(review, row, findings);
       partial.push(r.partial);
     }

@@ -4,6 +4,7 @@ import { CheckItError, run } from './assemble.mjs';
 import { ROWS, route } from './runners.mjs';
 
 const base = ['--caller', 'claude', '--issue', 'o/r#7', '--run-folder', '/run', '--ledger', '/run.made.md'];
+const onCodex = ['--row', 'reviewer=codex:gpt-6.1-sol'];
 
 function fakeDeps(rules, reports = {}) {
   const calls = [];
@@ -44,12 +45,12 @@ const opt = (argv, key) => argv[argv.indexOf(key) + 1];
 const started = (calls) => calls.map((a) => `${a[1]} ${opt(a, '--runner')}`);
 
 test('review starts every named review at once, each on its row of the calling product\'s column, and passes the run\'s options through', async () => {
-  const reviewer = ok('reviewer', 'codex', 0);
+  const reviewer = ok('reviewer', 'claude', 0);
   const lens = ok('lens', 'claude', 0);
   const { deps, calls } = fakeDeps([{ review: 'reviewer', result: reviewer }, { review: 'lens', result: lens }], filesOf(reviewer, lens));
   const out = await run(['review', 'reviewer', 'lens', ...base, '--issue-file', '/i.md', '--sheet', '/s.md', '--child', '3'], deps);
   assert.deepEqual(calls.map((a) => [a[0], a[1], opt(a, '--runner'), opt(a, '--model'), a.includes('--effort') ? opt(a, '--effort') : null]), [
-    ['run', 'reviewer', 'codex', 'gpt-6.1-sol', null],
+    ['run', 'reviewer', 'claude', 'opus', 'high'],
     ['run', 'lens', 'claude', 'opus', 'high'],
   ]);
   for (const a of calls) {
@@ -59,8 +60,8 @@ test('review starts every named review at once, each on its row of the calling p
     assert.equal(opt(a, '--sheet'), '/s.md');
     assert.equal(opt(a, '--run-folder'), '/run');
   }
-  assert.match(out, /^report: reviewer \/run\/reviewer\.codex\.md$/m);
-  assert.match(out, /^cost: reviewer on codex: 9 s$/m);
+  assert.match(out, /^report: reviewer \/run\/reviewer\.claude\.md$/m);
+  assert.match(out, /^cost: reviewer on claude: 9 s$/m);
   assert.match(out, /^report: lens \/run\/lens\.claude\.md$/m);
 });
 
@@ -68,7 +69,7 @@ test('review passes on that the tree changed under a review, and starts nothing 
   const r = ok('reviewer', 'codex', 0);
   r.stdout += 'tree changed: reviewer: `src/a.js`\n';
   const { deps, calls } = fakeDeps([{ review: 'reviewer', result: r }], filesOf(r));
-  const out = await run(['review', 'reviewer', ...base], deps);
+  const out = await run(['review', 'reviewer', ...base, ...onCodex], deps);
   assert.match(out, /^report: reviewer \/run\/reviewer\.codex\.md$/m);
   assert.match(out, /^tree changed: reviewer: `src\/a\.js`$/m);
   assert.deepEqual(started(calls), ['reviewer codex']);
@@ -80,7 +81,7 @@ test('a review on another product\'s runner that fails runs again on the calling
     { review: 'reviewer', runner: 'codex', result: { status: 4, stdout: '', stderr: 'check-it: Codex failed on reviewer, exit 2: line one\nline two: boom\n' } },
     { review: 'reviewer', runner: 'claude', result: back },
   ], filesOf(back));
-  const out = await run(['review', 'reviewer', ...base], deps);
+  const out = await run(['review', 'reviewer', ...base, ...onCodex], deps);
   assert.deepEqual(started(calls), ['reviewer codex', 'reviewer claude']);
   assert.deepEqual([opt(calls[1], '--runner'), opt(calls[1], '--model'), opt(calls[1], '--effort')], ['claude', 'opus', 'high']);
   assert.match(out, /^fell back: reviewer from codex: Codex failed on reviewer, exit 2: line one line two: boom$/m);
@@ -100,14 +101,14 @@ test('a row for the proving agent on another product, from a product that keeps 
   const reviewer = ok('reviewer', 'codex', 1);
   const proving = ok('proving', 'claude');
   const { deps, calls } = fakeDeps([{ review: 'reviewer', result: reviewer }, { review: 'proving', runner: 'claude', result: proving }], filesOf(reviewer, proving));
-  const out = await run(['review', 'reviewer', ...base, '--row', 'proving=codex:gpt-6.1-sol:medium'], deps);
+  const out = await run(['review', 'reviewer', ...base, ...onCodex, '--row', 'proving=codex:gpt-6.1-sol:medium'], deps);
   assert.deepEqual(started(calls), ['reviewer codex', 'proving claude']);
   assert.match(out, /^report: proving /m);
 });
 
 test('a call the script refused on another product\'s runner is not run, and nothing runs in its place (#218)', async () => {
   const { deps, calls } = fakeDeps([{ review: 'reviewer', runner: 'codex', result: failedRun(1, 'the brief could not be written') }]);
-  const out = await run(['review', 'reviewer', ...base], deps);
+  const out = await run(['review', 'reviewer', ...base, ...onCodex], deps);
   assert.deepEqual(started(calls), ['reviewer codex']);
   assert.match(out, /^not run: reviewer: the brief could not be written$/m);
 });
@@ -121,7 +122,7 @@ test('a review that falls back starts again at once, without waiting for the oth
     { review: 'reviewer', runner: 'codex', result: failedRun(3, 'Codex is out of usage') },
     { review: 'reviewer', runner: 'claude', result: back },
   ], filesOf(lens, back));
-  const done = run(['review', 'lens', 'reviewer', ...base], deps);
+  const done = run(['review', 'lens', 'reviewer', ...base, ...onCodex], deps);
   for (let i = 0; i < 20 && calls.length < 3; i += 1) await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(started(calls), ['lens claude', 'reviewer codex', 'reviewer claude'], 'reviewer fell back while lens was still running');
   endLens();
@@ -137,7 +138,7 @@ test('what review prints for a review that fell back or did not run says what ha
     { review: 'lens', result: failedRun(4, `Claude failed on lens, exit 1: no. ${route('lens', 'claude', 'claude').fallBack}`) },
     { review: 'refactoring', runner: 'claude', result: refactoring },
   ], filesOf(back, refactoring));
-  const out = await run(['review', 'reviewer', 'lens', 'refactoring', ...base, '--row', 'refactoring=agy:gemini-4-neon-high'], deps);
+  const out = await run(['review', 'reviewer', 'lens', 'refactoring', ...base, ...onCodex, '--row', 'refactoring=agy:gemini-4-neon-high'], deps);
   const lines = out.split('\n').filter((l) => /^(fell back|not run):/.test(l));
   assert.equal(lines.length, 3, out);
   for (const line of lines) assert.doesNotMatch(line, /\b(Run|again|say in the result|report \w+ as)\b/, line);
@@ -157,7 +158,7 @@ test('the proving agent runs only where a report it proves holds a finding, and 
   const lens = ok('lens', 'claude', 0);
   const proving = ok('proving', 'claude');
   const { deps, calls } = fakeDeps([{ review: 'reviewer', result: reviewer }, { review: 'lens', result: lens }, { review: 'proving', result: proving }], filesOf(reviewer, lens, proving));
-  const out = await run(['review', 'reviewer', 'lens', ...base], deps);
+  const out = await run(['review', 'reviewer', 'lens', ...base, ...onCodex], deps);
   assert.equal(calls.length, 3);
   const p = calls[2];
   assert.deepEqual([p[1], opt(p, '--runner'), opt(p, '--model'), opt(p, '--effort')], ['proving', 'claude', 'opus', 'medium']);
@@ -169,14 +170,14 @@ test('a report with no Findings line is taken to hold findings, so the proving a
   const reviewer = ok('reviewer', 'codex');
   const proving = ok('proving', 'claude');
   const { deps, calls } = fakeDeps([{ review: 'reviewer', result: reviewer }, { review: 'proving', result: proving }], filesOf(reviewer, proving));
-  await run(['review', 'reviewer', ...base], deps);
+  await run(['review', 'reviewer', ...base, ...onCodex], deps);
   assert.equal(calls[1][1], 'proving');
 });
 
 test('the proving agent a person removed does not start, whatever the reports hold (#218)', async () => {
   const reviewer = ok('reviewer', 'codex', 2);
   const { deps, calls } = fakeDeps([{ review: 'reviewer', result: reviewer }], filesOf(reviewer));
-  const out = await run(['review', 'reviewer', ...base, '--without-proving'], deps);
+  const out = await run(['review', 'reviewer', ...base, ...onCodex, '--without-proving'], deps);
   assert.deepEqual(started(calls), ['reviewer codex']);
   assert.match(out, /^proving: not run, removed by the person$/m);
 });
@@ -185,7 +186,7 @@ test('with no finding to reproduce, the proving agent does not start, and the ou
   const reviewer = ok('reviewer', 'codex', 0);
   const refactoring = ok('refactoring', 'claude', 0);
   const { deps, calls } = fakeDeps([{ review: 'reviewer', result: reviewer }, { review: 'refactoring', result: refactoring }], filesOf(reviewer, refactoring));
-  const out = await run(['review', 'reviewer', 'refactoring', ...base], deps);
+  const out = await run(['review', 'reviewer', 'refactoring', ...base, ...onCodex], deps);
   assert.equal(calls.length, 2);
   assert.match(out, /^proving: not needed, no finding to reproduce in \/run\/reviewer\.codex\.md, \/run\/refactoring\.claude\.md$/m);
 });
@@ -203,7 +204,7 @@ test('a review that read only part runs again on the calling product, and a full
   const partial = partialRun('reviewer', 'codex', 2);
   const back = ok('reviewer', 'claude', 0);
   const { deps, calls } = fakeDeps([{ review: 'reviewer', runner: 'codex', result: partial }, { review: 'reviewer', runner: 'claude', result: back }], filesOf(partial, back));
-  const out = await run(['review', 'reviewer', ...base], deps);
+  const out = await run(['review', 'reviewer', ...base, ...onCodex], deps);
   assert.deepEqual(started(calls), ['reviewer codex', 'reviewer claude']);
   assert.match(out, /^fell back: reviewer from codex: codex read only part$/m);
   assert.doesNotMatch(out, /^partial:/m);
@@ -219,7 +220,7 @@ test('a review that ends as not run prints each partial report that holds a find
     { review: 'reviewer', runner: 'codex', result: first }, { review: 'reviewer', runner: 'claude', result: second },
     { review: 'lens', result: lens }, { review: 'proving', result: proving },
   ], filesOf(first, second, lens, proving));
-  const out = await run(['review', 'reviewer', 'lens', ...base], deps);
+  const out = await run(['review', 'reviewer', 'lens', ...base, ...onCodex], deps);
   const both = ['/run/failed/reviewer.codex/report.part', '/run/failed/reviewer.claude/report.part'];
   assert.match(out, /^not run: reviewer: claude read only part$/m);
   assert.match(out, /^not run: lens: claude read only part$/m);
@@ -233,7 +234,7 @@ test('a review that ends as not run prints each partial report that holds a find
 test('a partial report is still shown where the second run fails for another reason', async () => {
   const first = partialRun('reviewer', 'codex', 1);
   const { deps } = fakeDeps([{ review: 'reviewer', runner: 'codex', result: first }, { review: 'reviewer', runner: 'claude', result: failedRun(3, 'Claude is out of usage') }], filesOf(first));
-  const out = await run(['review', 'reviewer', ...base, '--without-proving'], deps);
+  const out = await run(['review', 'reviewer', ...base, ...onCodex, '--without-proving'], deps);
   assert.match(out, /^not run: reviewer: Claude is out of usage\npartial: reviewer \/run\/failed\/reviewer\.codex\/report\.part$/m);
 });
 
@@ -251,12 +252,12 @@ test('review refuses what it cannot run before anything starts', async () => {
   assert.equal(calls.length, 0);
 });
 
-test('each calling product has a row for every review, and a row on another product\'s runner has its fallback on the caller\'s own', () => {
+test('each calling product has a row for every review, on its own runner', () => {
   const own = { claude: 'claude', codex: 'codex', antigravity: 'agy' };
   for (const [caller, rows] of Object.entries(ROWS)) {
     assert.deepEqual(Object.keys(rows).sort(), ['lens', 'proving', 'refactoring', 'reviewer'], caller);
     for (const [review, row] of Object.entries(rows)) {
-      if (row.runner !== own[caller]) assert.ok(row.fallback?.model, `${caller} ${review}`);
+      assert.equal(row.runner, own[caller], `${caller} ${review}`);
     }
   }
 });

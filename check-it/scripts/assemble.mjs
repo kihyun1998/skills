@@ -135,8 +135,7 @@ export const USAGE = `Usage: node check-it.mjs <command> [options]
                                 among them; otherwise it prints
                                 proving: not needed. proving is not named here. Prints each report:
                                 cost: and tree changed: line run prints
-  rows --caller <product>       the runner, model and effort each review and proving run on from <product>,
-                                and where a row falls back to
+  rows --caller <product>       the runner, model and effort each review and proving run on from <product>
   run <review> --caller <product> [--runner <runner> --model <model> [--effort <effort>]] [--unverified] --issue <issue> [--issue-file <file>] --run-folder <dir> --ledger <file> [--findings <report> ...] [--change <file>] [--sheet <run sheet> [--child <issue>]]
                                 runs the review as a headless process from a prompt file written as prompt
                                 writes one, on its row of rows where neither --runner nor --model is given, saves its

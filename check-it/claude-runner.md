@@ -1,6 +1,6 @@
 # check-it — a review on Claude
 
-Read this where a review's row names Claude as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Claude Code every row but the one that names Codex, the proving agent's included, and from Codex or Antigravity a row the person changed to Claude.
+Read this where a review's row names Claude as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Claude Code every row, the proving agent's included, and from Codex or Antigravity a row the person changed to Claude.
 
 **A review whose row's runner is Claude runs through the script**, from
 every product, which prints the report's path and its cost line;

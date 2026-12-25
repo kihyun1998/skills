@@ -921,13 +921,13 @@ test('each of the six caller and other-product pairings, through the real script
   }
 });
 
-test('review from Claude Code, through the real script, runs its reviews as processes of their own at once, falls back from a missing codex to claude, and starts no proving agent where every report found nothing (test double for claude)', { skip: standInSkip }, (t) => {
+test('review from Claude Code, through the real script, runs its reviews as processes of their own at once, falls back from a missing codex to claude for a row changed to codex, and starts no proving agent where every report found nothing (test double for claude)', { skip: standInSkip }, (t) => {
   const lensReport = join(runFolder, 'check-it.lens.md');
   t.after(() => rmSync(bugReport, { force: true }));
   t.after(() => rmSync(lensReport, { force: true }));
   const env = standIn('claude', 'review', `${READ_END}
 console.log(JSON.stringify({ type: 'result', subtype: 'success', is_error: false, result: 'FINE\\nUnread: none\\nFindings: 0\\n' + end, modelUsage: { 'claude-x': { inputTokens: 10, outputTokens: 2 } } }));`);
-  const r = call(here, ['review', 'reviewer', 'lens', '--caller', 'claude', ...brief], repo, env);
+  const r = call(here, ['review', 'reviewer', 'lens', '--caller', 'claude', ...brief, '--row', 'reviewer=codex:gpt-6.1-sol'], repo, env);
   assert.equal(r.status, 0, r.stderr);
   assert.match(r.stdout, /^fell back: reviewer from codex: .*so reviewer did not run on Codex\. /m);
   assert.match(r.stdout, new RegExp(`^report: reviewer ${bugReport.replace(/[.\\]/g, '\\$&')}$`, 'm'));

@@ -1,6 +1,6 @@
 # check-it — a review on Codex
 
-Read this where a review's row names Codex as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Claude Code the rows that say so, from Codex every row, the proving agent's included, and from Antigravity a row the person changed to Codex.
+Read this where a review's row names Codex as its runner (*Each review's runner and model* in [SKILL.md](SKILL.md)): from Codex every row, the proving agent's included, and from Claude Code or Antigravity a row the person changed to Codex.
 
 **A review whose row's runner is Codex runs from the same prompt** a Claude
 reviewer gets, through the script, which prints the report's path and its cost
@@ -115,9 +115,9 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   without the row's model or effort, a hook
   command that would need quoting, a non-zero exit, the time limit, no report,
   no `turn.completed`. Either way the review runs again on the calling
-  product, as the script's message names: from Claude Code on its row's Claude
-  model ([claude-runner.md](claude-runner.md)), and from Antigravity on its row's
-  Antigravity model through the script; the result names it as fallen back,
+  product, as the script's message names: from Claude Code on the review's
+  Claude model ([claude-runner.md](claude-runner.md)), and from Antigravity on
+  the review's Antigravity model, through the script; the result names it as fallen back,
   with what the script said.
   **From Codex there is no other product to fall back to**: the same exits
   mean the review did not run, the script says so, and the result reports it

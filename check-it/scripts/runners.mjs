@@ -108,11 +108,11 @@ export const CALLERS = {
 
 export const VERIFIED = { claude: ['codex'] };
 
-const row = (runner, model, effort, fallback) => ({ runner, model, ...(effort && { effort }), ...(fallback && { fallback }) });
+const row = (runner, model, effort) => ({ runner, model, ...(effort && { effort }) });
 
 export const ROWS = {
   claude: {
-    reviewer: row('codex', 'gpt-6.1-sol', undefined, { model: 'opus', effort: 'high' }),
+    reviewer: row('claude', 'opus', 'high'),
     refactoring: row('claude', 'opus', 'medium'),
     lens: row('claude', 'opus', 'high'),
     proving: row('claude', 'opus', 'medium'),

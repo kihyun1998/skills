@@ -146,14 +146,15 @@ session on a smaller model would otherwise
 hand its reviews that model too. The calling product is the CLI this skill
 runs in, Claude Code, Codex or Antigravity, and it picks the column; the runner
 is the CLI a review runs in, Claude, Codex or Antigravity, each started by
-this skill's script from every product. Each product completes the check with only its
-own CLI installed, so from Codex every row is Codex and from Antigravity every
-row is Antigravity.
+this skill's script from every product. Each product completes the check with
+only its own CLI installed, so by default every row runs on the calling
+product's own runner: Claude from Claude Code, Codex from Codex and Antigravity
+from Antigravity.
 
 | Review | From Claude Code: runner, model, effort | From Codex: runner, model, effort (proposed) | From Antigravity: runner, model (proposed) |
 |---|---|---|---|
 | the refactoring reviewer (4) | Claude, Opus, `medium` | Codex, `gpt-6.1-sol`, `medium` | Antigravity, `gemini-4-neon-medium` |
-| the reviewer (5) | Codex, `gpt-6.1-sol`; falls back to Claude, Opus, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
+| the reviewer (5) | Claude, Opus, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
 | `lens` (6) | Claude, Opus, `high` | Codex, `gpt-6.1-sol`, `high` | Antigravity, `gemini-4-neon-high` |
 | the proving agent (8) | Claude, Opus, `medium` | Codex, `gpt-6.1-sol`, `medium` | Antigravity, `gemini-4-neon-medium` |
 
@@ -165,9 +166,7 @@ it where the call names no runner and model.
 **The Codex column is a proposal, to be confirmed** from the real Codex runs:
 each model is one `codex debug models` listed on 2026-11-28
 (codex-cli 0.172.0) with that effort among its levels, every row on
-`gpt-6.1-sol` as the Claude Code column's Codex row already runs, and each
-effort the Claude Code column's. That Codex row names no effort, so Codex runs
-it at the model's own default.
+`gpt-6.1-sol`, and each effort the Claude Code column's.
 
 **The Antigravity column is a proposal too, to be confirmed** from the real
 Antigravity runs, since `agy` is not installed where it was written.
@@ -184,18 +183,16 @@ passed to `claude -p` by the script from every product. `lens`'s
 frontmatter also names a model, for a caller that runs it with `Skill`; here
 the row sets it.
 
-**A row may name another product's runner**: the Claude Code column's
-Codex rows do, and any row changes to another product's runner where the person
-asks. **A review on another product's runner falls back to the calling
-product** when it cannot run there for any reason, unasked: the runner is
-missing, its listing no longer holds the row's model, it is out of usage or its
-run fails. **Never put to the person which model takes its place**, and never
-drop the review for it: the fallback is the answer, and the result
-names it as fallen back, with what the script said: from Claude Code to the
-row's Claude model, from Codex to the row's
-Codex model, and from Antigravity to its Antigravity model, each through the
-script. A review on the calling product's own runner has nothing to fall back
-to, so a failed run is reported as not run, never as passed.
+**A row may name another product's runner**: none does by default, and any row
+changes to another product's runner where the person asks. **A review on
+another product's runner falls back to the calling product** when it cannot run
+there for any reason, unasked: the runner is missing, its listing no longer
+holds the row's model, it is out of usage or its run fails. **Never put to the
+person which model takes its place**, and never drop the review for it: the
+fallback is the answer, and the result names it as fallen back, with what the
+script said. It runs on the review's own row in the calling product's column,
+through the script. A review on the calling product's own runner has nothing to
+fall back to, so a failed run is reported as not run, never as passed.
 
 **Only a pairing a real run has verified is used.** A
 pairing is a calling product and another product's runner; of the six, only
@@ -207,7 +204,7 @@ exit 1 and starts nothing; that review then runs on the calling product, its
 row's model in that product's column, and the result says it ran there because
 the other runner is unsupported. A verification run starts an unverified
 pairing with `--unverified`; nothing else passes it. From Claude Code, the
-proving agent runs only on Claude, whatever its row says: from Claude Code,
+proving agent runs only on Claude, even where the person changes its row: from Claude Code,
 Claude is always there, and the person chose to keep it on it. The verify
 check has no row: it is part of (1), runs the project's own command in this
 session, and its reading follows that project's skill.
@@ -248,9 +245,9 @@ caller does where this file says `Skill`.
 ### A review on Claude
 
 **Read [claude-runner.md](claude-runner.md) where a review's row names Claude
-as its runner**, which from Claude Code is every row but those that name
-Codex: how that review is started as `claude -p`, what its tools are cut to,
-how its hook holds it, and how it is reported, costed and fallen back from.
+as its runner**, which from Claude Code is every row: how that review is
+started as `claude -p`, what its tools are cut to, how its hook holds it, and
+how it is reported, costed and fallen back from.
 
 ### Each review's own brief
 
@@ -659,8 +656,9 @@ The time is given either way: a session that runs unattended stops a background
 command that has none at 30 minutes, or at 10 under `claude -p` with its prompt
 given as text (Claude Code's tools reference, *Time limit for background
 commands*), and `review` can take up
-to 90 minutes: each runner is stopped at 30, and a review that falls back and
-then the proving agent run one after another. Another
+to 60 minutes, since each runner is stopped at 30 and the proving agent runs
+after the reviews, or up to 90 where a row the person changed to another
+product's runner falls back first. Another
 product waits on it as its shell allows. Where `review` was started wrong, stop
 its task and start it again: stopping the task ends the processes under it too
 (measured on Windows, from both tools), so none is looked for or killed by hand. The run does not move past the
