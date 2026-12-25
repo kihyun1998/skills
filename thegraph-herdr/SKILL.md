@@ -79,8 +79,8 @@ and never below a worker's, compared by model alone:
 **The Codex column is a proposal, to be confirmed** by the person at the
 first real run, as `check-it`'s Codex column is: each model is one
 `codex debug models` listed on 2026-12-01 (codex-cli 0.172.0) with `medium`
-and `high` among its levels, the Opus rows on `gpt-6.1-sol` and the Sonnet row
-on `gpt-6-luna` as `check-it`'s Codex column maps them, and the Fable row on
+and `high` among its levels, the Opus rows on `gpt-6.1-sol` as `check-it`'s
+Codex column maps them, the Sonnet row on `gpt-6-luna`, and the Fable row on
 `gpt-6.2-astra`, the model that listing describes as its most capable. Their
 order is the listing's descriptions: `gpt-6-luna` "fast and affordable … for
 easier tasks", `gpt-6.1-sol` "for coding and everyday work", `gpt-6.2-astra`

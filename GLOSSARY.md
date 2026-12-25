@@ -325,7 +325,7 @@ here, a tie-breaker for what wins when prior art and this project disagree; it w
 one sentence for a whole repository, which is either a truism or wrong case by
 case, and it now lives as a habit with the records governing any clash they have
 already settled. The **Reviewer** gets a brief of its own: the whole diff, the
-issue, the repository's records, and its two questions as `check-it` words them.
+issue, the repository's records, and its five items as `check-it` words them.
 _Avoid_: Build (the repo-scoped one)
 
 **Design brief** (design-it):
