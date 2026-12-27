@@ -656,7 +656,7 @@ const agyDeps = (options = {}) => fakeDeps({ located: AGY, listing: () => ({ std
 const fromAgy = (deps, review, extra = []) => run(['run', review, '--caller', 'antigravity', '--runner', 'agy', '--model', 'gemini-4-neon-high', ...base, ...(NEEDS[review] ?? []), ...extra], deps);
 const hookFolder = (review) => join(RUN, `check-it.${review}.agy`);
 const hooksFile = (folder, writable = []) => JSON.stringify({
-  'check-it-review': { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: [NODE, AGY_HOOK, REPO, folder, ...writable].join(' '), timeout: 30 }] }] },
+  'check-it-review': { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: [NODE, AGY_HOOK, REPO, folder, RUN, resolve('/work/run.md'), ...writable].join(' '), timeout: 30 }] }] },
 }, null, 2) + '\n';
 const NOT_RUN = (review) => `Antigravity has no other product to fall back to, so ${review} did not run`;
 
@@ -889,17 +889,16 @@ test('the Antigravity hook refuses a command whose working directory is not an a
 });
 
 test('the hook script agy runs reads its call on stdin and answers in JSON on stdout (test double for agy\'s hook input)', (t) => {
-  const { repo, folder } = hookPlace(t);
-  const hook = (input) => spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'agy-hook.mjs'), repo, folder], { input, encoding: 'utf8', windowsHide: true });
+  const { root, repo, folder } = hookPlace(t);
+  const hook = (input) => spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'agy-hook.mjs'), repo, folder, join(root, 'run'), join(root, 'run.md')], { input, encoding: 'utf8', windowsHide: true });
   const denied = hook(hookCall('run_command', { CommandLine: 'agy -p hi', Cwd: repo }));
   assert.equal(denied.status, 0, denied.stderr);
   assert.equal(JSON.parse(denied.stdout).decision, 'deny');
   assert.equal(JSON.parse(hook(hookCall('write_to_file', { TargetFile: join(repo, 'a.txt') })).stdout).decision, 'deny');
   assert.equal(JSON.parse(hook(hookCall('view_file', { AbsolutePath: join(repo, 'a.txt') })).stdout).decision, 'auto_approve');
   assert.equal(JSON.parse(hook('garbage').stdout).decision, 'deny');
-  const { root } = hookPlace(t);
-  const withEnv = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'agy-hook.mjs'), repo, folder], {
-    input: hookCall('run_command', { CommandLine: process.platform === 'win32' ? 'mkdir -p $env:TMPDIR/probe-y' : 'mkdir -p $TMPDIR/probe-y', Cwd: root }), encoding: 'utf8', windowsHide: true, env: { ...process.env, TMPDIR: join(root, 'tmp') },
+  const withEnv = spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'agy-hook.mjs'), repo, folder, join(root, 'run'), join(root, 'run.md')], {
+    input: hookCall('run_command', { CommandLine: process.platform === 'win32' ? 'mkdir -p $env:TMPDIR/probe-y' : 'mkdir -p $TMPDIR/probe-y', Cwd: root }), encoding: 'utf8', windowsHide: true, env: { ...process.env, TMPDIR: join(root, 'run') },
   });
   assert.equal(JSON.parse(withEnv.stdout).decision, 'auto_approve', withEnv.stdout);
 });
@@ -938,7 +937,7 @@ const claudeDeps = (options = {}) => fakeDeps({ locatedBy: { claude: CLAUDE }, .
 const fromCodexOnClaude = (deps, review, extra = []) => run(['run', review, '--caller', 'codex', '--runner', 'claude', '--model', 'opus', '--effort', 'high', '--unverified', ...base, ...(NEEDS[review] ?? []), ...extra], deps);
 const claudeSettings = (...writable) => JSON.stringify({
   disableAllHooks: false,
-  hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit|NotebookEdit', hooks: [{ type: 'command', command: NODE, args: [CLAUDE_HOOK, ...writable], timeout: 30, onFailure: 'block' }] }] },
+  hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit|NotebookEdit', hooks: [{ type: 'command', command: NODE, args: [CLAUDE_HOOK, RUN, resolve('/work/run.md'), ...writable], timeout: 30, onFailure: 'block' }] }] },
 });
 const claudeArgs = ({ tools, writable = [], extra = [], effort = ['--effort', 'high'] }) => [
   '-p', '--output-format', 'json', '--no-session-persistence', '--model', 'opus', ...effort,
@@ -1011,7 +1010,7 @@ test('a proving copy whose path has a space, a pattern character or a quote in i
     run(['run', 'proving', '--caller', 'codex', '--runner', 'claude', '--model', 'opus', '--unverified', '--issue', 'o/r#7', '--run-folder', odd, '--ledger', '/work/run.md', '--findings', FINDINGS], f.deps);
     const { args } = f.spawned[0];
     const hook = JSON.parse(args[args.indexOf('--settings') + 1]).hooks.PreToolUse[0].hooks[0];
-    assert.deepEqual(hook.args, [CLAUDE_HOOK, join(odd, 'proving')], name);
+    assert.deepEqual(hook.args, [CLAUDE_HOOK, odd, resolve('/work/run.md'), join(odd, 'proving')], name);
     assert.deepEqual(args.slice(-2), ['--add-dir', join(odd, 'proving')], name);
   }
 });
@@ -1067,7 +1066,8 @@ test('both hooks refuse a write to a link, a dangling one included, and a networ
 
 test('the hook script claude runs reads its call on stdin, approves a write in the copy on stdout, and refuses anything else with exit 2 and its reason on stderr (test double for claude\'s hook input)', (t) => {
   const { root, repo, copy } = hookPlace(t);
-  const hook = (input, ...writable) => spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'claude-hook.mjs'), ...writable], { input, encoding: 'utf8', windowsHide: true, env: { ...process.env, CLAUDE_PROJECT_DIR: repo } });
+  const ledger = join(root, 'run.md');
+  const hook = (input, ...writable) => spawnSync(process.execPath, [join(dirname(fileURLToPath(import.meta.url)), 'claude-hook.mjs'), join(root, 'run'), ledger, ...writable], { input, encoding: 'utf8', windowsHide: true, env: { ...process.env, CLAUDE_PROJECT_DIR: repo } });
   const inCopy = hook(fileCall('Write', join(copy, 'tree', 'x.txt')), copy);
   assert.equal(inCopy.status, 0, inCopy.stderr);
   assert.equal(JSON.parse(inCopy.stdout).hookSpecificOutput.permissionDecision, 'allow');
@@ -1080,6 +1080,23 @@ test('the hook script claude runs reads its call on stdin, approves a write in t
   const read = hook(shellCall('ls', root));
   assert.equal(read.status, 0, read.stderr);
   assert.equal(read.stdout + read.stderr, '');
+  const slash = (p) => `'${p.replaceAll('\\', '/')}'`;
+  assert.equal(hook(shellCall(`echo x > ${slash(join(root, 'run', 'a.txt'))} && echo x >> ${slash(ledger)}`, root)).status, 0);
+  assert.match(hook(shellCall(`echo > ${slash(join(root, 'x'))}`, root)).stderr, /^check-it on Claude: .*outside the places this review may write/);
+  assert.equal(hook(shellCall(`echo x > ${slash(join(copy, 'tree', 'b.txt'))}`, root), copy).status, 0);
+  assert.equal(hook(shellCall(`echo x > ${slash(join(root, 'run', 'a.txt'))}`, root), copy).status, 2, 'the proving agent writes only under its copy');
+});
+
+test('both hooks take the run folder by its real path and by the name they were given (test double for claude\'s and agy\'s hook input)', (t) => {
+  const { root, repo, folder } = hookPlace(t);
+  symlinkSync(join(root, 'run'), join(root, 'runlink'), 'junction');
+  const places = { runFolder: join(root, 'runlink'), ledger: join(root, 'run.md') };
+  const slash = (p) => `'${p.replaceAll('\\', '/')}'`;
+  for (const [target, passes] of [[join(root, 'run', 'a.txt'), true], [join(root, 'runlink', 'a.txt'), true], [join(root, 'run.md.made.md'), false], [join(root, 'x'), false]]) {
+    const command = `echo x > ${slash(target)}`;
+    assert.equal(claudeVerdict(shellCall(command, root), { env: { CLAUDE_PROJECT_DIR: repo }, ...places }).code, passes ? 0 : 2, target);
+    assert.equal(JSON.parse(agyVerdict(hookCall('run_command', { CommandLine: command, Cwd: root }), { platform: process.platform, repo, folder, ...places, env: {} })).decision, passes ? 'auto_approve' : 'deny', target);
+  }
 });
 
 test('a Claude model is one of the aliases Agent takes and an effort one claude --effort takes, checked before claude starts, and none is put in its place (test double for claude)', () => {

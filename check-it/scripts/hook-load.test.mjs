@@ -23,7 +23,7 @@ const run = (path, ...args) => spawnSync(process.execPath, [path, ...args], { in
 
 test('a Claude Code hook whose module does not load refuses every call, exit 2, and says which file and that a person should be told (#211)', (t) => {
   const dir = brokenCopy(t);
-  for (const [hook, args] of [['no-image-kill.mjs', []], ['claude-hook.mjs', [dir]]]) {
+  for (const [hook, args] of [['no-image-kill.mjs', []], ['claude-hook.mjs', [dir, join(dir, 'run.md')]]]) {
     const r = run(join(dir, hook), ...args);
     assert.equal(r.status, 2, `${hook}: ${r.stderr}`);
     assert.match(r.stderr, /could not load its rules/, hook);

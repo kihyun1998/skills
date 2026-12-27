@@ -72,6 +72,7 @@ const COPIERS = new Set(['dd', 'cp', 'copy-item', 'copy', 'cpi', 'rsync', 'roboc
 const PS_PATH_PARAMS = /^-(path|literalpath|lp|pspath|filepath|destination|dest|target|targetpath)$/i;
 const PS_OTHER_VALUE_PARAMS = /^-(erroraction|ea|value|encoding|itemtype|type|name|filter|include|exclude|stream|delimiter|width|inputobject|newname|credential)$/i;
 const PS_COLON = /^(-[A-Za-z]+):(.+)$/;
+const CMD_SWITCH = /^\/\/?[a-z](:.*)?$/i;
 const SINKS = new Set(['/dev/null', 'nul', '$null', 'nul:']);
 
 const KILL_NAMES = new Set(['pkill', 'killall']);
@@ -607,11 +608,19 @@ function nonReadRefusal(words, cwd, ctx, isInside = cwdInside(ctx, cwd), detail 
   return isInside ? refusal('repo-run', detail) : argumentRefusal(words, cwd, ctx);
 }
 
+const STREAMS = /^\/dev\/(stdout|stderr|tty|fd\/\d+)$/;
+
+function outsideMay(ctx, res) {
+  if (ctx.may === undefined || res.sink || STREAMS.test(res.path)) return false;
+  return !ctx.may.some((m) => res.path === m || res.path.startsWith(m + '/'));
+}
+
 function targetRefusal(targets, cwd, ctx, label) {
   for (const t of targets) {
     const res = resolve(cwd, t, ctx);
     if (res === null) return refusal('unknown', t);
     if (inside(ctx, res)) return refusal('repo-write', label(t));
+    if (outsideMay(ctx, res)) return refusal('outside', label(t));
   }
   return null;
 }
@@ -836,7 +845,7 @@ function inspectWords(all, state, ctx, depth) {
     const body = SHELLS.has(n) ? shellBody(cmd, 0) : cmd.slice(1).join(' ');
     if (body !== null) {
       const ps = SHELLS.has(n) ? ['pwsh', 'powershell', 'cmd'].includes(n) : state.ps;
-      return inspect(body, { cwd: state.cwd, stack: [], ps }, ctx, depth + 1) ?? redirectRefusal();
+      return inspect(body, { cwd: state.cwd, stack: [], ps, isCmd: n === 'cmd' }, ctx, depth + 1) ?? redirectRefusal();
     }
     return (repo ? nonReadRefusal(cmd, state.cwd, ctx) : null) ?? redirectRefusal();
   }
@@ -881,7 +890,7 @@ function inspectWords(all, state, ctx, depth) {
   }
 
   if (WRITERS.has(n) || COPIERS.has(n)) {
-    const targets = writeTargets(n, args);
+    const targets = writeTargets(n, state.isCmd ? args.filter((a) => !CMD_SWITCH.test(a)) : args);
     if (targets.length === 0 && n !== 'tar' && n !== 'dd') return refusal('unknown', cmd[0] + ' with no path written in the command');
     return targetRefusal(targets, state.cwd, ctx, (t) => cmd[0] + ' on ' + t);
   }
@@ -1009,7 +1018,7 @@ export const ALL_RULES = ['repo', 'model', 'kill', 'tracker', 'ledger', 'suite']
 
 export const WORKER_RULES = ['kill', 'own-kill', 'ledger', 'suite'];
 
-function message(who, found, root) {
+function message(who, found, root, may = []) {
   const by = who + ': ';
   switch (found.rule) {
     case 'model':
@@ -1045,6 +1054,9 @@ function message(who, found, root) {
         'Point it at your copy instead.';
     case 'repo-write':
       return by + 'this command writes inside the reviewed repository (' + root + ') through ' + found.detail + ', so it is refused. Write only in your copy.';
+    case 'outside':
+      return by + found.detail + ' is outside the places this review may write (' + [...new Map(may.map((m) => [m.replace(/\\/g, '/').toLowerCase(), m])).values()].join(', ') + "), and what is there may be the person's or another run's, so it is refused. " +
+        'Write there instead, in the folder your prompt gives you.';
     case 'unknown':
       return by + 'whether ' + found.detail + ' is inside the reviewed repository (' + root + ') cannot be told from the command, so it is refused. Write the path literally.';
     default:
@@ -1052,7 +1064,7 @@ function message(who, found, root) {
   }
 }
 
-export function decide(stdin, { rules = ALL_RULES, who = 'check-it review', env = {}, fs = REAL_FS, guard = [], agreed = [], ancestors = () => ownProcesses(env) } = {}) {
+export function decide(stdin, { rules = ALL_RULES, who = 'check-it review', env = {}, fs = REAL_FS, guard = [], may, agreed = [], ancestors = () => ownProcesses(env) } = {}) {
   let input;
   try {
     input = JSON.parse(stdin);
@@ -1075,9 +1087,9 @@ export function decide(stdin, { rules = ALL_RULES, who = 'check-it review', env 
   const drives = /^[A-Za-z]:/.test(rootDir ?? cwd ?? '');
   const held = set.has('repo') ? guard.map((g) => canonical(g, drives)) : [];
   const roots = [...(rootDir === null ? [] : protectedRoots(rootDir, fs, drives)), ...held];
-  const ctx = { rules: set, roots, env, vars: {}, drives, ancestors, agreed, started: startedHere(command) };
+  const ctx = { rules: set, roots, may: may?.map((m) => canonical(m, drives)), env, vars: {}, drives, ancestors, agreed, started: startedHere(command) };
   const ps = input.tool_name === 'PowerShell';
   const found = inspect(command, { cwd: cwd === null ? null : canonical(cwd, drives), stack: [], ps }, ctx, 0);
   const where = held.length ? `${rootDir}, or the folder ${guard.join(' or ')} that holds this review's hook` : rootDir;
-  return found ? { code: 2, message: message(who, found, where) } : { code: 0 };
+  return found ? { code: 2, message: message(who, found, where, may) } : { code: 0 };
 }

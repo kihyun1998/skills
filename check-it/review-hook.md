@@ -6,7 +6,7 @@ fresh agents* in [SKILL.md](SKILL.md) points here.
 
 **No review starts a model run**, and none writes to a tracker:
 each runner's hook holds it to both, deciding a shell call with
-[scripts/model-run-check.mjs](scripts/model-run-check.mjs), which refuses six
+[scripts/model-run-check.mjs](scripts/model-run-check.mjs), which refuses seven
 kinds of call:
 
 - one that starts an AI CLI: `claude`, `codex`, `agy` or `gemini`;
@@ -79,6 +79,21 @@ kinds of call:
   name (`npm run test:unit`), another runner (`node --test`, `mvn test`), a
   repository's own lane, and a variable that turns out empty; the brief holds
   those.
+
+- on Claude and Antigravity, one that names a path to write, move or delete
+  outside the run folder and the ledger, or for the proving agent outside its
+  copy's folder: the targets the repository rule reads (a redirection, `>>`
+  included, `rm`, `mv`, `mkdir`, `touch`, a copy's destination, `sed -i`,
+  `find -delete` and their PowerShell forms), whether or not the file is there.
+  `/dev/null`, `/dev/stdout` and the like pass, and so does what a build writes
+  to a cache of its own accord, since no word of the command names it. Codex's
+  sandbox already refuses these writes. **Not caught**: a write made inside a
+  script, a test or inline code, a tool's own option (`curl -o`), and a command
+  that clears a cache without naming it (`go clean -modcache`). Replayed over the
+  31,232 shell calls of 1,302 earlier reviews on one Windows machine, the rule
+  met 3,075 named targets, and 17 of them, in a handful of commands, were outside
+  any run folder: a caller's scratchpad, a shared npm cache, a stray file, and
+  `rmdir`'s `/s /q`, which is now read as switches.
 
 A `thegraph-herdr`
 worker's hook ([scripts/no-image-kill.mjs](scripts/no-image-kill.mjs) on

@@ -900,3 +900,27 @@ test('a review is refused the whole suite in its own copy, and a worker is too',
   assert.equal(run('cd C:/Temp/run/copy && cargo test adds').code, 0);
   assert.match(run('cargo test --workspace', REPO, { rules: WORKER_RULES }).message, /names no test/);
 });
+
+test('a review writes by name only in the places it is given, and a worker anywhere', () => {
+  const RF = 'C:/Users/me/.local/state/thegraph/r.made';
+  const LEDGER = RF + '.md';
+  const held = (command, cwd = REPO, tool = 'Bash') => decide(JSON.stringify({ tool_name: tool, cwd, tool_input: { command } }), { env, fs, may: [RF, LEDGER] });
+  for (const c of [
+    'echo > /tmp/x', '> /tmp/x', ': >| C:/Temp/x', 'rm -f C:/Temp/s/scratchpad/rebuild.py', 'cp a.txt ~/.claude/check-it-node', 'echo x > "$HOME/.claude/check-it-node"',
+    'rm -rf C:/Users/me/AppData/Local/npm-cache/_npx/1', 'echo x >> ' + LEDGER + '.made.md', 'mv ' + RF + '/lens/a C:/Temp/a', "sed -i 's/a/b/' C:/Temp/a.txt",
+    'find C:/Temp/s -name "*.js" -delete', 'cd ' + RF + '/lens && rm ../../other.made/a', 'cd C:/Temp && touch a', 'bash -c "rm C:/Temp/a"', 'mkdir -p ' + RF + '-2/x',
+    "cmd //c rmdir //s //q 'C:\\Users\\me\\AppData\\Local\\npm-cache'",
+  ]) {
+    const r = held(c);
+    assert.equal(r.code, 2, c);
+    assert.match(r.message, /outside the places this review may write/, c);
+    assert.ok(r.message.includes(RF), c);
+  }
+  assert.equal(held('Remove-Item C:\\Temp\\a.txt', REPO, 'PowerShell').code, 2);
+  for (const c of [
+    'mkdir -p ' + RF + '/lens && cd ' + RF + '/lens && echo x > a.txt && rm a.txt', 'echo x >> ' + LEDGER, 'cp C:/Temp/a ' + RF + '/lens/a', 'ls 2>/dev/null >/dev/stderr', 'echo x > /dev/stdout',
+    'cat C:/Temp/a 2>&1', 'cd ' + RF + '/lens && npm install && cargo build', "cmd //c rmdir //s //q '" + RF.replaceAll('/', '\\') + "\\lens'", 'cmd /c "rmdir /s /q ' + RF.replaceAll('/', '\\') + '\\lens"',
+  ]) assert.equal(held(c).code, 0, c + ': ' + held(c).message);
+  assert.equal(run('rm C:/Temp/a', REPO, { rules: WORKER_RULES, may: [RF] }).code, 0);
+  assert.equal(run('rm C:/Temp/a').code, 0);
+});

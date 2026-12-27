@@ -46,7 +46,8 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <claude, codex or ant
   Antigravity's hooks do. A `NotebookEdit`, a tool no review is given, it
   refuses. A `Write` or `Edit` it refuses unless the file's real
   path is under the proving agent's copy (below). The hook is in exec form,
-  `node` and the script's path, and the copy's, as an argument list with no
+  `node` and the script's path, the run folder's, the ledger's and the copy's, as
+  an argument list with no
   shell, so a path with a space or a quote in it needs none; it blocks the
   call when it fails or passes its 30 s (`onFailure: "block"`). Where its
   rules do not load, such as a half-written change to them in the working

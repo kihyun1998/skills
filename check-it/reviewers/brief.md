@@ -17,8 +17,11 @@ prompt is all you get.
   repository, so point such a command at your copy; it refuses a kill
   by image name, which may hit the person's processes, it refuses any
   `gh` or `glab` command but a tracker read from anywhere, it
-  refuses a rewrite of the ledger, and it refuses a test run that names no
-  test. On Claude the session has no
+  refuses a rewrite of the ledger, it refuses a test run that names no
+  test, and on Claude and Antigravity it refuses a shell command that names a
+  file to write, move or delete outside the run folder and the ledger (`> /tmp/x`,
+  `rm`, a copy's destination), the OS temp folder and the caller's scratchpad
+  included. On Claude the session has no
   file-writing tool but the proving agent's, and the hook refuses that
   agent's file write outside its copy. On Antigravity it also refuses
   every file-writing tool, the proving agent's in its copy aside and with no

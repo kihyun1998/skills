@@ -50,7 +50,7 @@ export const RUNNERS = {
       '--add-dir', tree, ...(writable === undefined ? [] : ['--add-dir', writable]),
     ],
     input: (prompt) => `${JSON.stringify({ event: 'user', message: { content: prompt } })}\n`,
-    hook: ({ node, skills, repo, folder, writable }) => hookCommand(node, join(skills, 'check-it', 'scripts', 'agy-hook.mjs'), repo, folder, ...(writable === undefined ? [] : [writable])),
+    hook: ({ node, skills, repo, folder, runFolder, ledger, writable }) => hookCommand(node, join(skills, 'check-it', 'scripts', 'agy-hook.mjs'), repo, folder, runFolder, ledger, ...(writable === undefined ? [] : [writable])),
     quoting: 'is given its hook command unquoted, since whether Antigravity runs a hook command with a quoted path in it is not measured',
     folder: (hook) => ({
       [join('.agents', 'hooks.json')]: `${JSON.stringify({ 'check-it-review': { PreToolUse: [{ matcher: '*', hooks: [{ type: 'command', command: hook, timeout: 30 }] }] } }, null, 2)}\n`,
@@ -73,9 +73,9 @@ export const RUNNERS = {
       '--disallowedTools', 'mcp__*', '--strict-mcp-config', '--setting-sources', 'user', '--settings', hook,
       ...(writable === undefined ? [] : ['--add-dir', writable]),
     ],
-    hook: ({ node, skills, writable }) => JSON.stringify({
+    hook: ({ node, skills, runFolder, ledger, writable }) => JSON.stringify({
       disableAllHooks: false,
-      hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit|NotebookEdit', hooks: [{ type: 'command', command: node, args: [join(skills, 'check-it', 'scripts', 'claude-hook.mjs'), ...(writable === undefined ? [] : [writable])], timeout: 30, onFailure: 'block' }] }] },
+      hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell|Write|Edit|NotebookEdit', hooks: [{ type: 'command', command: node, args: [join(skills, 'check-it', 'scripts', 'claude-hook.mjs'), runFolder, ledger, ...(writable === undefined ? [] : [writable])], timeout: 30, onFailure: 'block' }] }] },
     }),
     read: readClaudeResult,
     usageEvent: 'result with its modelUsage',
@@ -235,7 +235,12 @@ const realOr = (path, realPath) => {
   }
 };
 
-export function agyVerdict(stdin, { platform, repo, folder, writable, env = {}, realPath = realpathSync, isLink = linkAt }) {
+const mayWrite = ({ runFolder, ledger, writable }, realPath) => {
+  const places = writable === undefined ? [runFolder, ledger] : [writable];
+  return places.includes(undefined) ? undefined : [...new Set(places.flatMap((p) => [p, realOr(p, realPath)]))];
+};
+
+export function agyVerdict(stdin, { platform, repo, folder, runFolder, ledger, writable, env = {}, realPath = realpathSync, isLink = linkAt }) {
   const who = 'check-it on Antigravity';
   const deny = (reason) => JSON.stringify({ decision: 'deny', reason: `${who}: ${reason}` });
   const approve = JSON.stringify({ decision: 'auto_approve' });
@@ -257,8 +262,9 @@ export function agyVerdict(stdin, { platform, repo, folder, writable, env = {}, 
     if (!(platform === 'win32' ? win32 : posix).isAbsolute(cwd)) return deny(`the working directory ${cwd} is not an absolute path, so where the command runs cannot be told, and it is refused. Give Cwd as an absolute path`);
     const input = JSON.stringify({ tool_name: platform === 'win32' ? 'PowerShell' : 'Bash', tool_input: { command: args.CommandLine }, cwd });
     const guard = [...new Set([folder, realOr(folder, realPath)])];
+    const may = mayWrite({ runFolder, ledger, writable }, realPath);
     for (const root of new Set([repo, realOr(repo, realPath)])) {
-      const { code, message } = decide(input, { who, env: { ...env, CLAUDE_PROJECT_DIR: root }, guard });
+      const { code, message } = decide(input, { who, env: { ...env, CLAUDE_PROJECT_DIR: root }, guard, may });
       if (code !== 0) return JSON.stringify({ decision: 'deny', reason: message });
     }
     return approve;
@@ -268,7 +274,7 @@ export function agyVerdict(stdin, { platform, repo, folder, writable, env = {}, 
 
 const CLAUDE_FILE_WRITES = new Set(['Write', 'Edit']);
 
-export function claudeVerdict(stdin, { writable, env = {}, realPath = realpathSync, isLink = linkAt }) {
+export function claudeVerdict(stdin, { runFolder, ledger, writable, env = {}, realPath = realpathSync, isLink = linkAt }) {
   const who = 'check-it on Claude';
   let input;
   try {
@@ -277,7 +283,7 @@ export function claudeVerdict(stdin, { writable, env = {}, realPath = realpathSy
     input = undefined;
   }
   if (input?.tool_name === 'NotebookEdit') return { code: 2, message: `${who}: a review is given no NotebookEdit, so this one on ${input.tool_input?.notebook_path} is refused. Write in your report what the change would be instead` };
-  if (!CLAUDE_FILE_WRITES.has(input?.tool_name)) return decide(stdin, { who, env });
+  if (!CLAUDE_FILE_WRITES.has(input?.tool_name)) return decide(stdin, { who, env, may: mayWrite({ runFolder, ledger, writable }, realPath) });
   const target = input.tool_input?.file_path;
   if (writable === undefined || !realUnder(target, writable, realPath, isLink)) return { code: 2, message: `${who}: ${writeRefused(input.tool_name, target, writable)}` };
   return { code: 0, allow: JSON.stringify({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'allow' } }) };

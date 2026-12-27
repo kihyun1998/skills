@@ -847,7 +847,7 @@ export function runReview(review, opts, deps) {
   brief = writeBrief(review, token, prompt, runFolder, deps);
   deps.removeFile(part);
   const folder = runner.folder && join(runFolder, `${basename(report).replace(/\.md$/, '')}.agy`);
-  const hook = runner.hook?.({ node: deps.node, skills: deps.skills, repo, folder, writable: copy?.folder });
+  const hook = runner.hook?.({ node: deps.node, skills: deps.skills, repo, folder, runFolder, ledger, writable: copy?.folder });
   if (runner.hook && hook === undefined) failed(`${runner.name} ${runner.quoting}, and the path of ${deps.node}, of the skills folder ${deps.skills}${folder ? `, of the repository ${repo} or of the run folder ${runFolder}` : ''} would need quotes, so ${review} did not run on ${runner.name}`);
   const toMake = [
     ...(folder ? [{ path: folder, what: 'hook folder', by: `check-it run ${review}`, other: `another run of ${review}`, again: review, fill: () => fillHookFolder(folder, runner.folder(hook), deps) }] : []),

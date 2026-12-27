@@ -11,8 +11,9 @@ another: `check-it`'s script copied the files `git ls-files -co
 `{{copy_tree}}`. Write under `{{copy_folder}}` and nowhere else, the run
 folder, the ledger and the OS temp folder included: on Codex the sandbox
 refuses any other write, on Antigravity and on Claude the hook refuses a file
-tool's write anywhere else, and on all three the hook still refuses a write
-into the repository.
+tool's write anywhere else, on both of those it refuses a shell command that
+names a file to write or delete anywhere else, and on all three it still refuses
+a write into the repository.
 
 - Probe in that copy, and put anything else you need, such as the tree without
   this change or a `git init`, in a folder of your own under

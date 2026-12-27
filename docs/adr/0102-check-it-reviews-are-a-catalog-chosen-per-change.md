@@ -126,6 +126,16 @@ was decided, on what, and what would reopen it.
   verification runs (#171), which add each pairing they verify to the
   script's list. From Claude Code the proving agent still runs only on
   Claude.
+- **A review's shell writes stay in the run folder** (#196, 2026-12-24). On Claude
+  and Antigravity the hook refuses a shell command that names a path to write or
+  delete outside the run folder and the ledger, the proving agent's outside its
+  copy. A proving agent had emptied a file in `/tmp` that was not its own, where
+  only the prompt's text said not to. The issue was closed on 2026-12-10 on the
+  ground that such a rule refuses ordinary builds; it reads only paths a command
+  names, and replayed over earlier reviews it refused next to nothing else
+  (`check-it/review-hook.md`). Writes inside a script or a test stay uncaught.
+  Claude Code's sandbox would catch them, and was not taken: it closes the network
+  and the caches a review uses, and does not run on native Windows.
 - **How a Codex review is held** (#146): read-only files in Codex's
   `unelevated` Windows sandbox, with command network on, so a reviewer reads
   its tracker with the person's own login; only the core environment, so no

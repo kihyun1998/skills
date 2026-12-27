@@ -69,8 +69,9 @@ node <check-it>/scripts/check-it.mjs run <review> --caller <antigravity, claude 
   and calls a model API or a tracker's write API itself. And, since the call
   passes no `--sandbox`, `agy` runs shell commands outside its terminal
   sandbox unless the person's `~/.gemini/antigravity-cli/settings.json` turns
-  it on (`enableTerminalSandbox`, off by default): a shell command that writes
-  outside the repository and the hook folder runs, as for a Claude reviewer;
+  it on (`enableTerminalSandbox`, off by default): a script or a test that writes
+  outside the run folder runs, as for a Claude reviewer, since the hook refuses
+  only a path the command names;
   one that names the repository or the hook folder by a name that is not its
   real path either, such as macOS's `/System/Volumes/Data/…`, is not caught,
   as it is not for a Claude reviewer's repository; and one that writes
