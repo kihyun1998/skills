@@ -168,9 +168,16 @@ Two statements, and both are here because nothing else catches them being wrong:
    The answer to ② confirms them, which is the seam confirmation `ki-tdd` asks
    for; `make-it` does not stop to ask it again. A change that alters no
    behaviour names none, and says its existing tests are what covers it.
+   **Where the change alters how an existing screen looks**, ② also says what
+   will look different and whether that look is settled: by a design, by the
+   issue's words or images, or because the fix restores a look the screen
+   already had. Where nothing settles it, ② says *look to be agreed*, and
+   `make-it` shows it before the commit, unless the person answers here that
+   it needs no agreement.
 
 **In a cluster run** (`thegraph` decides it), read every open child before
-stopping, as well as the anchor, and give each child its ① and ② in a line. One
+stopping, as well as the anchor, and give each child its ① and ② in a line,
+*look to be agreed* included where it holds. One
 stop covers them all, so a child left unread is one the person approved
 without seeing.
 

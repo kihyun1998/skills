@@ -27,6 +27,13 @@ images, and fix what looks worst. Use a way that leaves the person's screen and
 keyboard alone; where there is none, carry it as not looked at. A fresh agent's
 critique runs only where the person asks for polish, two rounds at most.
 
+**Where ② says *look to be agreed*, show the person that look before
+`check-it`**: the screen drawn with its real components, as an image or a page
+they can open, with its path in the question. The change is not committed before
+their yes; what they want different is changed and shown again. Where no image
+can be made, ask how they want to see it. A look that turns out to change though
+② did not say so is shown the same way.
+
 ## A check
 
 When the change adds a check that stops a repeated mistake (a structure, a type,
