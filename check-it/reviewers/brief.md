@@ -36,6 +36,12 @@ prompt is all you get.
   call, joined with `&&` (in PowerShell, `Set-Location <copy> -ErrorAction
   Stop;`), since the shell goes back to the repository between calls and the
   hook reads what follows a `cd` that could fail as run in the repository.
+- **Build a copy before you run a test in it that needs the build.** A copy has
+  no build output and no installed dependencies, and a test run without them can
+  fail for that alone, or start an app that puts an error window on the person's
+  screen. Read what the project's own test script does before the tests, and do
+  that in the copy first. Where the copy cannot be built, or not in the time you
+  have, run no such test, and say in the report which one was not run and why.
 - **What you copy, build, install or start follows the cleanup rules** in
   `{{skills}}/clean-it/RULES.md`: a line in the ledger below when it is made,
   deleted before your report returns with its size in the report. A build goes
