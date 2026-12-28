@@ -164,8 +164,15 @@ const issues = fs.existsSync(at) ? JSON.parse(fs.readFileSync(at, 'utf8')) : {};
 const asked = /^projects\\/([^/]+)\\/issues\\/(\\d+)(\\/notes\\?.*)?$/.exec(args[1]);
 const issue = args[0] === 'api' && asked ? issues[args[args.indexOf('--hostname') + 1] + ' ' + decodeURIComponent(asked[1]) + '#' + asked[2]] : undefined;
 if (!issue || (asked[3] && issue.notesFail)) { process.stderr.write('Unauthenticated.'); process.exit(1); }
-const { notes, ...own } = issue;
-console.log(JSON.stringify(asked[3] ? (args.includes('--paginate') ? notes : notes.slice(0, 100)) : own));
+const { notes, ignoresFilter, ...own } = issue;
+if (!asked[3]) { console.log(JSON.stringify(own)); process.exit(0); }
+const query = new URLSearchParams(asked[3].split('?')[1]);
+const kept = query.get('activity_filter') === 'only_comments' && !ignoresFilter ? notes.filter((n) => !n.system) : notes;
+const size = Number(query.get('per_page') ?? 20);
+const page = (n) => JSON.stringify(kept.slice((n - 1) * size, n * size));
+const first = Number(query.get('page') ?? 1);
+const last = args.includes('--paginate') ? Math.max(first, Math.ceil(kept.length / size)) : first;
+for (let n = first; n <= last; n++) process.stdout.write(page(n));
 `;
 
 const FAKE_AGENT = (cli) => `#!${process.execPath}
@@ -749,7 +756,13 @@ test('an issue on GitLab is given by its URL and compared the same way, every pa
     nothingStarted(w);
   }
 
-  onGitLab(w, { [key]: { ...issue, notes: [...issue.notes, note('added ~bug label', true)] } });
+  const labelled = { ...issue, notes: [...Array.from({ length: 100 }, () => note('added ~bug label', true)), ...issue.notes] };
+  for (const ignoresFilter of [false, true]) {
+    onGitLab(w, { [key]: { ...labelled, ignoresFilter } });
+    const same = w.call(['issue', '--source', url, '--save', w.issue]);
+    assert.equal(same.status, 0, same.stderr);
+    assert.equal(readFileSync(w.issue, 'utf8'), text);
+  }
   const same = w.call(launchArgs(w, 'claude'), { FAKE_SCENARIO: 'question' });
   assert.equal(same.status, 0, same.stderr);
 });

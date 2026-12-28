@@ -197,6 +197,7 @@ function settle(name, seconds) {
 }
 
 const TRACKER_SECONDS = 60;
+const NOTES_PER_PAGE = 100;
 const ON_GITHUB = /^((?:[\w.-]+\/)?[\w.-]+\/[\w.-]+)#(\d+)$/;
 const ON_GITLAB = /^https?:\/\/([^/\s]+)\/([^\s?#]+?)\/-\/(?:issues|work_items)\/(\d+)\/?(?:[?#]\S*)?$/;
 const SAVED = /^<!-- saved by worker\.mjs issue from (\[.*\]) -->$/;
@@ -219,10 +220,16 @@ function fromGitHub(source, [, repo, number]) {
 }
 
 function fromGitLab(source, [, host, project, number]) {
-  const ask = (path, ...args) => askTracker(source, 'glab', ['api', `projects/${encodeURIComponent(project)}/issues/${number}${path}`, '--hostname', host, ...args]);
+  const ask = (path) => askTracker(source, 'glab', ['api', `projects/${encodeURIComponent(project)}/issues/${number}${path}`, '--hostname', host]);
   const issue = ask('');
-  const notes = ask('/notes?sort=asc&order_by=created_at&per_page=100', '--paginate');
-  if (typeof issue?.title !== 'string' || !Array.isArray(notes)) fail(`${source} could not be read: glab did not print an issue and its comments; nothing was started or saved`);
+  const notes = [];
+  let page;
+  for (let n = 1; n === 1 || page.length === NOTES_PER_PAGE; n++) {
+    page = ask(`/notes?activity_filter=only_comments&sort=asc&order_by=created_at&per_page=${NOTES_PER_PAGE}&page=${n}`);
+    if (!Array.isArray(page)) break;
+    notes.push(...page);
+  }
+  if (typeof issue?.title !== 'string' || !Array.isArray(page)) fail(`${source} could not be read: glab did not print an issue and its comments; nothing was started or saved`);
   return { title: issue.title, state: issue.state, body: issue.description ?? '', comments: notes.filter((n) => !n.system).map((n) => ({ by: n.author?.username, at: n.created_at, body: n.body })) };
 }
 
