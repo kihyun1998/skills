@@ -39,9 +39,10 @@ and every product reading it is the point:
 - **`AGENTS.md` exists, and the Claude file imports it or there is no Claude
   file:** the rule goes to `AGENTS.md`. A copy of the same rule already in the
   Claude file is removed in the same approval, so no stale copy stays where
-  only Claude Code reads it. Where a `CLAUDE.local.md` exists and no Claude file
-  does, the skill also names `ki-setup`'s conflict: Claude Code in that clone
-  does not read `AGENTS.md`.
+  only Claude Code reads it. Where a `CLAUDE.local.md` exists that does not
+  import `AGENTS.md`, and no Claude file does, the skill also names `ki-setup`'s
+  conflict: Claude Code in that clone does not read `AGENTS.md`, and a line
+  `@AGENTS.md` in that `CLAUDE.local.md`, which its owner adds, settles it there.
 - **`AGENTS.md` exists beside a Claude file that does not import it:** this is
   `ki-setup`'s conflict, and Claude Code would not read a rule written to
   `AGENTS.md`. The rule goes to the Claude file, and the skill names the

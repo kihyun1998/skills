@@ -27,6 +27,14 @@ between approval and rebase, and `STYLE.md` required a change to the open PR. A
 rule listing the files found at setup would have missed both. The rule says to
 find and read the guidance and the closest merged PR on every run.
 
+**Amended 2026-12-28 (#184): the rule's file imports `AGENTS.md`.** A
+`CLAUDE.local.md` stops Claude Code reading a repository's own `AGENTS.md`, so
+setup had hidden the very guidance the rule points at: in the sspi-rs and IronRDP
+clones a session was given no `AGENTS.md` text, and with `@AGENTS.md` as the
+file's first line it was. The comment rule still reaches Claude Code only. Codex
+and Antigravity never read `CLAUDE.local.md`, and the maintainer
+chose to leave that gap rather than add a second untracked file for them.
+
 ## How the mode is decided
 
 `viewerPermission` on **the repository that receives the PRs** — the `parent`

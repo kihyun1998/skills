@@ -89,6 +89,11 @@ test('install through the skills link writes the settings and a pre-push that bl
   writeFileSync(join(dir, '.git', 'info', 'exclude'), 'docs/agents/thegraph.md\nCLAUDE.local.md\n');
   mkdirSync(join(dir, 'docs', 'agents'), { recursive: true });
   writeFileSync(join(dir, 'docs', 'agents', 'thegraph.md'), '# x\n');
+  const local = join(dir, 'CLAUDE.local.md');
+  const whole = readFileSync(local, 'utf8');
+  writeFileSync(local, whole.replace('> @AGENTS.md', '>'));
+  assert.match(cli(dir, ['check', '--mode', 'contributor']).stdout, /^FAIL CLAUDE\.local\.md holds the contributor rule/m, 'a rule without the AGENTS.md import is not whole');
+  writeFileSync(local, whole);
   const checked = cli(dir, ['check', '--mode', 'contributor']);
   assert.equal(checked.status, 0, checked.stdout + checked.stderr);
   assert.doesNotMatch(checked.stdout, /FAIL/);

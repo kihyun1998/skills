@@ -112,6 +112,9 @@ Where `AGENTS.md` sits beside a Claude file that does not import it, step 4 puts
 the block in that Claude file, as `read-it`'s `guidance.md` writes a rule there
 (kihyun1998/skills#160's finding 11, kept at its run's ask-it).
 
+A `CLAUDE.local.md` that imports `AGENTS.md` is not reported as a conflict, and
+the report names that line as what settles one (kihyun1998/skills#184).
+
 Where a lone Claude file would move, step 2 first asks (Section D) whether
 another agent that reads `AGENTS.md` works in the repository; on a no nothing
 moves and the block goes in that Claude file. Why: the move serves only those

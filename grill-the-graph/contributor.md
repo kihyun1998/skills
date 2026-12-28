@@ -26,9 +26,21 @@ clone is assumed: untracked files, `CLAUDE.local.md` included, do not follow
 mid-run — a style guide merged between approval and rebase is one a copied list
 misses:
 
+> @AGENTS.md
+>
 > Comments follow this repository, not a rule written here. Before writing one,
 > find and read its contributor and style guidance, at the root and under
 > `docs/`, and the closest merged PR touching the same file, and do what they
 > do — where the why goes included. Read them again on every run; they change.
+
+**Its first line imports the repository's `AGENTS.md`**, because a
+`CLAUDE.local.md` stops Claude Code reading that file itself. Write it whether or
+not the repository has an `AGENTS.md` now: an import of a missing file loads
+nothing and says nothing, and one `CLAUDE.md` imports too loads once (measured on
+Claude Code, Windows, 2026-12-28). Where upstream's `CLAUDE.md` is a symlink to
+`AGENTS.md`, a Windows checkout can hold only the text `AGENTS.md`, and this line
+is what loads the file there. Codex and Antigravity read the repository's
+`AGENTS.md` and never `CLAUDE.local.md`, so the comment rule reaches Claude Code
+only.
 
 `comment-it` reads this rule as contributor mode and does not run.
