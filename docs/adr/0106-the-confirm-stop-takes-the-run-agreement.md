@@ -7,6 +7,10 @@
 [ADR-0102](0102-check-it-reviews-are-a-catalog-chosen-per-change.md) in the
 parts their banners name.
 
+> **Amended by [ADR-0108](0108-an-auto-run-asks-only-at-its-start-and-end.md).** In a run started with `auto`,
+> the agreement holds more values, what is *still asked* here waits for the end, and an
+> issue left out does not hold the push.
+
 The live rule is in [`thegraph`](../../thegraph/SKILL.md) (*Stop, and have the
 reading confirmed*) and [`ask-it`](../../ask-it/SKILL.md) (*Under the run's
 agreement*).

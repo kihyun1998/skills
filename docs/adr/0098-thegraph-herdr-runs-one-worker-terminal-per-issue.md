@@ -65,6 +65,10 @@
 > stop also takes the run's agreement, one question on push and close, leftover
 > findings and outside machines. The worker's brief carries the machines.
 
+> **Amended by [ADR-0108](0108-an-auto-run-asks-only-at-its-start-and-end.md).** In a run started with `auto`,
+> a worker settles its own questions, and a stuck one gets one more attempt at most,
+> on the same model at effort `high`, as agreed at the confirm stop.
+
 > **Amended on 2026-11-17.** A worker no longer copies the conductor's permission
 > flag. The confirm stop asks the person once for the run's worker permission mode:
 > approve everything, auto mode, or ask each time. The maintainer chose this. The

@@ -58,6 +58,14 @@ hold them for the whole run: **The signals that do not wait for their turn**,
 decides which this is and the order of the children. Where that section or
 **The order** says *one session*, this file replaces it.
 
+## An auto run
+
+**Where the person typed `auto` with the command, read
+[auto.md](../thegraph/auto.md) before calling `read-it`.** It says what the confirm
+stop adds and what this session and its workers do in place of each later stop,
+every row below that puts something to the person among them. `auto` there is the
+run's word, not the workers' permission mode of that name.
+
 ## The run's page
 
 The run leaves the page `thegraph`'s *The run's page* describes, and that
@@ -170,7 +178,8 @@ as they are.
 ### 1. Call `read-it`
 
 Over the issue, or over every open child and the anchor of a cluster. It returns
-what it understands and a route, with its `stand-ins` line. Make the run sheet once it has resolved the
+what it understands and a route, with its `stand-ins` line, and its `auto` line in an
+auto run. Make the run sheet once it has resolved the
 issue (below).
 
 ### 2. Stop, and have the reading confirmed
@@ -541,6 +550,7 @@ Earlier attempts at this issue: <or "none": what each tried and why it fell shor
 Left in the tree for you: <or "nothing": the files the person handed over>
 Reviews the person added or removed at the confirm stop: <each, or "none"; check-it chooses the rest>
 Test suite and lanes the person agreed to: <each command as it is to be typed, in backticks, on this one line, separated by ";", or "none": then check-it reports them as not run; nothing asks again>
+<only in an auto run: "Auto run: yes. Read auto.md beside thegraph's SKILL.md and hold it: nobody answers a question before the run's end, so settle what comes up as it says, record it, and report stuck where it leaves the issue out. Stand-ins agreed: <each command, or none>">
 Servers and other machines the run may use, and for what: <the value of the agreement's line, or "none"; any other, or another use, is a question for the person>
 Review runners and models changed at the confirm stop: <each row of check-it's runner and model table the person changed, its runner or its model, or "none">
 Issue file: <its ….<slug>.issue.md>, the issue's body and decision comments, with the path of each image it carries at its end; open those before starting, and give it to every check-it prompt and run call as --issue-file
@@ -634,6 +644,7 @@ repo: <the main working tree's absolute path>
 tree: <only for a run alongside another: its worktree's absolute path, or "shared">
 route: <read-it's label>
 stand-ins: <the value of read-it's stand-ins line>
+auto: <"yes", only in an auto run; the line is left out otherwise>
 conductor: <this session's product, model and effort>
 commits: <the short hash of each commit no `## Children` line names, as it lands>
 
@@ -653,6 +664,8 @@ commits: <the short hash of each commit no `## Children` line names, as it lands
 - agreement, review findings left unfixed: <the same>
 - agreement, problems outside the scope: <the same>
 - agreement, servers and other machines: <each, and what for, or "none", or "ask">
+- agreement, a stuck worker's next attempt: <only in an auto run: "the same model at high", or what the person typed>
+- agreement, stand-ins: <only in an auto run: each command that may run, or "none">
 - #38: <the question> — <the person's answer>
 - #39: <what was corrected> — <the correction>, correction, first or repeat
 

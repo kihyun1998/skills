@@ -341,7 +341,9 @@ what wrote them where this session knows, and what the review cost. On a yes,
 `review` runs again with those reviews and the report is made anew; on a no, or
 no answer, its findings stand and the result names it as run on a tree that
 changed. In a `thegraph-herdr` worker the question goes through the conductor;
-anywhere else it is asked directly, as `thegraph`'s *What holds everywhere* says.
+anywhere else it is asked directly, as `thegraph`'s *What holds everywhere* says. In an
+auto run nobody is asked, here or where three fixes leave the same failure:
+[`thegraph`'s auto.md](../thegraph/auto.md) says what the run does.
 
 ### Where the files landed
 

@@ -23,6 +23,11 @@ the last one.** No child's issue closes before every batch has been put to the
 person or settled under the run's agreement, and the anchor is not offered for
 closing, or closed, while work under it is still in hand.
 
+**In an auto run** (the run sheet's `auto` line), what the agreement covers is done and
+what finished is pushed before anything is asked; then everything left is put to the
+person. [`thegraph`'s auto.md](../thegraph/auto.md), *The end*, holds that order and
+what may be pushed, in place of the order and the push conditions below.
+
 ## What goes to the person, and what does not
 
 **Only what is theirs**, which is the one list `thegraph` keeps under *What holds
@@ -83,7 +88,8 @@ this section replaces the question the others put:
      issue already holds goes in as a link to that issue and what this run adds;
      one that adds nothing is left out and reported.
    - An unmeasured one goes in as not reproduced, with what would show it and the
-     stand-in's exact command where one reaches it. The stand-in is not run. The
+     stand-in's exact command where one reaches it. The stand-in is not run, but for one an
+     auto run's agreement names, which runs before the item is filed. The
      proof of this run's own change is not such an item (*Still asked*).
    - Its parent is the issue worked; in a cluster, the child most of the items
      came from, each item naming its own. Never the anchor: only the person's
@@ -134,7 +140,7 @@ present.
 
 **Match each item whose Measured is empty against the run sheet's `stand-ins`
 line**, the one `read-it` returned. Only the match is automatic; nothing runs
-without the person.
+without the person. One that an auto run's agreement names has had its yes.
 
 - **A stand-in reaches it**: ask first, every time, whether it opens a window
   or not, in the usual batch: *measure this with X? (opens a window, or

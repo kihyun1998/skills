@@ -201,9 +201,17 @@ _Avoid_: closing report (the text a run ends with), dashboard
 The person's one answer at the confirm stop that settles four things for the
 whole run: push and close, review findings left unfixed, problems outside the
 scope, and the servers and other machines it may use. What it covers is done and
-reported; what it does not is asked (ADR-0106).
-_Avoid_: auto mode (a run that asks nothing), permission mode (what a worker's
-CLI may run)
+reported; what it does not is asked (ADR-0106). An **Auto run**'s holds more
+values, and what it does not cover waits for the end.
+_Avoid_: auto run (a run that asks nothing between its start and its end), permission
+mode (what a worker's CLI may run)
+
+**Auto run** (thegraph):
+A run started with the word `auto`: every answer is taken at the confirm stop, what
+comes up later is decided on evidence or left for the end, and an issue that cannot go
+on is left out while the others finish (ADR-0108). `read-it` says which issues can run
+so. A run without the word is an **ordinary run**.
+_Avoid_: auto mode, `auto` alone (also the name of a Claude Code permission mode)
 
 **Stand-in** (thegraph):
 What a repository already holds to measure something in place of a person — a
@@ -212,7 +220,8 @@ demo world, a capture mode, fakes, recorded fixtures — as it names them in its
 not remembered. `read-it` returns them as one `stand-ins` line (name, what it
 measures, what it cannot reach, its command, whether it opens a window);
 `check-it` and `ask-it` match an item that would reach a person unmeasured
-against it, and a match runs only on the person's yes (#153); under the
+against it, and a match runs only on the person's yes (#153), which an **Auto run**
+takes at its start; under the
 **Run agreement** a leftover finding is filed with the command instead.
 _Avoid_: fake (one kind of stand-in), test double (make-it's sense, a seam in a test)
 

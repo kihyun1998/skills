@@ -12,7 +12,8 @@ diff. **A wrong reading of the issue passes everything**, because a run that
 solves the wrong problem well is still a run that solved something well.
 
 What comes back is two things: **what you understand**, and **which route this
-change takes**, with one line beside them: the repository's **stand-ins**.
+change takes**, with one line beside them: the repository's **stand-ins**. In a run
+started with `auto` there is one more (*Whether it can run in auto*).
 
 ## What to read
 
@@ -220,6 +221,33 @@ the issue already answered is not caution, it is handing the work back. If a
 genuine fork survives — the issue supports two routes and nothing available chooses
 between them — name that one fork, anchored to the restatement rather than to a
 vague *"is this right?"*.
+
+## Whether it can run in auto
+
+**Only where the caller says the person typed `auto`**, return one more line for
+each issue, a cluster's children each by itself. An auto run asks nothing between
+the confirm stop and its end, so an issue that will need an answer in between cannot
+run so:
+
+```
+auto: yes
+auto: no — <the reason>
+auto: no until answered — <the question>
+```
+
+It is `no` where any one of these holds, and the reason names which, with the line
+of the issue or the code that shows it:
+
+- the issue asks for a choice, or can be read two ways;
+- a new screen, or how one will look, is not settled;
+- nothing in the issue or the code gives a way to tell that it is finished;
+- a public name or the scope is not settled;
+- it deploys, changes a real server, or deletes something that cannot be restored;
+- it is labelled `needs-grill` or `ready-for-human`, by the names the repository's
+  tracker doc gives those roles.
+
+It is `no until answered` where only information is missing, which the person can
+give at the confirm stop. Judge it again on the answer.
 
 ## Everything here is a candidate
 

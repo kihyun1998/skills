@@ -29,6 +29,10 @@ parts their banners name.
 > confirm stop, does not cover them. Those it covers are fixed where small and
 > otherwise filed in one issue.
 
+> **Amended by [ADR-0108](0108-an-auto-run-asks-only-at-its-start-and-end.md).** In a run started with `auto`,
+> a review whose tree changed runs once more unasked, and the same failure after three
+> fixes does not wait for a person.
+
 The live rule is in [`check-it`](../../check-it/SKILL.md); this record says what
 was decided, on what, and what would reopen it.
 

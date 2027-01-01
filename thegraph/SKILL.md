@@ -15,6 +15,13 @@ among it.
 For a codebase whose identity is a **boundary**: an engine, library or core that
 stays correct by *not* absorbing the concerns of the things that consume it.
 
+## An auto run
+
+**Where the person typed `auto` with the command, read [auto.md](auto.md) before
+calling `read-it`.** Everything is then agreed at the confirm stop and nothing is
+asked until the end; that file says what the run does in place of each later stop.
+Without the word, the run is an ordinary one and nothing in that file applies.
+
 ## The run sheet
 
 A run keeps one file while it lasts: its **run sheet**, in
@@ -36,6 +43,7 @@ repo: <the main working tree's absolute path>
 tree: <only for a run alongside another: its worktree's absolute path, or "shared">
 route: <read-it's label, once it names one>
 stand-ins: <the value of read-it's stand-ins line>
+auto: <"yes", only in an auto run; the line is left out otherwise>
 commits: <the short hash of each commit no `## Children` line names, as it lands>
 
 - [x] read-it
@@ -53,6 +61,7 @@ commits: <the short hash of each commit no `## Children` line names, as it lands
 - agreement, review findings left unfixed: <the same>
 - agreement, problems outside the scope: <the same>
 - agreement, servers and other machines: <each, and what for, or "none", or "ask">
+- agreement, stand-ins: <only in an auto run: each command that may run, or "none">
 
 ## Carried
 - <anything worth a person's attention, not acted on>
@@ -383,7 +392,8 @@ the real sources plus the hidden state a first-principles model misses. Each of
 those is conditional on something it can check rather than weigh.
 
 It comes back with two things: **what it understands**, and **which route**,
-with its `stand-ins` line beside them.
+with its `stand-ins` line beside them, and its `auto` line in a run started with
+`auto`, which it is told.
 
 ### 2. Stop, and have the reading confirmed
 
@@ -518,7 +528,8 @@ is written in Korean.
 direction, priority, spend, what is written to a tracker or an instruction file,
 and acts on the outside world such as a push. This is the one list; every step and signal that
 says *ask* means this. What the run's agreement covers (*Stop, and have the
-reading confirmed*) has been asked already: do it and report it. Anything else
+reading confirmed*) has been asked already: do it and report it. In an auto run
+[auto.md](auto.md) takes the place of every ask after the confirm stop. Anything else
 is a technical call: measured, decided, and reported with what it was decided on.
 
 **A question goes through the product's question tool where it offers one**:

@@ -13,6 +13,10 @@
 > the anchor's closing are agreed at the confirm stop, and asked at the end only
 > where that agreement does not cover them.
 
+> **Amended by [ADR-0108](0108-an-auto-run-asks-only-at-its-start-and-end.md).** In a run started with `auto`, a
+> child that departs from the plan or cannot proceed is left out and reported, and the
+> others go on.
+
 `/thegraph` given an issue with open sub-issues, or a folder of issue files,
 runs a **cluster run**. The issue is the anchor, and the four steps run once per
 open child, in blocking order, in one session. There is one confirm stop, at the

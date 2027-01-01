@@ -10,6 +10,10 @@ does with what it discovers. Closes #43 and #46.
 > run's agreement covers is fixed or filed without an answer for each item, and
 > drops are then reported, not confirmed. The rest is asked as below.
 
+> **Amended by [ADR-0108](0108-an-auto-run-asks-only-at-its-start-and-end.md).** In a run started with `auto`,
+> what finished is pushed before the questions, and a question that came up during the run
+> was decided on its evidence or left for them.
+
 `ask-it` now holds what it used to delegate:
 
 - **What the person is asked.** Naming, scope, direction, spend, writing to a
