@@ -237,13 +237,13 @@ test('a row of the progress opens into its steps, and a single issue shows them 
 });
 
 test('a tree too wide for the window becomes the indented list instead of running off the side', { skip }, async () => {
-  const seen = () => js('({ width: document.documentElement.scrollWidth, wires: getComputedStyle(document.querySelector("#mw")).display })');
+  const seen = () => js('({ over: document.documentElement.scrollWidth - document.documentElement.clientWidth, wires: getComputedStyle(document.querySelector("#mw")).display })');
   await open(cluster, { width: 1100 });
   await press(node('환불한 주문은?'));
   await press(option('#pop', '빼기'));
-  assert.deepEqual(await seen(), { width: 1100, wires: 'none' });
+  assert.deepEqual(await seen(), { over: 0, wires: 'none' });
   await view(1440);
-  assert.deepEqual(await until(async () => { const now = await seen(); return now.wires !== 'none' && now; }, 'the tree to come back'), { width: 1440, wires: 'block' });
+  assert.deepEqual(await until(async () => { const now = await seen(); return now.wires !== 'none' && now; }, 'the tree to come back'), { over: 0, wires: 'block' });
 });
 
 test('light and dark each keep the text readable', { skip }, async () => {
