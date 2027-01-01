@@ -90,7 +90,7 @@ identical to upstream is not listed.
 - `ki-setup/issue-tracker-github.md`
 - `ki-setup/issue-tracker-gitlab.md`
 - `ki-setup/issue-tracker-local.md`
-- `ki-wayfinder/SKILL.md`
+- `ki-wayfinder/SKILL.md` — beyond names
 - `ki-improve-codebase-architecture/SKILL.md`
 - `ki-improve-codebase-architecture/HTML-REPORT.md`
 - `ki-teach/SKILL.md`
@@ -142,6 +142,26 @@ asks the whole frontier at once, and leaves how to carry a decision out to the r
 where the work can settle it. Why: the maintainer's own instructions ask for few
 questions at a time through that tool, and ADR-0064 keeps this repository's stops
 small for the same reason.
+
+`ki-grilling/SKILL.md` also takes a short look before the tree is drawn, and sorts
+each question by whether what is found could change its options or recommendation
+(kihyun1998/skills#248): a fact is looked up, an informed question is researched
+before it is asked, and one of taste is asked at once. Each recommendation says what
+it rests on, and a question is put again where a finding contradicts its answer.
+Research covers documentation, prior art and the web where the question is about
+something outside the environment. Upstream sends a sub-agent for a fact a question
+needs, looks in the environment only, and has no test for which questions need one,
+no look first and no stated ground. Why: a question went out with a recommendation
+that rested on nothing, and what it should have said was looked up only after the
+maintainer asked back; researching every question would delay the first round for those
+nothing found could move.
+
+`ki-wayfinder/SKILL.md` leaves a question that needs knowledge from outside the
+working directory to a `research` ticket while it charts the map
+(kihyun1998/skills#248), and has one that comes up while a grilling ticket is being
+resolved researched in that conversation. Why: `ki-grilling` now researches outside the
+working directory too, which the map gives to a `research` ticket; a new ticket in the
+middle of a conversation would block the one being resolved.
 
 `ki-to-spec/SKILL.md` has a *Done when* section, and asks for one user story for each
 behaviour that differs, where upstream asks for a long, extremely extensive list. Why:

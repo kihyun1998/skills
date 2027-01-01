@@ -3,28 +3,38 @@ name: ki-grilling
 description: Grill the user relentlessly about a plan, decision, or idea. Use when the user wants to stress-test their thinking, or uses any 'grill' trigger phrases.
 ---
 
-Interview the user relentlessly until you reach a shared understanding. Map this as a **design tree**: every decision branches into the decisions that hang off it.
+Interview the user relentlessly until you reach a shared understanding.
 
-Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. Ask a few of them a round, four at most, the ones the most other decisions hang off first, each numbered with your recommended answer; the rest of the frontier waits for a later round. Then wait for the user's answers before the next round.
+Start with a short look at what the topic touches, so you can tell what you don't know: the code, and whatever records past decisions (docs, decision records, issues), as far as each exists. What you have already read for this topic counts. Stop once you can name the questions; answering them comes later.
+
+Then map this as a **design tree**: every decision branches into the decisions that hang off it. Put each question to one test: **could what is found change the options or the recommendation?**
+
+- **Fact**: what is found answers it ("does this repo already have such a feature?"). Look it up, and ask only for one that no source you can reach holds, such as the user's own deadline.
+- **Informed**: the user decides, and what is found could move the options or your recommendation ("which library?"). Research it first, then ask it with what was found.
+- **Taste**: preference, priority, or how much risk to accept ("which permission mode?"). Nothing found would move it, so ask it without research.
+
+Work the tree in **rounds**. The **frontier** is every decision whose prerequisites are already settled: the questions you can ask _now_ without guessing at answers you haven't heard yet. A frontier question is **ready** when nothing is left to look up for it: taste at once, the others once their research is back. Research that found nothing counts as back; say so in the question. So the first round is usually taste, while sub-agents research the informed questions; where nothing is ready, wait for the research. Ask a few ready questions a round, four at most, the ones the most other decisions hang off first, each numbered with your recommended answer; the rest of the frontier waits for a later round. Then wait for the user's answers before the next round.
 
 Put a round through the question tool where the harness has one. Where it has none, format it like so:
 
 ```
 ❓ **Q1** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
-➡️ <your recommended answer>
+➡️ <your recommended answer, and what it rests on>
 
 ---
 
 ❓ **Q2** - **<question title>**: <question body, might be multiple paragraphs, including multiple choices>
 
-➡️ <your recommended answer>
+➡️ <your recommended answer, and what it rests on>
 ```
 
 Word each question so "yes" accepts your recommended answer.
 
-Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
+Say with each recommendation what it rests on: code, a document, a measurement (name which), or taste. One that leans on a fact you have not looked for marks an informed question: hold it back and research it.
 
-Finding _facts_ is your job, never the user's. When a frontier question needs a fact from the environment (filesystem, tools, etc.), dispatch a sub-agent with a fresh context window to find it; don't ask the user for anything you could look up yourself. The _decisions_ are the user's: put each to them and wait. How to carry a decision out is not one of them where the work itself can settle it, by trying, measuring or reading the code: leave it to the run, and say so.
+Each round the user answers reshapes the tree: settled decisions push the frontier outward and unblock questions that depended on them. Recompute the frontier, start the research its new questions need, and ask the next round. A question whose answer depends on another question still open in this round belongs to a _later_ round, not this one.
+
+Finding _facts_ is your job: don't ask the user for anything you could look up yourself. When a fact or informed question on the frontier needs one, dispatch a sub-agent with a fresh context window to find it and name its source: in the environment (filesystem, tools, etc.), and, where the question is about something outside it, in documentation, prior art and the web. Where a finding contradicts an answer the user already gave, put that question again with the finding. The _decisions_ are the user's: put each to them and wait. How to carry a decision out is not one of them where the work itself can settle it, by trying, measuring or reading the code: leave it to the run, and say so.
 
 The session is done when the frontier is empty: every branch of the design tree visited, every fact looked up, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.
