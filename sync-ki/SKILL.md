@@ -99,6 +99,11 @@ anything is written: put it to the person.
 - Each change taken in part: write the part taken.
 - Each name to turn back: turn it back.
 
+Then run `node scripts/check-skill-text.mjs`, whether or not anything was
+finished by hand: CI runs it on the push, and a change taken can bring in an
+issue number or a home folder. Write each one it names as its message says, and
+record that in step 6 as a change made by hand. Done when it passes.
+
 ## 6. Record and check after
 
 In `ki-skills/UPSTREAM.md`:

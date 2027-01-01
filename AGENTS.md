@@ -101,6 +101,7 @@ A skill runs in other repositories, where `#178` is that repository's issue. So
 a skill's markdown holds no issue number, no folder of one person's machine and
 no name of a repository the skill was tried on. Write the reason itself; the
 number goes in the commit message or an ADR, and an example number in backticks.
+The example numbers upstream wrote in `ki-skills/ki-triage/` stand as they are.
 
 `node scripts/check-skill-text.mjs`, which CI runs, fails on a number or a
 folder a change adds. A repository's name is held by this section only: a list

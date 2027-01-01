@@ -47,6 +47,13 @@ test('skill text is the markdown of a top-level folder with a SKILL.md, its fixt
   for (const path of ['retired/b/SKILL.md', 'docs/x.md', 'README.md', 'a/scripts/x.mjs', 'a/fixtures/x.md', 'a/evals/x/case.md']) assert.ok(!isSkillText(path, folders), path);
 });
 
+test('a skill under ki-skills/ is skill text by its own folder, and the record beside the skills is not', () => {
+  const folders = skillFolders(['ki-skills/ki-a/SKILL.md', 'ki-skills/UPSTREAM.md', 'ki-skills/ki-a/deep/SKILL.md', 'other/b/SKILL.md']);
+  assert.deepEqual([...folders], ['ki-skills/ki-a']);
+  for (const path of ['ki-skills/ki-a/SKILL.md', 'ki-skills/ki-a/deep/NOTES.md']) assert.ok(isSkillText(path, folders), path);
+  for (const path of ['ki-skills/UPSTREAM.md', 'ki-skills/ki-b/NOTES.md', 'ki-skills/ki-a/evals/x.md', 'ki-a/NOTES.md']) assert.ok(!isSkillText(path, folders), path);
+});
+
 test('the command compares the working tree with the commit named, and with origin/main where none is or it is all zeros', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'skill-text-'));
   t.after(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 }));
@@ -76,12 +83,15 @@ test('the command compares the working tree with the commit named, and with orig
   put('a/SKILL.md', 'old (#1)\nnew (#2)\n');
   put('b/SKILL.md', 'untracked (#3)\n');
   put('docs/adr/x.md', 'a record (#4)\n');
+  put('ki-skills/ki-d/SKILL.md', 'a copy (#5)\n');
+  put('ki-skills/UPSTREAM.md', 'its record (#6)\n');
   for (const args of [[], [first], ['0'.repeat(40)]]) {
     const r = check(...args);
     assert.equal(r.status, 1, r.stderr);
     assert.match(r.stdout, /^a\/SKILL\.md:2: #2 is an issue number of this repository, .*Write the reason itself/m);
     assert.match(r.stdout, /^b\/SKILL\.md:1: #3 /m);
-    assert.doesNotMatch(r.stdout, /#1 |#4 /);
+    assert.match(r.stdout, /^ki-skills\/ki-d\/SKILL\.md:1: #5 /m);
+    assert.doesNotMatch(r.stdout, /#1 |#4 |#6 /);
   }
 
   git('add', '.');

@@ -8,9 +8,11 @@ import { stripCode } from './check-links.mjs';
 const ISSUE = /(?<![\w&]|\]\()(?:[\w.-]+\/[\w.-]+)?#\d{1,5}(?!\w|-\w)|github\.com\/[\w.-]+\/[\w.-]+\/(?:issues|pull)\/\d+/g;
 const HOME = /(?:[A-Za-z]:[\\/]+Users[\\/]+|(?<![\w.~}])\/(?:Users|home)\/)(?!(?:you|me|name)\b)[A-Za-z][\w.-]*/g;
 
-export const skillFolders = (paths) => new Set(paths.filter((path) => /^[^/]+\/SKILL\.md$/.test(path)).map((path) => path.split('/')[0]));
+const folderOf = (path) => path.match(/^(?:ki-skills\/)?[^/]+(?=\/)/)?.[0];
 
-export const isSkillText = (path, folders) => path.endsWith('.md') && folders.has(path.split('/')[0]) && !/\/(?:fixtures|evals)\//.test(path);
+export const skillFolders = (paths) => new Set(paths.filter((path) => path === `${folderOf(path)}/SKILL.md`).map(folderOf));
+
+export const isSkillText = (path, folders) => path.endsWith('.md') && folders.has(folderOf(path)) && !/\/(?:fixtures|evals)\//.test(path);
 
 function namesIn({ path, text }) {
   const lf = text.replace(/\r\n?/g, '\n');
