@@ -1,9 +1,11 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const START_MS = 20_000;
 const CALL_MS = 60_000;
+const SIGNALS = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
+const isWindows = process.platform === 'win32';
 
 export function findChrome() {
   if (process.env.GRILLING_PAGE_CHROME) return existsSync(process.env.GRILLING_PAGE_CHROME) ? process.env.GRILLING_PAGE_CHROME : undefined;
@@ -15,6 +17,21 @@ export function findChrome() {
     ...programs.flatMap((dir) => [join(dir, 'Google', 'Chrome', 'Application', 'chrome.exe'), join(dir, 'Microsoft', 'Edge', 'Application', 'msedge.exe')]),
     '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
   ].find((path) => existsSync(path));
+}
+
+function signalGroup(pid, signal) {
+  try {
+    return process.kill(-pid, signal);
+  } catch (err) {
+    // macOS answers EPERM, not ESRCH, for a group in which only zombies are left.
+    if (err.code === 'ESRCH' || (err.code === 'EPERM' && process.platform === 'darwin')) return false;
+    throw err;
+  }
+}
+
+function killAll(pid) {
+  if (isWindows) spawnSync('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+  else signalGroup(pid, 'SIGKILL');
 }
 
 export async function until(ready, what, ms = 10_000) {
@@ -29,14 +46,26 @@ export async function until(ready, what, ms = 10_000) {
 
 export async function openChrome(path, profile, onEvent = () => {}) {
   if (typeof WebSocket === 'undefined') throw new Error('this Node has no WebSocket: it needs Node 22 or later');
-  const browser = spawn(path, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-gpu', '--use-mock-keychain', '--password-store=basic', 'about:blank'], { stdio: 'ignore', windowsHide: true });
-  const kill = () => browser.kill('SIGKILL');
-  process.prependListener('exit', kill);
+  const browser = spawn(path, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-gpu', '--use-mock-keychain', '--password-store=basic', 'about:blank'], { stdio: 'ignore', windowsHide: true, detached: !isWindows });
   let over;
+  const kill = () => { if (browser.pid && !(isWindows && over)) killAll(browser.pid); };
   const ended = new Promise((done) => {
     browser.once('exit', (code) => done(over = `it ended with exit ${code}`));
     browser.once('error', (err) => done(over = err.message));
   });
+  const killed = async () => {
+    kill();
+    await ended;
+    if (browser.pid && !isWindows) await until(() => !signalGroup(browser.pid, 0), 'the browser to end');
+    process.off('exit', kill);
+  };
+  let isLeaving = false;
+  const leave = (signal) => {
+    isLeaving = true;
+    killed().catch(() => {}).then(() => process.exit(SIGNALS[signal]));
+  };
+  process.prependListener('exit', kill);
+  for (const signal of Object.keys(SIGNALS)) process.on(signal, leave);
   const waiting = new Map();
   let socket;
   let tab;
@@ -52,11 +81,12 @@ export async function openChrome(path, profile, onEvent = () => {}) {
     socket.send(JSON.stringify({ id, method, params, ...(sessionId && { sessionId }) }));
   });
   const close = async () => {
+    if (isLeaving) await new Promise(() => {});
     if (!over && socket?.readyState === WebSocket.OPEN) await Promise.race([send('Browser.close', {}, null).catch(() => {}), ended]);
-    const isLeft = await Promise.race([ended.then(() => false), new Promise((r) => setTimeout(r, 5000, true).unref())]);
-    if (isLeft) kill();
-    await ended;
-    process.off('exit', kill);
+    await Promise.race([ended, new Promise((r) => setTimeout(r, 5000).unref())]);
+    await killed();
+    if (isLeaving) await new Promise(() => {});
+    for (const signal of Object.keys(SIGNALS)) process.off(signal, leave);
     socket?.close();
     for (const { timer } of waiting.values()) clearTimeout(timer);
   };

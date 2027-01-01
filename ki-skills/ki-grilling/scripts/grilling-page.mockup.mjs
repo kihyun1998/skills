@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -243,23 +243,12 @@ function inspectMockups(isWide) {
   return [...found].map(([problem, { where, times }]) => ({ problem, where, times }));
 }
 
-function removeForGood(folder) {
-  const pause = new Int32Array(new SharedArrayBuffer(4));
-  for (let tries = 0; tries < 40 && existsSync(folder); tries += 1) {
-    rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-    Atomics.wait(pause, 0, 0, 50);
-  }
-}
-
 export async function checkMockups(html) {
   const chrome = findChrome();
   if (!chrome) return { unchecked: 'no Chrome, Chromium or Edge in its usual place' };
   const folder = mkdtempSync(join(tmpdir(), 'grilling-mockup-'));
-  const signals = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
-  const leave = (signal) => process.exit(signals[signal]);
-  const clear = () => removeForGood(folder);
+  const clear = () => rmSync(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   process.on('exit', clear);
-  for (const signal of Object.keys(signals)) process.on(signal, leave);
   let browser;
   try {
     const page = join(folder, 'page.html');
@@ -281,6 +270,5 @@ export async function checkMockups(html) {
     await browser?.close();
     clear();
     process.off('exit', clear);
-    for (const signal of Object.keys(signals)) process.off(signal, leave);
   }
 }
