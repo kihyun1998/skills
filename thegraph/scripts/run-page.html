@@ -279,14 +279,14 @@ const drawMap = () => {
     if (isChanged) kids.push(end('답을 보내면 반영합니다', { f }));
     else if (f.group === 'open') kids.push(end('답을 기다립니다', { f }));
     const mark = f.group === 'open' ? openIcon : GROUPS[f.group][1];
-    const state = chosen(f) === null ? '정해 주세요' : f.options[chosen(f)][0];
+    const state = f.options[chosen(f)]?.[0] ?? (f.group === 'open' ? '정해 주세요' : GROUPS[f.group][0]);
     return node({ f, isDecision: true }, `dec ${f.group} ${isChanged ? 'ch' : ''}`, `${mark}<span><small>${esc(f.short)}</small><b>${esc(state)}</b></span>`, kids);
   };
   const collected = (w, group) => {
     const own = w.items.filter((f) => f.group === group);
     const alone = own.filter((f) => childrenOf(f).length || changed(f));
     const rest = own.filter((f) => !alone.includes(f));
-    const single = alone.map((f) => decision({ ...f, chosen: f.chosen ?? 0, options: f.options.length ? f.options : [[GROUPS[group][0], '']] }));
+    const single = alone.map(decision);
     if (rest.length === 0) return single;
     const info = { list: rest, name: GROUPS[group][0] };
     const went = [...new Set(rest.map((f) => (group === 'filed' ? `이슈 ${f.filed}` : group === 'fixed' && f.commit ? `커밋 ${f.commit}` : '')).filter(Boolean))];
@@ -359,7 +359,7 @@ const drawPopup = () => {
   const head = (text) => `<h3>${esc(text)}</h3>`;
   if (n.isRoot) popup.innerHTML = head('시작할 때 합의한 것') + terms(data.agreed);
   else if (n.w) popup.innerHTML = `${head(`${n.w.id} ${n.w.title}`)}${n.w.result ? `<p>${esc(n.w.result)}</p>` : ''}${terms(n.w.commits.map((c) => ['커밋', c.text ? `${c.hash}, ${c.text}` : c.hash]))}`;
-  else if (n.f) popup.innerHTML = head(n.f.title) + evidence(n.f) + options(items[n.f.id]);
+  else if (n.f) popup.innerHTML = head(n.f.title) + evidence(n.f) + options(n.f);
   else popup.innerHTML = `${head(`${n.name} ${n.list.length}건`)}<ul>${n.list.map((f) => `<li>${esc(f.title)}</li>`).join('')}</ul>`;
   const box = $('#map').getBoundingClientRect();
   const r = document.getElementById(pinned).getBoundingClientRect();
