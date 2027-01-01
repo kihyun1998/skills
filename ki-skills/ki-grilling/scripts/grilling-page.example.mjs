@@ -10,7 +10,7 @@ export const scratchFolder = () => realpathSync(mkdtempSync(join(tmpdir(), 'gril
 export const removeFolder = (path) => rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
 export function session(home, env = {}) {
-  mkdirSync(home, { recursive: true });
+  for (const folder of ['Local', 'Roaming']) mkdirSync(join(home, 'AppData', folder), { recursive: true });
   let files = 0;
   const how = { cwd: home, encoding: 'utf8', windowsHide: true, env: { ...process.env, HOME: home, USERPROFILE: home, ...env } };
   const s = {
