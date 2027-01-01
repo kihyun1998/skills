@@ -55,6 +55,12 @@ options (2027-01-01):
   and 195 s, described with a made-up set of fixed parts in 25 s and 109 s. All 30
   combinations of the HTML ones drew a different picture with no text off the frame;
   the parts could not draw a row that opens its own details.
+- One made-up session with three questions on a new screen and one on something else
+  (Opus 5.6, medium, 2027-01-01): the sub-agent was back 158 s after it was sent, the
+  check run twice and passed both times. The other question was put 5 s after it was
+  sent, so only the screen's questions waited. The machine was under heavy load, with a
+  load average of about 125 to 180 over that time. Another session, on a choice between
+  two quite different designs, went to `design-it` and made no mock-up.
 
 Derived at build, and open to a better derivation:
 
