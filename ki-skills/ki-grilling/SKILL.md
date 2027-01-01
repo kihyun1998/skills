@@ -29,7 +29,16 @@ Put a round through the question tool where the harness has one. Where it has no
 ➡️ <your recommended answer, and what it rests on>
 ```
 
-Before you put a round, compare the options of each question by the further questions they open. Where a question's options open **different further questions**, read [PAGE.md](PAGE.md) and make the round's page first: it shows the user where each option leads. Options that differ only in what gets built are no reason for one, and a round with no such question is put straight away.
+Before you put a round, sort each of its questions by what would show the user the difference between its options:
+
+- **The options open different further questions**: the page shows where each one leads.
+- **How one screen looks**, in two questions or more: the page shows a **mock-up** of that screen, which changes with every option pressed. It fits where the screen's purpose is settled and each option holds together with every answer to the others. Once a screen has a mock-up, every later question about its look goes on it, a single one too.
+- **A choice between quite different designs**, or a screen whose purpose is still open: call the Skill tool with "design-it", which agrees the purpose and has separate variants built.
+- **Anything else**, options that differ only in what gets built among them: words are enough.
+
+Where a question of the round is one of the first two, read [PAGE.md](PAGE.md) and make the round's page first. Put a round with neither straight away.
+
+A mock-up takes minutes to write. Hold its questions back for a later round as you do an informed question, and have a sub-agent write it while the user answers others (PAGE.md, *A mock-up*). Where only questions about the screen are left, wait for it.
 
 Word each question so "yes" accepts your recommended answer.
 

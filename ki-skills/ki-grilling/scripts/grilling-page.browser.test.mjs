@@ -1,49 +1,22 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { asking, change, finished, question, removeFolder, scratchFolder, session } from './grilling-page.example.mjs';
+import { findChrome, openChrome, until } from './grilling-page.chrome.mjs';
+import { asking, askingScreen, change, finished, finishedScreen, ordersMockup, question, removeFolder, scratchFolder, session } from './grilling-page.example.mjs';
 
-const programs = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean);
-const chrome = [
-  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
-  '/Applications/Chromium.app/Contents/MacOS/Chromium',
-  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
-  ...programs.flatMap((dir) => [join(dir, 'Google', 'Chrome', 'Application', 'chrome.exe'), join(dir, 'Microsoft', 'Edge', 'Application', 'msedge.exe')]),
-  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
-].find((path) => existsSync(path));
+const chrome = findChrome();
 const skip = chrome ? false : 'no Chrome, Chromium or Edge in its usual place, so the page was not opened';
 
 const scratch = scratchFolder();
 const shots = process.env.GRILLING_PAGE_SHOTS;
-let browser;
-let socket;
-let tab;
-let next = 0;
-const waiting = new Map();
+let chromeNow;
 const requested = [];
 const errors = [];
-
-const send = (method, params = {}, sessionId = tab) => new Promise((done, failed) => {
-  next += 1;
-  waiting.set(next, { done, failed });
-  socket.send(JSON.stringify({ id: next, method, params, ...(sessionId && { sessionId }) }));
-});
-const js = async (expression) => {
-  const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
-  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
-  return r.result.value;
-};
-const until = async (ready, what) => {
-  for (let i = 0; i < 200; i += 1) {
-    const value = await ready();
-    if (value) return value;
-    await new Promise((r) => setTimeout(r, 50));
-  }
-  throw new Error(`waited 10 s for ${what}`);
-};
+let blocked = 0;
+const send = (...args) => chromeNow.send(...args);
+const js = (expression) => chromeNow.js(expression);
 const view = (width, scheme = 'light') => Promise.all([
   send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 }),
   send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }] }),
@@ -51,6 +24,7 @@ const view = (width, scheme = 'light') => Promise.all([
 const open = async (path, { width = 1280, scheme } = {}) => {
   await view(width, scheme);
   requested.length = 0;
+  blocked = 0;
   errors.length = 0;
   await send('Page.navigate', { url: pathToFileURL(path).href });
   await until(() => js('document.readyState === "complete" && location.protocol === "file:"'), 'the page');
@@ -63,7 +37,7 @@ const shot = async (name) => {
   writeFileSync(join(shots, `${name}.png`), Buffer.from(data, 'base64'));
 };
 
-const pages = session(join(scratch, 'made'));
+const pages = session(join(scratch, 'made'), { GRILLING_PAGE_CHROME: join(scratch, 'no-chrome') });
 const askPage = (data) => pages.page('ask', pages.json(data));
 const donePage = (data) => pages.page('done', '--page', askPage(asking()), pages.json(data));
 
@@ -84,36 +58,15 @@ before(async () => {
   if (skip) return;
   const profile = join(scratch, 'profile');
   mkdirSync(profile);
-  browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-gpu', 'about:blank'], { stdio: 'ignore', windowsHide: true });
-  const port = join(profile, 'DevToolsActivePort');
-  const [number, path] = (await until(() => existsSync(port) && readFileSync(port, 'utf8').split('\n')[1] && readFileSync(port, 'utf8'), 'Chrome to start')).split('\n');
-  socket = new WebSocket(`ws://127.0.0.1:${number}${path.trim()}`);
-  await new Promise((done, failed) => {
-    socket.onopen = done;
-    socket.onerror = () => failed(new Error('could not reach Chrome'));
-  });
-  socket.onmessage = ({ data }) => {
-    const m = JSON.parse(data);
+  chromeNow = await openChrome(chrome, profile, (m) => {
     if (m.method === 'Network.requestWillBeSent') requested.push(m.params.request.url);
+    if (m.method === 'Network.loadingFailed' && m.params.blockedReason === 'csp') blocked += 1;
     if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
-    if (!m.id) return;
-    const { done, failed } = waiting.get(m.id);
-    waiting.delete(m.id);
-    if (m.error) failed(new Error(m.error.message));
-    else done(m.result);
-  };
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank' }, null);
-  ({ sessionId: tab } = await send('Target.attachToTarget', { targetId, flatten: true }, null));
-  await Promise.all(['Page.enable', 'Runtime.enable', 'Network.enable'].map((m) => send(m)));
+  });
 });
 
 after(async () => {
-  if (browser) {
-    const ended = new Promise((done) => browser.once('exit', done));
-    await Promise.race([send('Browser.close', {}, null), ended]).catch(() => browser.kill());
-    await ended;
-    socket.close();
-  }
+  await chromeNow?.close();
   removeFolder(scratch);
 });
 
@@ -386,4 +339,187 @@ test('a tree too deep for the window becomes the indented list, and comes back w
   assert.deepEqual(await seen(), { over: 0, wires: 'none' });
   await view(1280);
   assert.deepEqual(await until(async () => { const now = await seen(); return now.wires !== 'none' && now; }, 'the tree to come back'), { over: 0, wires: 'block' });
+});
+
+const frame = (expression) => js(`((doc) => ${expression})(document.querySelector('.ui iframe').contentDocument)`);
+const answers = () => frame('["menu", "list", "detail"].map((k) => doc.documentElement.getAttribute(`data-${k}`)).join("")');
+const framed = (selector) => frame(`[...doc.querySelectorAll(${JSON.stringify(selector)})].filter((e) => e.checkVisibility()).map((e) => e${flat})`);
+const openScreen = async (data = askingScreen(), how) => {
+  pages.mockup();
+  await open(askPage(data), how);
+  await until(() => frame('doc.readyState === "complete" && Boolean(doc.querySelector(".app"))'), 'the mock-up');
+};
+
+test('a round about one screen shows one mock-up that takes every answer, beside the questions', { skip }, async () => {
+  await openScreen();
+  assert.equal(await js('document.querySelectorAll("iframe").length'), 1);
+  assert.deepEqual(await texts('.ui h3'), ['메뉴는 어디에 둘까요?', '주문은 어떤 모양으로 보여 줄까요?', '주문을 누르면 어디에 열까요?']);
+  assert.deepEqual(await texts('.op[aria-pressed=true]'), ['왼쪽 권함', '줄 목록 권함', '옆에 펼치기 권함']);
+  assert.equal(await answers(), '111');
+  assert.equal(await count(), '지금 정할 것 3개, 이대로 고르면 이어서 정할 것 1개. 고르는 대로 화면이 바뀝니다.');
+  const navTop = () => frame('doc.querySelector("nav").getBoundingClientRect().top');
+  assert.equal(await navTop(), 0);
+  await press('.op', '아래');
+  await press('.op', '카드');
+  assert.equal(await answers(), '321');
+  assert.ok(await navTop() > 400);
+  assert.equal(await frame('getComputedStyle(doc.querySelector(".orders")).display'), 'grid');
+  const [ops, stage] = await js('[".ui .ops", ".stage"].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.right]; })');
+  assert.ok(ops[1] < stage[0]);
+  await shot('screen-light');
+});
+
+const clickIn = async (selector) => {
+  const at = await js(`(() => {
+    const frame = document.querySelector('.ui iframe');
+    frame.scrollIntoView({ block: 'center' });
+    const box = frame.getBoundingClientRect(), scale = box.width / frame.offsetWidth;
+    const r = frame.contentDocument.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
+    return { x: box.left + (r.left + r.width / 2) * scale, y: box.top + (r.top + r.height / 2) * scale };
+  })()`);
+  for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...at, button: 'left', clickCount: 1 });
+};
+
+test('the part a choice changed is outlined for a moment, and no other part', { skip }, async () => {
+  await openScreen();
+  const outlined = () => frame('[...doc.querySelectorAll("*")].filter((e) => e.checkVisibility() && getComputedStyle(e).outlineStyle === "solid").map((e) => e.getAttribute("data-changes"))');
+  assert.deepEqual(await outlined(), []);
+  await press('.op', '위');
+  assert.deepEqual(await outlined(), ['menu']);
+  await press('.op', '그 자리에');
+  assert.deepEqual(await outlined(), ['detail']);
+  await until(async () => (await outlined()).length === 0, 'the outline to go');
+});
+
+test('a press in the mock-up opens what the chosen option says, and a choice made after it is always seen', { skip }, async () => {
+  await openScreen();
+  const more = () => framed('.more h4');
+  assert.deepEqual(await more(), []);
+  await clickIn('.order:nth-child(2) label');
+  assert.deepEqual(await more(), ['주문 1041']);
+  await press('.op', '새 화면으로');
+  assert.deepEqual(await more(), ['주문 1042']);
+  const covers = () => frame('doc.querySelector("input:checked ~ .more").getBoundingClientRect().width === doc.querySelector(".body").clientWidth');
+  assert.equal(await covers(), true);
+  await press('.op', '카드');
+  assert.deepEqual([await more(), await answers()], [[], '123']);
+  await clickIn('.order:nth-child(3) label');
+  assert.deepEqual(await more(), ['주문 1040']);
+  await clickIn('.order:nth-child(3) .back');
+  assert.deepEqual(await more(), []);
+  await press('.op', '그 자리에');
+  assert.deepEqual(await more(), ['주문 1042']);
+  assert.equal(await covers(), false);
+});
+
+test('the questions a choice opens are listed under the mock-up', { skip }, async () => {
+  await openScreen();
+  assert.deepEqual(await texts('.follow .nx'), ['이어서 정할 것 창이 좁아지면 옆 칸을 어떻게 할까요?']);
+  await press('.op', '그 자리에');
+  assert.deepEqual(await texts('.follow .nx'), []);
+  assert.match(await count(), /^지금 정할 것 3개, 이대로 고르면 이어서 정할 것 없음\./);
+  await press('.op', '새 화면으로');
+  assert.deepEqual(await texts('.follow .nx'), ['이어서 정할 것 돌아왔을 때 보던 위치를 기억할까요?']);
+  const [stage, next] = await js('[".mock", ".follow .nx"].map((s) => document.querySelector(s).getBoundingClientRect()).map((r) => [r.top, r.bottom])');
+  assert.ok(stage[1] < next[0]);
+  const both = askingScreen();
+  question(both, 'menu').options[0].opens = ['narrow'];
+  await openScreen(both);
+  assert.equal((await texts('.follow .nx')).length, 1, 'one that two choices open is listed once');
+});
+
+test('no script runs in the mock-up, and nothing in it sends or leaves', { skip }, async () => {
+  const page = askPage((pages.mockup(), askingScreen()));
+  const html = readFileSync(page, 'utf8');
+  const evil = '<script>top.broken=1</script><img src="https://example.invalid/x.png" onerror="top.broken=1"><form action="https://example.invalid/"><button id="go">보내기</button></form><a id="away" target="_top" href="https://example.invalid/">이동</a>';
+  writeFileSync(page, html.replace('\\u003cdiv class=\\"app\\">', (at) => JSON.stringify(evil).slice(1, -1).replaceAll('<', '\\u003c') + at));
+  await open(page);
+  await until(() => frame('Boolean(doc.querySelector("#go"))'), 'the mock-up');
+  await clickIn('#go');
+  await clickIn('#away');
+  await new Promise((r) => setTimeout(r, 200));
+  assert.deepEqual(await js('[window.broken ?? null, location.protocol, document.querySelectorAll(".op").length]'), [null, 'file:', 8]);
+  assert.equal(requested.filter((url) => !/^(file|about):/.test(url)).length, blocked, 'the page\'s policy blocked each');
+});
+
+test('the light and dark button changes the mock-up too', { skip }, async () => {
+  await openScreen(askingScreen(), { scheme: 'dark' });
+  const ground = () => frame('getComputedStyle(doc.body).backgroundColor');
+  assert.equal(await ground(), black);
+  await js('document.querySelector("#theme [data-theme=light]").click()');
+  assert.equal(await ground(), white);
+  await js('document.querySelector("#theme [data-theme=dark]").click()');
+  assert.equal(await ground(), black);
+  await press('.op', '카드');
+  assert.equal(await ground(), black);
+  await shot('screen-dark');
+});
+
+test('the mock-up stays in view beside the questions, goes below them on a phone, and never leaves the page', { skip }, async () => {
+  const place = () => js('(() => { const [ops, mock] = [".ui > div", ".mock"].map((s) => document.querySelector(s).getBoundingClientRect()); return { below: mock.top >= ops.bottom, over: document.documentElement.scrollWidth - document.documentElement.clientWidth, right: mock.right <= document.documentElement.clientWidth, inner: document.querySelector("iframe").contentWindow.innerWidth }; })()');
+  await openScreen(change(askingScreen(), 'menu', { why: '메뉴가 세 개뿐입니다. '.repeat(120) }));
+  assert.deepEqual(await place(), { below: false, over: 0, right: true, inner: 728 });
+  for (const [width, below, inner] of [[1040, false, 728], [820, true, 728], [500, true, 354], [390, true, 354], [340, true, 354]]) {
+    await view(width);
+    await until(async () => await js('innerWidth') === width, 'the width');
+    await js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+    assert.deepEqual(await place(), { below, over: 0, right: true, inner }, String(width));
+    if (width === 390) await shot('screen-phone');
+  }
+  await view(1280);
+  await js('window.scrollTo(0, 200)');
+  await js('new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))');
+  assert.ok(await js('document.querySelector(".stage").getBoundingClientRect().top') >= 0);
+});
+
+const doneScreen = async (data) => {
+  pages.mockup();
+  await open(donePage(data));
+  await until(() => frame('doc.readyState === "complete" && Boolean(doc.querySelector(".app"))'), 'the mock-up');
+};
+
+test('the finished page shows the mock-up as it was decided, and it can be pressed there too', { skip }, async () => {
+  await doneScreen(finishedScreen());
+  assert.equal(await answers(), '221');
+  assert.deepEqual(await texts('.ui h2, .ui .g'), ['정한 화면: 주문 화면', '메뉴는 어디에 둘까요? 위', '주문은 어떤 모양으로 보여 줄까요? 카드', '주문을 누르면 어디에 열까요? 옆에 펼치기']);
+  assert.equal(await js('document.querySelectorAll(".ui button").length'), 0);
+  await clickIn('.order:nth-child(2) label');
+  assert.deepEqual(await framed('.more h4'), ['주문 1041']);
+  assert.deepEqual(await texts('.only'), ['직접 적은 답과 결과를 미리 적지 않은 결정 2개는 아래 ‘정한 것’에만 있습니다.']);
+  await shot('screen-done');
+});
+
+test('the finished page says where an answer is not in the mock-up, and what is drawn in its place', { skip }, async () => {
+  const data = change(change(finishedScreen(), 'menu', { answer: '양쪽에 나누기' }), 'list', { moot: '주문은 늘 하나입니다' });
+  await doneScreen(data);
+  assert.equal(await answers(), '121');
+  assert.deepEqual(await texts('.ui .g'), [
+    '메뉴는 어디에 둘까요? 양쪽에 나누기 직접 적은 답이라 이 화면에 없습니다. 화면에 그린 것: 왼쪽',
+    '주문은 어떤 모양으로 보여 줄까요? 카드 필요 없어진 질문입니다. 화면에 그린 것: 카드',
+    '주문을 누르면 어디에 열까요? 옆에 펼치기',
+  ]);
+});
+
+test('an option nobody chose is not drawn without saying so, while asking and when finished', { skip }, async () => {
+  const withOptions = (data) => change(data, 'narrow', { screen: 'orders', why: '창을 줄여 쓰는 사람이 있습니다.', options: [{ label: '아래로 내리기' }, { label: '숨기기' }] });
+  const marked = (text) => text.replace('data-changes="detail"', 'data-changes="detail narrow"');
+  pages.mockup(ordersMockup(marked));
+  await open(donePage(withOptions(change(change(finishedScreen(), 'detail', { answer: 2 }), 'narrow', { answer: undefined }))));
+  assert.equal((await texts('.ui .g')).at(-1), '창이 좁아지면 옆 칸을 어떻게 할까요? 필요 없어진 질문입니다. 화면에 그린 것: 아래로 내리기');
+  const later = change(change(askingScreen({ round: ['detail'] }), 'menu', { answer: 2 }), 'list', { answer: '표로' });
+  await open(askPage(withOptions(later)));
+  assert.deepEqual(await texts('.follow .why'), ['주문은 어떤 모양으로 보여 줄까요? 직접 적은 답이라 이 화면에 없습니다. 화면에 그린 것: 줄 목록', '창이 좁아지면 옆 칸을 어떻게 할까요? 아직 정하지 않았습니다. 화면에 그린 것: 아래로 내리기']);
+});
+
+test('a later question on the screen asked without options is listed beside the finished mock-up as not in it', { skip }, async () => {
+  await doneScreen(change(finishedScreen(), 'narrow', { screen: 'orders' }));
+  assert.deepEqual((await texts('.ui .g')).at(-1), '창이 좁아지면 옆 칸을 어떻게 할까요? 아래로 내리기 직접 적은 답이라 이 화면에 없습니다.');
+});
+
+test('a decision whose option only opened a question is counted among those listed below', { skip }, async () => {
+  const data = finished();
+  question(data, 'who').options[1].then = undefined;
+  await open(donePage(data));
+  assert.deepEqual(await texts('.plan li'), ['주문 화면에 받기 버튼이 생깁니다 내보내는 방법']);
+  assert.match((await texts('.only'))[0], /결정 6개는/);
 });

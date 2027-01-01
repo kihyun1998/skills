@@ -5,6 +5,11 @@
 > own copy in `ki-skills/`, not to the upstream `prototype`, which is no longer
 > installed. It is no longer a declared external in
 > `docs/agents/skill-dependencies.md`. The rest stands.
+>
+> **Amended by [ADR-0110](0110-a-grilling-session-shows-what-follows-from-each-option.md)
+> (2027-01-01).** In a grilling session, questions on how a new screen looks are asked on
+> a mock-up without a design brief, where the screen's purpose is settled and every
+> option holds together with every answer to the others.
 
 **Status:** accepted.
 

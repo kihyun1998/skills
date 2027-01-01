@@ -199,10 +199,18 @@ _Avoid_: closing report (the text a run ends with), dashboard
 
 **Grilling page** (ki-grilling):
 The one HTML file of a grilling session that had a question whose options open
-different further questions: while asking, what follows from each option; at the
-end, what was decided and how the decisions connect. It is kept beside the **Run
+different further questions, or questions on how one screen looks: while asking,
+what follows from each option, in words or on a **Mock-up**; at the end, what was
+decided and how the decisions connect. It is kept beside the **Run
 pages** and never published (ADR-0110).
 _Avoid_: run page (a `thegraph` run's), prototype (`ki-prototype`'s)
+
+**Mock-up** (ki-grilling):
+One drawing of a screen on the **Grilling page** that takes the answers to every
+question about that screen at once and changes with each option chosen. It is seen,
+not run, and its parts can be combined; separate designs to choose between are
+`design-it`'s variants (ADR-0110).
+_Avoid_: prototype, variant (`ki-prototype`'s and `design-it`'s)
 
 **Run agreement** (thegraph):
 The person's one answer at the confirm stop that settles four things for the

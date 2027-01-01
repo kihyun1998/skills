@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync, symlinkSync, writeFile
 import { spawnSync } from 'node:child_process';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { asking, change, dataOf, finished, question, removeFolder, scratchFolder, session } from './grilling-page.example.mjs';
+import { asking, askingScreen, change, dataOf, finished, ordersMockup, question, removeFolder, scratchFolder, session } from './grilling-page.example.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const scratch = scratchFolder();
@@ -13,10 +13,11 @@ after(() => removeFolder(scratch));
 let made = 0;
 const fresh = () => {
   made += 1;
-  return session(join(scratch, `s${made}`));
+  return session(join(scratch, `s${made}`), { GRILLING_PAGE_CHROME: join(scratch, 'no-chrome') });
 };
-const refuses = (command, data, pattern) => {
+const refuses = (command, data, pattern, mockup = ordersMockup()) => {
   const s = fresh();
+  s.mockup(mockup);
   const page = join(s.pages, 'grilling-20310506-0900-0a1b2c3d.html');
   const r = s.run(command, ...(command === 'done' ? ['--page', page] : []), s.json(data));
   assert.equal(r.status, 1, r.stdout + r.stderr);
@@ -91,7 +92,7 @@ test('a question of the round whose options open the same questions gets no cons
 });
 
 test('a round where no question has options gets no page', () => {
-  refuses('ask', asking({ round: ['name'] }), /no question of this round has options that open different questions: put the round without a page/);
+  refuses('ask', asking({ round: ['name'] }), /no question of this round has options that open different questions or are seen on a mock-up: put the round without a page/);
 });
 
 test('a round names questions of the data, once each and unanswered', () => {
@@ -184,4 +185,74 @@ test('a round that is no list of questions is refused at the end as while asking
 test('the recommended option is one of the question\'s options', () => {
   for (const recommended of [0, 4, '1']) refuses('ask', change(asking(), 'way', { recommended }), /question way has 3 options, and .* is no number of one to recommend/);
   refuses('ask', change(asking(), 'name', { recommended: 1 }), /question name has no options to recommend one of/);
+});
+
+const NOT_CHECKED = 'mock-up not checked: no Chrome, Chromium or Edge in its usual place\n';
+
+test('a round about one screen gets a page with its mock-up, and where there is no Chrome it says the mock-up was not checked', () => {
+  const s = fresh();
+  s.mockup();
+  const r = s.run('ask', s.json(askingScreen()));
+  assert.equal(r.status, 0, r.stderr);
+  assert.ok(r.stdout.endsWith(NOT_CHECKED), r.stdout);
+  const data = dataOf(/^page: (.+)\n/.exec(r.stdout)[1]);
+  assert.equal(data.screens.length, 1);
+  assert.ok(data.screens[0].mockup.includes(ordersMockup()));
+  assert.equal(s.run('ask', s.json(asking())).stdout.includes('mock-up'), false);
+});
+
+test('a round can mix a question seen on a mock-up with one whose options open different questions and one by its title alone', () => {
+  const s = fresh();
+  s.mockup();
+  const mixed = asking({ screens: askingScreen().screens });
+  mixed.questions.push(...askingScreen().questions.slice(1));
+  mixed.round.push('menu', 'list');
+  const { round } = dataOf(s.page('ask', s.json(mixed)));
+  assert.deepEqual(round.map((q) => [q.key, q.screen]), [['way', null], ['who', null], ['name', null], ['menu', 'orders'], ['list', 'orders']]);
+});
+
+test('a screen gets a mock-up for two questions or more, and a later question about it goes on the same one alone', () => {
+  const one = askingScreen({ round: ['menu'] });
+  for (const key of ['list', 'detail']) change(one, key, { screen: undefined, options: undefined });
+  refuses('ask', one, /only one question is about the screen orders: a mock-up is for two or more, so ask it without one/);
+  const s = fresh();
+  s.mockup();
+  const other = askingScreen({ round: ['way'] });
+  other.questions.push(...asking().questions.slice(1));
+  assert.deepEqual(dataOf(s.page('ask', s.json(other))).screens, [], 'a screen the round does not ask about is not shown');
+  const later = change(change(askingScreen({ round: ['detail'] }), 'menu', { answer: 2 }), 'list', { answer: '표로' });
+  const [screen] = dataOf(s.page('ask', s.json(later))).screens;
+  assert.match(screen.mockup, /<html lang="ko" data-menu="2" data-list="1" data-detail="1">/);
+});
+
+test('a question about a screen names one of the data, and has a key and options the mock-up can show', () => {
+  refuses('ask', askingScreen({ screens: undefined }), /question menu is about the screen orders, which is none of "screens"/);
+  refuses('ask', askingScreen({ screens: {} }), /the data needs "screens" as a list/);
+  refuses('ask', askingScreen({ screens: [{ key: 'orders', title: '주문 화면' }] }), /screen 1 has no "mockup"/);
+  refuses('ask', askingScreen({ screens: [...askingScreen().screens, ...askingScreen().screens] }), /two screens have the key orders/);
+  refuses('ask', askingScreen({ screens: [{ ...askingScreen().screens[0], mockup: 'none.html' }] }), /could not read the mock-up of orders: .*none\.html/);
+  refuses('ask', change(askingScreen({ round: ['Menu', 'list'] }), 'menu', { key: 'Menu' }), /question Menu is about a screen, so its key names an attribute of the mock-up/);
+  refuses('ask', change(askingScreen({ round: ['menu', 'narrow'] }), 'narrow', { screen: 'orders' }), /narrow is about the screen orders and has no options to show on its mock-up/);
+  const told = askingScreen();
+  question(told, 'list').options[0].then = ['한 줄에 하나씩 보입니다'];
+  refuses('ask', told, /question list, option 1 is seen on the mock-up: leave its "then" out/);
+});
+
+test('a mock-up that loads, runs or leads anywhere is refused, and so is one that does not say what each question changes', () => {
+  const refused = (edit, pattern) => refuses('ask', askingScreen(), pattern, ordersMockup(edit));
+  const withMore = (more) => (text) => `${text}${more}`;
+  refused(withMore('<script>1</script>'), /the mock-up of orders has a <script>: no script runs in it: a press is a <details>/);
+  refused(withMore('<button type="button" onclick="x()">열기</button>'), /has an onclick on a <button>: no script runs in it/);
+  refused(withMore('<a href="#x">주문</a>'), /has a <a>: a link pressed there replaces the mock-up/);
+  refused(withMore('<img alt="a > b" src="x.png">'), /has a <img>: nothing is loaded into it/);
+  refused((text) => `<body>${text}</body>`, /has a <body>: the page puts it in a document of its own/);
+  refused(withMore('<style>.a{background:url("https://example.invalid/x.png")}</style>'), /loads something with url\(\) or @import/);
+  refused(withMore('<style>@media (prefers-color-scheme:dark){.a{color:red}}</style>'), /asks for prefers-color-scheme/);
+  refused((text) => text.replaceAll(' data-changes="detail"', ''), /marks nothing that detail changes: give each part a question changes data-changes="<its key>"/);
+  refused((text) => `<!-- <p data-changes="menu"></p> -->${text.replace(' data-changes="menu"', '')}`, /marks nothing that menu changes/);
+  refused((text) => text.replace('data-changes="menu"', 'data-changes="menu lst"'), /marks lst on a <nav>, which is no question of that screen/);
+  refused((text) => text.replace('<nav ', '<nav data-open="menu" '), /has data-open on a <nav>: it goes on what is pressed/);
+  const s = fresh();
+  s.mockup(ordersMockup(withMore('<style>/* a > b */ .x{fill:url( #g)}</style><details data-open="detail"><summary>onclick="주문"</summary></details><svg viewBox="0 0 1 1"><path d="M0 0"/></svg>')));
+  s.page('ask', s.json(askingScreen()));
 });

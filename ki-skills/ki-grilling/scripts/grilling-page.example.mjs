@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { execFile, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -9,22 +9,26 @@ const script = join(dirname(fileURLToPath(import.meta.url)), 'grilling-page.mjs'
 export const scratchFolder = () => realpathSync(mkdtempSync(join(tmpdir(), 'grilling-page-')));
 export const removeFolder = (path) => rmSync(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
 
-export function session(home) {
+export function session(home, env = {}) {
   mkdirSync(home, { recursive: true });
   let files = 0;
+  const how = { cwd: home, encoding: 'utf8', windowsHide: true, env: { ...process.env, HOME: home, USERPROFILE: home, ...env } };
   const s = {
     home,
     pages: join(home, '.local', 'state', 'thegraph', 'pages'),
-    run: (...args) => spawnSync(process.execPath, [script, ...args], { cwd: home, encoding: 'utf8', windowsHide: true, env: { ...process.env, HOME: home, USERPROFILE: home } }),
+    run: (...args) => spawnSync(process.execPath, [script, ...args], how),
+    later: (...args) => new Promise((done) => execFile(process.execPath, [script, ...args], how, (err, stdout, stderr) => done({ status: err?.code ?? 0, stdout, stderr }))),
+    start: (...args) => execFile(process.execPath, [script, ...args], how),
     json: (value) => {
       files += 1;
       const path = join(home, `given-${files}.json`);
       writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value));
       return path;
     },
+    mockup: (text = ordersMockup()) => writeFileSync(join(home, 'orders.html'), text),
     page: (...args) => {
       const r = s.run(...args);
-      const path = /^page: (.+)\n$/.exec(r.stdout)?.[1];
+      const path = /^page: (.+)\n/.exec(r.stdout)?.[1];
       if (r.status !== 0 || !path) throw new Error(`exit ${r.status}: ${r.stdout}${r.stderr}`);
       return path;
     },
@@ -83,3 +87,66 @@ export const finished = (more = {}) => structuredClone({
     { key: 'mask', title: '연락처를 가릴까요?' },
   ], ...more,
 });
+
+const ORDERS = [['1042', '원두 1kg', '28,000원', '배송 중'], ['1041', '드리퍼 세트', '42,000원', '준비 중'], ['1040', '머그잔 2개', '24,000원', '완료'], ['1039', '종이 필터', '6,500원', '완료']];
+const ORDER_STYLE = `
+.app{height:100vh;display:flex;overflow:hidden}
+html[data-menu="2"] .app{flex-direction:column}
+html[data-menu="3"] .app{flex-direction:column-reverse}
+nav{display:flex;gap:4px;padding:10px;background:var(--soft)}
+nav span{padding:6px 10px;color:var(--dim);white-space:nowrap}
+html[data-menu="1"] nav{flex-direction:column;width:110px}
+.body{position:relative;flex:1;min-width:0;min-height:0}
+.list{height:100%;overflow-y:auto;padding:16px}
+h4{margin:0 0 10px;font-size:17px}
+input{position:absolute;opacity:0}
+.order label{display:grid;cursor:pointer}
+html[data-list="1"] .order>label{grid-template-columns:44px 1fr auto 56px;gap:10px;padding:11px 0;border-top:1px solid var(--line)}
+html[data-list="2"] .orders{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+html[data-list="2"] .order>label{padding:12px;border:1px solid var(--line);border-radius:10px}
+.more{display:none;background:var(--soft);padding:14px}
+input:checked~.more{display:block}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:0}
+dd{margin:0}
+.back{display:none!important;color:var(--blue)}
+html[data-detail="1"] .more{position:absolute;inset:0 0 0 auto;width:200px;border-left:1px solid var(--line)}
+html[data-detail="1"] .body:has(.order input:checked) .list{padding-right:216px}
+html[data-detail="3"] .more{position:absolute;inset:0;background:var(--bg)}
+html[data-detail="3"] .back{display:block!important;margin-bottom:12px}
+@media(max-width:480px){
+html[data-menu="1"] nav{width:72px;padding:10px 4px}
+html[data-list="1"] .order>label{grid-template-columns:1fr auto;gap:2px 10px}
+html[data-list="2"] .orders{grid-template-columns:1fr}
+html[data-detail="1"] .more{inset:auto 0 0;width:auto;height:180px;border:0;border-top:1px solid var(--line)}
+html[data-detail="1"] .body:has(.order input:checked) .list{padding-right:16px;height:calc(100% - 180px)}
+}`;
+
+export const ordersMockup = (edit = (text) => text) => edit(`<style>${ORDER_STYLE}</style>
+<div class="app">
+<nav data-changes="menu"><span>주문</span><span>상품</span><span>고객</span></nav>
+<main class="body"><input type="radio" name="order" id="none" checked>
+<div class="list"><h4>주문</h4><div class="orders" data-changes="list">
+${ORDERS.map(([n, name, price, state], i) => `<div class="order"><input type="radio" name="order" id="o${n}"${i ? '' : ' data-open="detail"'}><label for="o${n}"><span>${n}</span><span>${name}</span><span>${price}</span><span>${state}</span></label>
+<div class="more" data-changes="detail"><label class="back" for="none">주문 목록으로</label><h4>주문 ${n}</h4><dl><dt>상품</dt><dd>${name}</dd><dt>금액</dt><dd>${price}</dd></dl></div></div>`).join('\n')}
+</div></div></main>
+</div>
+`);
+
+const screened = [
+  { key: 'menu', screen: 'orders', title: '메뉴는 어디에 둘까요?', why: '메뉴가 세 개뿐입니다.', options: [{ label: '왼쪽' }, { label: '위' }, { label: '아래' }] },
+  { key: 'list', screen: 'orders', title: '주문은 어떤 모양으로 보여 줄까요?', short: '목록 모양', why: '한눈에 여러 주문을 봅니다.', options: [{ label: '줄 목록' }, { label: '카드' }] },
+  { key: 'detail', screen: 'orders', title: '주문을 누르면 어디에 열까요?', why: '목록을 보면서 읽습니다.', options: [{ label: '옆에 펼치기', opens: ['narrow'] }, { label: '그 자리에 펼치기' }, { label: '새 화면으로 가기', opens: ['back'] }] },
+];
+
+export const askingScreen = (more = {}) => structuredClone({
+  topic: '주문 화면', title: '주문 화면의 모양을 정합니다', round: ['menu', 'list', 'detail'],
+  screens: [{ key: 'orders', title: '주문 화면', mockup: 'orders.html' }],
+  questions: [store, ...screened, { key: 'narrow', title: '창이 좁아지면 옆 칸을 어떻게 할까요?' }, { key: 'back', title: '돌아왔을 때 보던 위치를 기억할까요?' }],
+  ...more,
+});
+
+export const finishedScreen = (more = {}) => {
+  const data = askingScreen({ title: '주문 화면의 모양을 정했습니다', round: undefined, ...more });
+  Object.entries({ menu: 2, list: 2, detail: 1, narrow: '아래로 내리기' }).forEach(([key, answer]) => change(data, key, { answer }));
+  return data;
+};

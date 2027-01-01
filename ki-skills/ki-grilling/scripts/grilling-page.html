@@ -82,6 +82,17 @@ button.op:hover{background:var(--soft)}
 .plan .ch{color:var(--blue)}
 .plan span{color:var(--dim);font-size:14px;max-width:40%}
 .only{margin:12px 4px 0;color:var(--dim);font-size:14px}
+.ui{display:grid;grid-template-columns:320px minmax(0,1fr);gap:48px;align-items:start}
+.ui h3{font-size:16px;font-weight:600;margin:0}
+.ui .g+.g{margin-top:28px}
+.ui h3.off{text-decoration:line-through;color:var(--dim)}
+.ui .ops{margin-top:10px}
+.ui .g p{margin:4px 0 0}
+.stage{position:sticky;top:24px}
+.mock{width:var(--w);height:calc(560px*var(--z));max-width:100%;border-radius:14px;overflow:hidden;box-shadow:0 0 0 1px var(--line),0 12px 36px light-dark(#16181d14,#0006)}
+.mock iframe{display:block;border:0;height:560px;transform-origin:0 0;background:var(--bg)}
+.follow{display:grid;gap:8px;margin-top:16px}
+@media(max-width:1000px){.ui{grid-template-columns:minmax(0,1fr);gap:28px}.stage{position:static}}
 @media(max-width:860px){.pg{padding-inline:18px}.q{grid-template-columns:1fr;gap:16px}.q .w{display:none}.then{margin-left:10px;border-left:1.5px solid var(--blue);padding-left:14px}.res{padding-left:0}.row>button,.row>.fx{grid-template-columns:1fr 12px;gap:2px 12px}.row .a{grid-row:2}.plan li{display:block}.plan span{display:block;max-width:none}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -104,42 +115,84 @@ const OPENED = { next: '이어서 정할 것', now: '지금 함께 정할 것', 
 
 const was = (q) => q.earlier.map((e) => `<p class="was">전에는 ‘${esc(e.answer)}’로 정했습니다. ${esc(e.why)}</p>`).join('');
 
+const mockup = (screen, at) => `<div class="mock"><iframe data-screen="${at}" sandbox="allow-same-origin" title="${esc(screen.title)}"></iframe></div>`;
+const loadMockups = () => document.querySelectorAll('iframe').forEach((f) => {
+  f.addEventListener('load', () => {
+    const doc = f.contentDocument;
+    asWritten.set(doc, doc.body.innerHTML);
+    themeMockup(doc);
+    onScreen(data.screens[f.dataset.screen]).forEach((i) => doc.documentElement.setAttribute(`data-${asked[i].key}`, chosen[i] + 1));
+  });
+  f.srcdoc = data.screens[f.dataset.screen].mockup;
+});
+const fitMockups = () => document.querySelectorAll('.mock').forEach((box) => {
+  const room = box.parentElement.clientWidth;
+  const width = room >= 560 ? 728 : 354;
+  const scale = Math.min(1, room / width);
+  box.style.cssText = `--w:${width * scale}px;--z:${scale}`;
+  box.firstElementChild.style.cssText = `width:${width}px;transform:scale(${scale})`;
+});
+const asWritten = new WeakMap();
+const showChoice = (doc, key, option) => {
+  if (!asWritten.has(doc)) return;
+  doc.documentElement.setAttribute(`data-${key}`, option);
+  doc.body.innerHTML = asWritten.get(doc);
+  doc.querySelectorAll(`[data-open~="${key}"]`).forEach((e) => { e[e.localName === 'details' ? 'open' : 'checked'] = true; });
+  const color = getComputedStyle(document.documentElement).getPropertyValue('--blue');
+  doc.querySelectorAll(`[data-changes~="${key}"]`).forEach((e) => e.animate([{ outline: `2px solid ${color}`, outlineOffset: '-2px' }, { outline: '2px solid transparent', outlineOffset: '-2px' }], { duration: 1100, easing: 'ease-out' }));
+};
+const themeMockup = (doc) => { doc.documentElement.style.colorScheme = pressedTheme ?? ''; };
+
 const asked = data.state === 'ask' ? data.round : [];
 const chosen = asked.map((q) => q.recommended);
-const followsOf = (i) => {
-  const { then, opens } = asked[i].options[chosen[i]];
-  return then.map((t) => `<div class="res">${esc(t)}</div>`).join('') + opens.map((o) => `<div class="nx">${mark}<span><small>${OPENED[o.state]}</small><b>${esc(o.title)}</b></span></div>`).join('');
-};
+const onScreen = (screen) => asked.flatMap((q, i) => (q.screen === screen.key ? [i] : []));
+const screenAsked = (screen, at) => `<section class="ui"><div>${onScreen(screen).map((i) => `<div class="g"><h3>${esc(asked[i].title)}</h3><p class="why">${esc(asked[i].why)}</p>${was(asked[i])}${optionsOf(asked[i], i)}</div>`).join('')}</div><div class="stage">${mockup(screen, at)}<div class="follow">${openedOn(screen)}${notInMockup(screen)}</div></div></section>`;
+const opened = (i) => asked[i].options[chosen[i]].opens.map((o) => `<div class="nx">${mark}<span><small>${OPENED[o.state]}</small><b>${esc(o.title)}</b></span></div>`);
+const followsOf = (i) => asked[i].options[chosen[i]].then.map((t) => `<div class="res">${esc(t)}</div>`).join('') + opened(i).join('');
+const NOT_DRAWN = { own: '직접 적은 답이라 이 화면에 없습니다.', off: '필요 없어진 질문입니다.', open: '아직 정하지 않았습니다.' };
+const notInIt = (d, title = '') => (d.state === 'drawn' ? '' : `<p class="why">${title && `${esc(title)} `}${NOT_DRAWN[d.state]}${d.drawn === null ? '' : ` 화면에 그린 것: ${esc(d.drawn)}`}</p>`);
+const notInMockup = (screen) => screen.decisions.map((d) => notInIt(d, d.title)).join('');
+const openedOn = (screen) => [...new Set(onScreen(screen).flatMap(opened))].join('');
+const optionsOf = (q, i) => `<div class="ops" data-key="${esc(q.key)}" role="group" aria-label="${esc(q.title)}">${q.options.map((o, at) => `<button class="op" data-q="${i}" data-i="${at}" aria-pressed="${at === q.recommended}"><b>${esc(o.label)}</b>${at === q.recommended ? '<span>권함</span>' : ''}</button>`).join('')}</div>`;
 const question = (q, i) => {
   const head = `<h3>${esc(q.title)}</h3>`;
   if (!q.options) return `<div class="q"><div>${head}${q.why ? `<p class="why">${esc(q.why)}</p>` : ''}${was(q)}</div><p class="why">질문 창에서 정합니다</p></div>`;
-  return `<div class="q"><div>${head}<p class="why">${esc(q.why)}</p>${was(q)}<div class="ops" role="group" aria-label="${esc(q.title)}">${q.options.map((o, at) => `<button class="op" data-q="${i}" data-i="${at}" aria-pressed="${at === q.recommended}"><b>${esc(o.label)}</b>${at === q.recommended ? '<span>권함</span>' : ''}</button>`).join('')}</div></div><div class="then">${followsOf(i)}</div>${wires}</div>`;
+  return `<div class="q"><div>${head}<p class="why">${esc(q.why)}</p>${was(q)}${optionsOf(q, i)}</div><div class="then">${followsOf(i)}</div>${wires}</div>`;
 };
 const countAsked = () => {
   const later = new Set(asked.flatMap((q, i) => (q.options?.[chosen[i]].opens ?? []).filter((o) => o.state === 'next').map((o) => o.key))).size;
-  $('#sum').textContent = `지금 정할 것 ${asked.length}개, 이대로 고르면 이어서 정할 것 ${later ? `${later}개` : '없음'}`;
+  $('#sum').textContent = `지금 정할 것 ${asked.length}개, 이대로 고르면 이어서 정할 것 ${later ? `${later}개` : '없음'}${data.screens.length ? '. 고르는 대로 화면이 바뀝니다.' : ''}`;
 };
 const drawAsk = () => {
   const settled = data.settled.map((s) => `<div class="row"><div class="fx"><span class="t">${esc(s.title)}</span><span class="a">${esc(s.answer)}</span></div></div>`).join('');
-  $('#main').innerHTML = `<section>${asked.map(question).join('')}</section>${settled && `<section><h2>이미 정한 것</h2>${settled}</section>`}`;
+  const apart = asked.map((q, i) => (data.screens.some((s) => s.key === q.screen) ? '' : question(q, i))).join('');
+  $('#main').innerHTML = `${apart && `<section>${apart}</section>`}${data.screens.map(screenAsked).join('')}${settled && `<section><h2>이미 정한 것</h2>${settled}</section>`}`;
   countAsked();
 };
 const choose = (button) => {
   const q = Number(button.dataset.q);
-  const box = button.closest('.q');
   chosen[q] = Number(button.dataset.i);
-  box.querySelectorAll('.op').forEach((b) => b.setAttribute('aria-pressed', b === button));
+  button.parentElement.querySelectorAll('.op').forEach((b) => b.setAttribute('aria-pressed', b === button));
+  countAsked();
+  const ui = button.closest('.ui');
+  if (ui) {
+    const screen = data.screens.find((s) => s.key === asked[q].screen);
+    ui.querySelector('.follow').innerHTML = openedOn(screen) + notInMockup(screen);
+    showChoice(ui.querySelector('iframe').contentDocument, asked[q].key, chosen[q] + 1);
+    return;
+  }
+  const box = button.closest('.q');
   box.querySelector('.then').innerHTML = followsOf(q);
   box.classList.remove('new');
   void box.offsetWidth;
   box.classList.add('new');
-  countAsked();
   drawWires();
 };
 
 const tree = (n) => `<div class="nd ${n.off ? 'off' : ''}"><div class="cd ${n.other && !n.off ? 'ch' : ''}"><small>${esc(n.short)}</small><b>${esc(n.answer)}</b></div>${kidsOf(n.kids)}</div>`;
 const kidsOf = (kids) => (kids.length ? `<div class="kids">${kids.map(tree).join('')}</div>` : '');
 const option = (o, i, r) => `<div class="op ${i === r.chosen ? 'on' : ''}"><b>${esc(o.label)}${i === r.chosen ? ' <small>고름</small>' : ''}${i === r.recommended ? ' <small>권함</small>' : ''}</b><ul>${o.then.map((t) => `<li>${esc(t)}</li>`).join('')}${o.opens.map((n) => `<li>이어지는 질문: ${esc(n.title)}</li>`).join('')}</ul></div>`;
+const screenDone = (screen, at) => `<section class="ui"><div><h2>정한 화면: ${esc(screen.title)}</h2>${screen.decisions.map((d) => `<div class="g"><p class="why">${esc(d.title)}</p>${d.answer === null ? '' : `<h3 class="${d.state === 'off' ? 'off' : ''}">${esc(d.answer)}</h3>`}${notInIt(d)}</div>`).join('')}</div><div class="stage">${mockup(screen, at)}</div></section>`;
 const opensUp = (r) => Boolean(r.options || r.earlier.length);
 const row = (r, i) => {
   const answer = r.answer === null ? '' : `<span class="${r.off ? 'off' : r.other ? 'ch' : ''}">${esc(r.answer)}</span>`;
@@ -157,6 +210,7 @@ const drawDone = () => {
   const only = data.answerOnly ? `<p class="only">직접 적은 답과 결과를 미리 적지 않은 결정 ${data.answerOnly}개는 아래 ‘정한 것’에만 있습니다.</p>` : '';
   const built = data.built.map((b) => `<li><div class="${b.other ? 'ch' : ''}">${esc(b.text)}</div><span>${esc(b.short)}</span></li>`).join('');
   $('#main').innerHTML = `<section><h2>결정이 이어진 길</h2><div id="map">${wires}<div class="nd"><div class="cd root"><b>${esc(data.topic)}</b></div>${kidsOf(data.tree)}</div></div></section>
+  ${data.screens.map(screenDone).join('')}
   ${(built || only) && `<section><h2>이렇게 만듭니다</h2>${built && `<ul class="plan">${built}</ul>`}${only}</section>`}
   <section><h2>정한 것</h2>${data.rows.map(row).join('')}</section>`;
   const first = $('.row>button');
@@ -201,6 +255,7 @@ document.addEventListener('click', (e) => {
   if (theme) {
     pressedTheme = theme;
     document.documentElement.style.colorScheme = theme;
+    document.querySelectorAll('iframe').forEach((f) => themeMockup(f.contentDocument));
     markTheme();
   } else if (q) choose(button);
   else if (row) toggle(button);
@@ -210,8 +265,10 @@ markTheme();
 $('#t').textContent = data.title;
 if (data.state === 'ask') drawAsk();
 else drawDone();
-drawWires();
-addEventListener('resize', drawWires);
+loadMockups();
+const fit = () => { fitMockups(); drawWires(); };
+fit();
+addEventListener('resize', fit);
 }
 </script>
 </body>

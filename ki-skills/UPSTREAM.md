@@ -76,7 +76,11 @@ identical to upstream is not listed.
 - `ki-to-spec/SKILL.md` — beyond names
 - `ki-grilling/SKILL.md` — beyond names
 - `ki-grilling/PAGE.md` — added here
+- `ki-grilling/MOCKUP.md` — added here
 - `ki-grilling/scripts/grilling-page.mjs` — added here
+- `ki-grilling/scripts/grilling-page.chrome.mjs` — added here
+- `ki-grilling/scripts/grilling-page.mockup.mjs` — added here
+- `ki-grilling/scripts/grilling-page.mockup.test.mjs` — added here
 - `ki-grilling/scripts/grilling-page.html` — added here
 - `ki-grilling/scripts/grilling-page.test.mjs` — added here
 - `ki-grilling/scripts/grilling-page.browser.test.mjs` — added here
@@ -174,6 +178,14 @@ data, `ki-grilling/scripts/grilling-page.mjs` puts the data into
 Why: an option said in one line what it means, and nothing showed what followed from
 it or kept what was decided
 ([ADR-0110](../docs/adr/0110-a-grilling-session-shows-what-follows-from-each-option.md)).
+
+`ki-grilling/SKILL.md` also puts questions on how one screen looks on that page, as one
+mock-up that changes with each option, and sends a choice between quite different
+designs to `design-it` (kihyun1998/skills#253). `ki-grilling/MOCKUP.md` is the brief of
+the sub-agent that writes it, `ki-grilling/scripts/grilling-page.mockup.mjs` refuses one
+that does not hold, in a Chrome `ki-grilling/scripts/grilling-page.chrome.mjs` starts, and
+`ki-grilling/scripts/grilling-page.mockup.test.mjs` tests that. Why: where a question is
+about a screen, words do not show the difference between its options.
 
 `ki-wayfinder/SKILL.md` points to `PAGE.md` for that page, which stays off the issue, where upstream links every
 asset a ticket made (kihyun1998/skills#252). Why: it is a local file that can hold a

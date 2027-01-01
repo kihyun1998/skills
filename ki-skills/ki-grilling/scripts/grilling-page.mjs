@@ -4,6 +4,7 @@ import { chmodSync, mkdirSync, readFileSync, realpathSync, renameSync, writeFile
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkMockups, documentOf, problemOf } from './grilling-page.mockup.mjs';
 
 class Stop extends Error {}
 
@@ -12,13 +13,17 @@ const fail = (message) => {
 };
 
 const USAGE = `Usage: node grilling-page.mjs ask [--page <path>] <file>
+       node grilling-page.mjs check <file>
        node grilling-page.mjs done --page <path> <file>
 
 The file is JSON; PAGE.md, beside ki-grilling's SKILL.md, shows its form.
 `;
 
 const here = dirname(fileURLToPath(import.meta.url));
+const TEMPLATE = readFileSync(join(here, 'grilling-page.html'), 'utf8');
+const COLORS = /^:root\{.*\}$/m.exec(TEMPLATE)[0];
 const PAGES = join(homedir(), '.local', 'state', 'thegraph', 'pages');
+const SCREEN_KEY = /^[a-z][a-z0-9-]*$/;
 const PAGE_NAME = /^grilling-\d{8}-\d{4}-[0-9a-f]{8}\.html$/;
 
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
@@ -32,14 +37,14 @@ function onlyKeys(value, allowed, where) {
 
 function parse(argv) {
   const [command, ...rest] = argv;
-  if (command !== 'ask' && command !== 'done') fail(`${command === undefined ? 'no command given' : `unknown command ${command}`}\n\n${USAGE}`);
+  if (!['ask', 'check', 'done'].includes(command)) fail(`${command === undefined ? 'no command given' : `unknown command ${command}`}\n\n${USAGE}`);
   const files = [];
   let page;
   for (let i = 0; i < rest.length; i += 1) {
-    if (rest[i] === '--page') {
+    if (rest[i] === '--page' && command !== 'check') {
       i += 1;
       page = rest[i] || fail('--page needs the path ask printed');
-    } else if (rest[i].startsWith('--')) fail(`${command} takes no ${rest[i]}; it takes --page`);
+    } else if (rest[i].startsWith('--')) fail(`${command} takes no ${rest[i]}${command === 'check' ? '' : '; it takes --page'}`);
     else files.push(rest[i]);
   }
   if (files.length !== 1) fail(`${command} takes one JSON file${files.length ? `, not ${files.join(' ')}` : ''}`);
@@ -73,7 +78,7 @@ function checkAnswer(q, answer, where) {
 }
 
 function checkQuestion(q, where) {
-  onlyKeys(q, ['key', 'title', 'short', 'why', 'options', 'recommended', 'answer', 'earlier', 'from', 'moot'], where);
+  onlyKeys(q, ['key', 'screen', 'title', 'short', 'why', 'options', 'recommended', 'answer', 'earlier', 'from', 'moot'], where);
   if (!isText(q.title)) fail(`${where} has no "title"`);
   for (const key of ['short', 'why', 'moot']) if (q[key] !== undefined && !isText(q[key])) fail(`${where} has an empty "${key}"`);
   if (q.options !== undefined) {
@@ -85,7 +90,8 @@ function checkQuestion(q, where) {
       if (!isText(option.label)) fail(`${at} has no "label"`);
       if (option.then !== undefined && !isTexts(option.then)) fail(`${at} needs "then" as a list of sentences`);
       if (option.opens !== undefined && !isTexts(option.opens)) fail(`${at} needs "opens" as a list of keys`);
-      if (!option.then?.length && !option.opens?.length) fail(`${at} says nothing of what follows: give "then", "opens" or both`);
+      if (q.screen !== undefined && option.then !== undefined) fail(`${at} is seen on the mock-up: leave its "then" out`);
+      if (q.screen === undefined && !option.then?.length && !option.opens?.length) fail(`${at} says nothing of what follows: give "then", "opens" or both`);
     });
   }
   if (q.recommended !== undefined) {
@@ -102,7 +108,7 @@ function checkQuestion(q, where) {
 }
 
 function checkData(data, file) {
-  onlyKeys(data, ['topic', 'title', 'round', 'questions'], file);
+  onlyKeys(data, ['topic', 'title', 'round', 'screens', 'questions'], file);
   for (const key of ['topic', 'title']) if (!isText(data[key])) fail(`${file} has no "${key}"`);
   if (!Array.isArray(data.questions)) fail(`${file} needs "questions" as a list`);
   const questions = new Map();
@@ -122,11 +128,23 @@ function checkData(data, file) {
       if (data.questions.indexOf(from) >= data.questions.indexOf(q)) fail(`question ${q.key} comes from ${q.from}, which is not before it: "questions" is in the order asked`);
     }
   }
+  if (data.screens !== undefined && !Array.isArray(data.screens)) fail('the data needs "screens" as a list');
+  for (const [i, screen] of screensOf(data).entries()) {
+    const where = `screen ${i + 1}`;
+    onlyKeys(screen, ['key', 'title', 'mockup'], where);
+    for (const key of ['key', 'title', 'mockup']) if (!isText(screen[key])) fail(`${where} has no "${key}"`);
+    if (data.screens.findIndex((s) => s.key === screen.key) !== i) fail(`two screens have the key ${screen.key}`);
+  }
+  for (const q of data.questions.filter((each) => each.screen !== undefined)) {
+    if (!screensOf(data).some((s) => s.key === q.screen)) fail(`question ${q.key} is about the screen ${q.screen}, which is none of "screens"`);
+    if (!SCREEN_KEY.test(q.key)) fail(`question ${q.key} is about a screen, so its key names an attribute of the mock-up: small letters, digits and hyphens, a letter first`);
+  }
   if (data.round !== undefined && !isTexts(data.round)) fail('the data needs "round" as a list of keys');
   for (const key of data.round ?? []) if (!questions.has(key)) fail(`the round names ${key}, which is no question of the data`);
   return questions;
 }
 
+const screensOf = (data) => data.screens ?? [];
 const isAnswered = (q) => q.answer !== undefined;
 const textOf = (q, answer) => (typeof answer === 'number' ? q.options[answer - 1].label : answer);
 const opensOf = (q, answer) => (typeof answer === 'number' ? q.options[answer - 1].opens ?? [] : []);
@@ -139,15 +157,48 @@ const optionsOf = (q, questions, stateOf) => q.options?.map((o) => ({
   opens: [...new Set(o.opens)].map((key) => ({ key, title: questions.get(key).title, ...(stateOf && { state: stateOf(key) }) })),
 })) ?? null;
 
-function askData(data, questions) {
+const isOnScreen = (q, screen) => q.screen === screen.key && q.options !== undefined;
+const drawnOf = (q) => (typeof q.answer === 'number' ? q.answer : recommendedOf(q));
+
+function decisionsOf(screen, data, stateOf) {
+  return data.questions.filter((q) => q.screen === screen.key && (isAnswered(q) || q.options)).map((q) => ({
+    title: q.title,
+    answer: isAnswered(q) ? textOf(q, q.answer) : null,
+    state: stateOf(q) ?? (typeof q.answer === 'number' ? 'drawn' : 'own'),
+    drawn: q.options ? q.options[drawnOf(q) - 1].label : null,
+  }));
+}
+
+function mockupOf(screen, data, file) {
+  const path = resolve(dirname(file), screen.mockup);
+  let text;
+  try {
+    text = readFileSync(path, 'utf8');
+  } catch (err) {
+    fail(`could not read the mock-up of ${screen.key}: ${err.message}`);
+  }
+  const drawn = data.questions.filter((q) => isOnScreen(q, screen));
+  const problem = problemOf(text, { drawn: drawn.map((q) => q.key), known: data.questions.filter((q) => q.screen === screen.key).map((q) => q.key) });
+  if (problem) fail(`the mock-up of ${screen.key} ${problem}`);
+  return documentOf(text, Object.fromEntries(drawn.map((q) => [q.key, drawnOf(q)])), COLORS);
+}
+
+function askData(data, questions, file) {
   if (!data.round?.length) fail('the data needs "round", the keys of the questions asked now');
   data.round.forEach((key, i) => {
     const q = questions.get(key);
     if (data.round.indexOf(key) !== i) fail(`the round names ${key} twice`);
     if (isAnswered(q)) fail(`${key} is in the round and has an answer: one put again has its old answer under "earlier"`);
-    if (q.options && new Set(q.options.map((o) => JSON.stringify([...new Set(o.opens)].sort()))).size === 1) fail(`the options of ${key} open no different questions, so it is asked without the page: leave its options out`);
+    if (q.options && q.screen === undefined && new Set(q.options.map((o) => JSON.stringify([...new Set(o.opens)].sort()))).size === 1) fail(`the options of ${key} open no different questions, so it is asked without the page: leave its options out`);
   });
-  if (!data.round.some((key) => questions.get(key).options)) fail('no question of this round has options that open different questions: put the round without a page');
+  if (!data.round.some((key) => questions.get(key).options)) fail('no question of this round has options that open different questions or are seen on a mock-up: put the round without a page');
+  const inRound = new Set(data.round.map((key) => questions.get(key).screen));
+  const screens = screensOf(data).filter((s) => inRound.has(s.key));
+  for (const screen of screens) {
+    const bare = data.round.find((key) => questions.get(key).screen === screen.key && !questions.get(key).options);
+    if (bare !== undefined) fail(`${bare} is about the screen ${screen.key} and has no options to show on its mock-up: give them, or leave its "screen" out`);
+    if (data.questions.filter((q) => isOnScreen(q, screen)).length < 2) fail(`only one question is about the screen ${screen.key}: a mock-up is for two or more, so ask it without one`);
+  }
   const asked = data.questions.filter(isAnswered);
   const { isOff } = treeOf(asked);
   const settled = asked.filter((q) => !isOff(q.key));
@@ -155,11 +206,17 @@ function askData(data, questions) {
     if (data.round.includes(key)) return 'now';
     return settled.includes(questions.get(key)) || questions.get(key).moot ? 'settled' : 'next';
   };
+  const drawingOf = (q) => {
+    if (data.round.includes(q.key)) return 'drawn';
+    if (settled.includes(q)) return null;
+    return isAnswered(q) || q.moot ? 'off' : 'open';
+  };
   return {
     state: 'ask',
     topic: data.topic,
     title: data.title,
-    round: data.round.map((key) => questions.get(key)).map((q) => ({ title: q.title, why: q.why ?? null, earlier: earlierOf(q), options: optionsOf(q, questions, stateOf), recommended: recommendedOf(q) - 1 })),
+    screens: screens.map((screen) => ({ key: screen.key, title: screen.title, mockup: mockupOf(screen, data, file), decisions: decisionsOf(screen, data, drawingOf) })),
+    round: data.round.map((key) => questions.get(key)).map((q) => ({ key: q.key, screen: q.screen ?? null, title: q.title, why: q.why ?? null, earlier: earlierOf(q), options: optionsOf(q, questions, stateOf), recommended: recommendedOf(q) - 1 })),
     settled: settled.map((q) => ({ title: q.title, answer: textOf(q, q.answer) })),
   };
 }
@@ -183,7 +240,7 @@ function treeOf(asked) {
   return { roots, isOff: (key) => nodes.get(key).off };
 }
 
-function doneData(data, questions) {
+function doneData(data, questions, file) {
   const asked = data.questions.filter(isAnswered);
   if (asked.length === 0) fail('nothing was decided: no question has an answer');
   for (const q of asked) if (isFromAnother(q) && !isAnswered(questions.get(q.from))) fail(`question ${q.key} comes from ${q.from}, which has no answer`);
@@ -195,15 +252,21 @@ function doneData(data, questions) {
   const left = data.questions.filter((q) => !isAnswered(q) && !q.moot && isDue(q)).map((q) => q.key);
   if (left.length) fail(`no answer for ${left.join(', ')}: ask it, or give "moot", why it needs no answer`);
   const shortOf = (q) => q.short ?? q.title;
+  const shown = screensOf(data).filter((s) => live.some((q) => isOnScreen(q, s)));
   const node = ({ q, off, kids }) => ({ short: shortOf(q), answer: textOf(q, q.answer), other: isOther(q), off, kids: kids.map(node) });
   return {
     state: 'done',
     topic: data.topic,
     title: data.title,
+    screens: shown.map((screen) => ({
+      title: screen.title,
+      mockup: mockupOf(screen, data, file),
+      decisions: decisionsOf(screen, data, (q) => (live.includes(q) ? null : 'off')),
+    })),
     count: live.length,
     tree: roots.map(node),
     built: live.filter((q) => typeof q.answer === 'number').flatMap((q) => (q.options[q.answer - 1].then ?? []).map((text) => ({ text, short: shortOf(q), other: isOther(q) }))),
-    answerOnly: live.filter((q) => typeof q.answer === 'string').length,
+    answerOnly: live.filter((q) => !shown.some((s) => s.key === q.screen) && (typeof q.answer === 'string' || !q.options[q.answer - 1].then?.length)).length,
     rows: data.questions.filter((q) => isAnswered(q) || q.moot).map((q) => ({
       title: q.title,
       answer: isAnswered(q) ? textOf(q, q.answer) : null,
@@ -218,12 +281,12 @@ function doneData(data, questions) {
   };
 }
 
-function fillPage(template, data) {
+function fillPage(data) {
   const filled = {
     __PAGE_TITLE__: `${data.topic}: ${data.state === 'ask' ? '정하는 중' : '정한 것'}`.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;'),
     __PAGE_DATA__: JSON.stringify(data).replaceAll('<', '\\u003c'),
   };
-  return template.replace(/__PAGE_(?:TITLE|DATA)__/g, (mark) => filled[mark]);
+  return TEMPLATE.replace(/__PAGE_(?:TITLE|DATA)__/g, (mark) => filled[mark]);
 }
 
 function pagePath(given) {
@@ -249,19 +312,30 @@ function savePage(path, html) {
   }
 }
 
-function run(argv) {
+async function checkOrStop(html) {
+  const { unchecked, problems, left } = await checkMockups(html);
+  if (unchecked) return `mock-up not checked: ${unchecked}\n`;
+  if (problems.length) fail(`the mock-up does not hold:\n${problems.join('\n')}${left ? `\n- and ${left} more` : ''}`);
+  return '';
+}
+
+async function run(argv) {
   const { command, page, file } = parse(argv);
   const path = pagePath(page);
   const data = readJson(file);
   const questions = checkData(data, file);
-  const html = fillPage(readFileSync(join(here, 'grilling-page.html'), 'utf8'), (command === 'ask' ? askData : doneData)(data, questions));
+  const shown = (command === 'done' ? doneData : askData)(data, questions, file);
+  if (command === 'check' && !shown.screens.length) fail('no question of this round is about a screen, so there is no mock-up to check');
+  const html = fillPage(shown);
+  const unchecked = shown.screens.length ? await checkOrStop(html) : '';
+  if (command === 'check') return unchecked || 'the mock-up holds in every combination\n';
   savePage(path, html);
-  return `page: ${path}\n`;
+  return `page: ${path}\n${unchecked}`;
 }
 
-function main() {
+async function main() {
   try {
-    process.stdout.write(run(process.argv.slice(2)));
+    process.stdout.write(await run(process.argv.slice(2)));
   } catch (err) {
     if (!(err instanceof Stop)) throw err;
     process.stderr.write(`grilling-page: ${err.message}\n`);
@@ -269,4 +343,4 @@ function main() {
   }
 }
 
-if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) main();
+if (process.argv[1] && realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1])) await main();
