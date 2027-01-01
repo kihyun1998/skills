@@ -267,7 +267,7 @@ whole. None of them edits.
 **After the proving agent (8), every finding goes into one numbered report**:
 those of the refactoring reviewer (4), the reviewer (5) and `lens` (6). Save it as
 `findings` (*Save each report*), and write its path on the run sheet; a `thegraph-herdr` worker, whose run sheet does
-not exist, writes it in its report file's `## Result`. The
+not exist, gives it with the rest of its report file's `## Result`, at the end. The
 numbers run once through the whole report, **one number for one defect**: where
 several reviews found the same one, its line names each, and it goes in the
 highest group any of them reaches, as `ask-it` counts several sightings of one
