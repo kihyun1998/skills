@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__PAGE_TITLE__</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101113);--ink:light-dark(#16181d,#eceef1);--dim:light-dark(#626874,#9ba1ac);--line:light-dark(#e8eaed,#272a2f);--soft:light-dark(#f5f6f8,#1a1c20);--blue:light-dark(#2a63e8,#6f9bff);--r:light-dark(#b4bac5,#565d6a)}
+*,::before,::after{box-sizing:border-box}
+*{min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Pretendard,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px}
+.pg{max-width:1160px;margin:auto;padding:0 32px 120px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding:36px 0 40px}
+h1{font-size:30px;letter-spacing:-.025em;line-height:1.3;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;color:var(--dim);font-size:16px}
+#theme{display:flex;flex:none;gap:2px;border:1px solid var(--line);border-radius:10px;padding:3px;margin-top:3px}
+#theme button{display:grid;place-items:center;width:34px;height:30px;border-radius:7px;color:var(--dim)}
+#theme button[aria-pressed=true]{background:var(--soft);color:var(--ink)}
+h2{font-size:18px;letter-spacing:-.01em;margin:0 0 14px}
+section{margin-bottom:56px}
+.q{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:72px;padding:28px 0;border-top:1px solid var(--line)}
+.q:last-child{border-bottom:1px solid var(--line)}
+.q h3{font-size:17px;font-weight:600;margin:0}
+.why,.was{margin:4px 0 0;color:var(--dim);font-size:14px}
+.ops{display:grid;gap:8px;margin-top:16px}
+.op{display:grid;grid-template-columns:16px 1fr auto;gap:10px;width:100%;border:1px solid var(--line);border-radius:10px;padding:11px 14px;background:var(--bg)}
+button.op:hover{background:var(--soft)}
+.op::before{content:"";width:16px;height:16px;border:1.5px solid var(--r);border-radius:50%;margin-top:3px}
+.op b{font-weight:600}
+.op span{color:var(--dim);font-size:14px;white-space:nowrap}
+.op[aria-pressed=true],.op.on{border-color:var(--blue)}
+.op[aria-pressed=true]::before,.op.on::before{border:5px solid var(--blue)}
+.then{display:flex;flex-direction:column;justify-content:center;gap:12px}
+.res{padding:2px 0 2px 12px}
+.nx{display:grid;grid-template-columns:16px 1fr;gap:10px;border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.nx svg{margin-top:3px}
+.nx small{display:block;color:var(--dim);font-size:13px}
+.nx b{font-weight:600}
+.w{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.w path{fill:none;stroke:var(--blue);stroke-width:1.5}
+#map>.w path{stroke:var(--r)}
+@keyframes in{from{opacity:0}}
+.new .then>*,.new .w{animation:in .22s ease-out}
+.row{border-top:1px solid var(--line)}
+.row:last-child{border-bottom:1px solid var(--line)}
+.row>button,.row>.fx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 12px;gap:24px;width:100%;padding:12px 4px;align-items:center}
+.row>button:hover{background:var(--soft)}
+.row .a{font-weight:600}
+.row .a small{display:block;font-weight:400;color:var(--dim);font-size:14px}
+.row .t{color:var(--dim)}
+.row .ch{color:var(--blue)}
+.row .off{text-decoration:line-through;color:var(--dim)}
+.cv{color:var(--dim);transition:transform .15s}
+[aria-expanded=true] .cv{transform:rotate(90deg)}
+.bd{padding:4px 0 20px}
+.bd .was{margin:0 4px 12px}
+.cmp{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:10px}
+.cmp .op{grid-template-columns:16px 1fr;align-content:start}
+.cmp ul{grid-column:2;margin:0;padding:0;list-style:none;color:var(--dim);font-size:14px;display:grid;gap:4px}
+.cmp b small{font-weight:400;color:var(--dim);font-size:13px;margin-left:6px}
+#map{position:relative}
+.nd{display:flex;align-items:center;width:max-content}
+.kids{display:flex;flex-direction:column;gap:10px;margin-left:36px}
+.cd{flex:none;border-radius:9px;padding:8px 12px;font-size:14px;line-height:1.4;width:230px;border:1px solid var(--line);background:var(--bg)}
+.cd small{display:block;color:var(--dim);font-size:13px}
+.cd b{display:block;font-weight:600}
+.cd.root{width:150px;background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cd.ch{border-color:var(--blue)}
+.cd.ch b{color:var(--blue)}
+.off>.cd{border-style:dashed;border-color:var(--r)}
+.off>.cd b{color:var(--dim);font-weight:400;text-decoration:line-through}
+.narrow>.w{display:none}
+.narrow .nd{display:block;width:auto}
+.narrow .kids{margin:8px 0 0 10px;padding-left:12px;border-left:1.5px solid var(--line);gap:8px}
+.narrow .cd{width:100%;max-width:420px}
+.plan{margin:0;padding:0;list-style:none}
+.plan li{padding:10px 4px;border-top:1px solid var(--line);display:flex;justify-content:space-between;gap:24px}
+.plan li:last-child{border-bottom:1px solid var(--line)}
+.plan .ch{color:var(--blue)}
+.plan span{color:var(--dim);font-size:14px;max-width:40%}
+.only{margin:12px 4px 0;color:var(--dim);font-size:14px}
+@media(max-width:860px){.pg{padding-inline:18px}.q{grid-template-columns:1fr;gap:16px}.q .w{display:none}.then{margin-left:10px;border-left:1.5px solid var(--blue);padding-left:14px}.res{padding-left:0}.row>button,.row>.fx{grid-template-columns:1fr 12px;gap:2px 12px}.row .a{grid-row:2}.plan li{display:block}.plan span{display:block;max-width:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="pg">
+<header><div><h1 id="t"></h1><p id="sum" aria-live="polite"></p></div><div id="theme" role="group" aria-label="화면 밝기"><button data-theme="light" aria-label="밝게" title="밝게"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg></button><button data-theme="dark" aria-label="어둡게" title="어둡게"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 9.6A5.9 5.9 0 0 1 6.4 2.5a5.9 5.9 0 1 0 7.1 7.1Z"/></svg></button></div></header>
+<main id="main"></main>
+</div>
+<script type="application/json" id="data">__PAGE_DATA__</script>
+<script>
+{
+const data = JSON.parse(document.getElementById('data').textContent);
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const mark = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="var(--dim)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M6.3 6.4a1.75 1.75 0 1 1 2.4 1.7c-.5.2-.7.5-.7 1M8 11.2v.1"/></svg>';
+const chevron = '<svg class="cv" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
+const wires = '<svg class="w" aria-hidden="true"></svg>';
+const OPENED = { next: '이어서 정할 것', now: '지금 함께 정할 것', settled: '이미 정한 것' };
+
+const was = (q) => q.earlier.map((e) => `<p class="was">전에는 ‘${esc(e.answer)}’로 정했습니다. ${esc(e.why)}</p>`).join('');
+
+const asked = data.state === 'ask' ? data.round : [];
+const chosen = asked.map((q) => q.recommended);
+const followsOf = (i) => {
+  const { then, opens } = asked[i].options[chosen[i]];
+  return then.map((t) => `<div class="res">${esc(t)}</div>`).join('') + opens.map((o) => `<div class="nx">${mark}<span><small>${OPENED[o.state]}</small><b>${esc(o.title)}</b></span></div>`).join('');
+};
+const question = (q, i) => {
+  const head = `<h3>${esc(q.title)}</h3>`;
+  if (!q.options) return `<div class="q"><div>${head}${q.why ? `<p class="why">${esc(q.why)}</p>` : ''}${was(q)}</div><p class="why">질문 창에서 정합니다</p></div>`;
+  return `<div class="q"><div>${head}<p class="why">${esc(q.why)}</p>${was(q)}<div class="ops" role="group" aria-label="${esc(q.title)}">${q.options.map((o, at) => `<button class="op" data-q="${i}" data-i="${at}" aria-pressed="${at === q.recommended}"><b>${esc(o.label)}</b>${at === q.recommended ? '<span>권함</span>' : ''}</button>`).join('')}</div></div><div class="then">${followsOf(i)}</div>${wires}</div>`;
+};
+const countAsked = () => {
+  const later = new Set(asked.flatMap((q, i) => (q.options?.[chosen[i]].opens ?? []).filter((o) => o.state === 'next').map((o) => o.key))).size;
+  $('#sum').textContent = `지금 정할 것 ${asked.length}개, 이대로 고르면 이어서 정할 것 ${later ? `${later}개` : '없음'}`;
+};
+const drawAsk = () => {
+  const settled = data.settled.map((s) => `<div class="row"><div class="fx"><span class="t">${esc(s.title)}</span><span class="a">${esc(s.answer)}</span></div></div>`).join('');
+  $('#main').innerHTML = `<section>${asked.map(question).join('')}</section>${settled && `<section><h2>이미 정한 것</h2>${settled}</section>`}`;
+  countAsked();
+};
+const choose = (button) => {
+  const q = Number(button.dataset.q);
+  const box = button.closest('.q');
+  chosen[q] = Number(button.dataset.i);
+  box.querySelectorAll('.op').forEach((b) => b.setAttribute('aria-pressed', b === button));
+  box.querySelector('.then').innerHTML = followsOf(q);
+  box.classList.remove('new');
+  void box.offsetWidth;
+  box.classList.add('new');
+  countAsked();
+  drawWires();
+};
+
+const tree = (n) => `<div class="nd ${n.off ? 'off' : ''}"><div class="cd ${n.other && !n.off ? 'ch' : ''}"><small>${esc(n.short)}</small><b>${esc(n.answer)}</b></div>${kidsOf(n.kids)}</div>`;
+const kidsOf = (kids) => (kids.length ? `<div class="kids">${kids.map(tree).join('')}</div>` : '');
+const option = (o, i, r) => `<div class="op ${i === r.chosen ? 'on' : ''}"><b>${esc(o.label)}${i === r.chosen ? ' <small>고름</small>' : ''}${i === r.recommended ? ' <small>권함</small>' : ''}</b><ul>${o.then.map((t) => `<li>${esc(t)}</li>`).join('')}${o.opens.map((n) => `<li>이어지는 질문: ${esc(n.title)}</li>`).join('')}</ul></div>`;
+const opensUp = (r) => Boolean(r.options || r.earlier.length);
+const row = (r, i) => {
+  const answer = r.answer === null ? '' : `<span class="${r.off ? 'off' : r.other ? 'ch' : ''}">${esc(r.answer)}</span>`;
+  const line = `<span class="t">${esc(r.title)}</span><span class="a">${answer}${r.off ? `<small>필요 없음${r.moot ? ` ${esc(r.moot)}` : ''}</small>` : ''}</span>`;
+  if (!opensUp(r)) return `<div class="row"><div class="fx">${line}</div></div>`;
+  return `<div class="row"><button data-row="${i}" aria-expanded="false">${line}${chevron}</button><div class="bd" hidden>${was(r)}${r.options ? `<div class="cmp">${r.options.map((o, at) => option(o, at, r)).join('')}</div>` : ''}</div></div>`;
+};
+const toggle = (button) => {
+  const isOpen = button.getAttribute('aria-expanded') !== 'true';
+  button.setAttribute('aria-expanded', isOpen);
+  button.nextElementSibling.hidden = !isOpen;
+};
+const drawDone = () => {
+  $('#sum').textContent = `${data.count}개를 정했습니다. 남은 질문은 없습니다.`;
+  const only = data.answerOnly ? `<p class="only">직접 적은 답과 결과를 미리 적지 않은 결정 ${data.answerOnly}개는 아래 ‘정한 것’에만 있습니다.</p>` : '';
+  const built = data.built.map((b) => `<li><div class="${b.other ? 'ch' : ''}">${esc(b.text)}</div><span>${esc(b.short)}</span></li>`).join('');
+  $('#main').innerHTML = `<section><h2>결정이 이어진 길</h2><div id="map">${wires}<div class="nd"><div class="cd root"><b>${esc(data.topic)}</b></div>${kidsOf(data.tree)}</div></div></section>
+  ${(built || only) && `<section><h2>이렇게 만듭니다</h2>${built && `<ul class="plan">${built}</ul>`}${only}</section>`}
+  <section><h2>정한 것</h2>${data.rows.map(row).join('')}</section>`;
+  const first = $('.row>button');
+  if (first) toggle(first);
+};
+
+const curve = (a, b) => {
+  const turn = (a.x + b.x) / 2;
+  const dy = b.y - a.y;
+  const bend = Math.min(8, Math.abs(dy) / 2);
+  const s = Math.sign(dy);
+  return Math.abs(dy) < 4 ? `M${a.x} ${a.y}L${b.x} ${b.y}` : `M${a.x} ${a.y}H${turn - bend}Q${turn} ${a.y} ${turn} ${a.y + s * bend}V${b.y - s * bend}Q${turn} ${b.y} ${turn + bend} ${b.y}H${b.x}`;
+};
+const wire = (svg, from, tos) => {
+  const box = svg.getBoundingClientRect();
+  const at = (el, side) => { const r = el.getBoundingClientRect(); return { x: r[side] - box.left, y: r.top - box.top + r.height / 2 }; };
+  return tos.map((to) => `<path d="${curve(at(from, 'right'), at(to, 'left'))}"/>`).join('');
+};
+const drawWires = () => {
+  document.querySelectorAll('.q > .w').forEach((svg) => {
+    const q = svg.parentElement;
+    svg.innerHTML = wire(svg, q.querySelector('.op[aria-pressed=true]'), [...q.querySelector('.then').children]);
+  });
+  const map = $('#map');
+  if (!map) return;
+  map.classList.remove('narrow');
+  map.classList.toggle('narrow', map.querySelector('.nd').getBoundingClientRect().width > map.clientWidth);
+  map.querySelector('.w').innerHTML = [...map.querySelectorAll('.kids')].map((kids) => wire(map.querySelector('.w'), kids.previousElementSibling, [...kids.children].map((n) => n.firstElementChild))).join('');
+};
+
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+let pressedTheme = null;
+const markTheme = () => {
+  const inForce = pressedTheme ?? (systemDark.matches ? 'dark' : 'light');
+  document.querySelectorAll('#theme button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.theme === inForce));
+};
+systemDark.addEventListener('change', markTheme);
+document.addEventListener('click', (e) => {
+  const button = e.target.closest('button');
+  if (!button) return;
+  const { theme, q, row } = button.dataset;
+  if (theme) {
+    pressedTheme = theme;
+    document.documentElement.style.colorScheme = theme;
+    markTheme();
+  } else if (q) choose(button);
+  else if (row) toggle(button);
+});
+
+markTheme();
+$('#t').textContent = data.title;
+if (data.state === 'ask') drawAsk();
+else drawDone();
+drawWires();
+addEventListener('resize', drawWires);
+}
+</script>
+</body>
+</html>

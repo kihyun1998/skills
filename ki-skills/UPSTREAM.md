@@ -65,7 +65,8 @@ names its file with the reason. The kinds: `— beyond names`, changed by hand;
 ``— kept at `<commit>```, an upstream change not taken, the file held at that
 commit apart from names (a file upstream deleted and kept here is kept at the
 last commit it existed at); `— not taken`, a file upstream added and this copy
-leaves out. A skill upstream deleted and kept whole has its table row end in
+leaves out; `— added here`, a file of this repository's own that upstream does not
+have. A skill upstream deleted and kept whole has its table row end in
 `` at `<commit>` ``. A path named only in the prose marks nothing, and a file
 identical to upstream is not listed.
 
@@ -74,6 +75,12 @@ identical to upstream is not listed.
 - `ki-pr/SKILL.md`
 - `ki-to-spec/SKILL.md` — beyond names
 - `ki-grilling/SKILL.md` — beyond names
+- `ki-grilling/PAGE.md` — added here
+- `ki-grilling/scripts/grilling-page.mjs` — added here
+- `ki-grilling/scripts/grilling-page.html` — added here
+- `ki-grilling/scripts/grilling-page.test.mjs` — added here
+- `ki-grilling/scripts/grilling-page.browser.test.mjs` — added here
+- `ki-grilling/scripts/grilling-page.example.mjs` — added here
 - `ki-domain-modeling/SKILL.md`
 - `ki-domain-modeling/ADR-FORMAT.md` — kept at `abeeaf9`
 - `ki-prototype/SKILL.md`
@@ -155,6 +162,22 @@ no look first and no stated ground. Why: a question went out with a recommendati
 that rested on nothing, and what it should have said was looked up only after the
 maintainer asked back; researching every question would delay the first round for those
 nothing found could move.
+
+`ki-grilling/SKILL.md` also makes a page for a question whose options open different
+further questions, and a finished one at the end of a session that made one
+(kihyun1998/skills#252). `ki-grilling/PAGE.md` holds its commands and the form of its
+data, `ki-grilling/scripts/grilling-page.mjs` puts the data into
+`ki-grilling/scripts/grilling-page.html`, and
+`ki-grilling/scripts/grilling-page.test.mjs`,
+`ki-grilling/scripts/grilling-page.browser.test.mjs` and
+`ki-grilling/scripts/grilling-page.example.mjs` test it. Upstream asks in text alone.
+Why: an option said in one line what it means, and nothing showed what followed from
+it or kept what was decided
+([ADR-0110](../docs/adr/0110-a-grilling-session-shows-what-follows-from-each-option.md)).
+
+`ki-wayfinder/SKILL.md` points to `PAGE.md` for that page, which stays off the issue, where upstream links every
+asset a ticket made (kihyun1998/skills#252). Why: it is a local file that can hold a
+private project's details.
 
 `ki-wayfinder/SKILL.md` leaves a question that needs knowledge from outside the
 working directory to a `research` ticket while it charts the map

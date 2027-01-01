@@ -29,6 +29,8 @@ Put a round through the question tool where the harness has one. Where it has no
 ➡️ <your recommended answer, and what it rests on>
 ```
 
+Before you put a round, compare the options of each question by the further questions they open. Where a question's options open **different further questions**, read [PAGE.md](PAGE.md) and make the round's page first: it shows the user where each option leads. Options that differ only in what gets built are no reason for one, and a round with no such question is put straight away.
+
 Word each question so "yes" accepts your recommended answer.
 
 Say with each recommendation what it rests on: code, a document, a measurement (name which), or taste. One that leans on a fact you have not looked for marks an informed question: hold it back and research it.
@@ -37,4 +39,4 @@ Each round the user answers reshapes the tree: settled decisions push the fronti
 
 Finding _facts_ is your job: don't ask the user for anything you could look up yourself. When a fact or informed question on the frontier needs one, dispatch a sub-agent with a fresh context window to find it and name its source: in the environment (filesystem, tools, etc.), and, where the question is about something outside it, in documentation, prior art and the web. Where a finding contradicts an answer the user already gave, put that question again with the finding. The _decisions_ are the user's: put each to them and wait. How to carry a decision out is not one of them where the work itself can settle it, by trying, measuring or reading the code: leave it to the run, and say so.
 
-The session is done when the frontier is empty: every branch of the design tree visited, every fact looked up, nothing left silently assumed. Do not act on it until the user confirms you have reached a shared understanding.
+The session is done when the frontier is empty: every branch of the design tree visited, every fact looked up, nothing left silently assumed. Where the session made a page, make the finished one now (PAGE.md, *At the end*). Do not act on it until the user confirms you have reached a shared understanding.

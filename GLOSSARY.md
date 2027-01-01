@@ -197,6 +197,13 @@ what followed from it. A script makes it from the **Run record**, and it outlive
 the run (ADR-0107).
 _Avoid_: closing report (the text a run ends with), dashboard
 
+**Grilling page** (ki-grilling):
+The one HTML file of a grilling session that had a question whose options open
+different further questions: while asking, what follows from each option; at the
+end, what was decided and how the decisions connect. It is kept beside the **Run
+pages** and never published (ADR-0110).
+_Avoid_: run page (a `thegraph` run's), prototype (`ki-prototype`'s)
+
 **Run agreement** (thegraph):
 The person's one answer at the confirm stop that settles four things for the
 whole run: push and close, review findings left unfixed, problems outside the

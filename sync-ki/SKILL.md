@@ -30,10 +30,11 @@ remove it in step 7 whatever happens in between.
 `sync-ki.mjs check --upstream <clone>` compares every copy with the base: each
 file is `same`, `names` (differs only where a name is turned to its `ki-`
 name), `beyond`, `kept` (equal to its commit apart from names), `not taken`
-(missing here), or `unrecorded`, by the kinds UPSTREAM.md's "Changes from
-upstream" defines. A marked file no paragraph after the list names, a listed
-file neither upstream nor here, and a listed file identical to upstream are
-`unrecorded`.
+(missing here), `added here` (this repository's own, not upstream), or
+`unrecorded`, by the kinds UPSTREAM.md's "Changes from upstream" defines. A
+marked file no paragraph after the list names, a listed file neither upstream
+nor here, a listed file identical to upstream, and one marked `added here` that
+upstream has too are `unrecorded`.
 
 On `STOP` (exit 1), sync nothing: tell the person each unrecorded difference,
 since recording or undoing it is theirs, remove the clone and end. Each
@@ -60,7 +61,9 @@ commit per file: **take**, **skip**, or **take in part**.
   edit rewrites or removes what UPSTREAM.md records as changed here, it is put
   to the person. A change to a file marked `kept at` is always a `CONFLICT`
   and put to the person; a change to one marked `not taken` is `reported
-  only`, and nothing is decided for it.
+  only`, and nothing is decided for it. A file upstream adds under the name of
+  one marked `added here` is a `CONFLICT` and put to the person: rename ours, or
+  take theirs in its place.
 - **Names turned in the lines a change adds** are listed under it. Each one
   that is a skill name stays turned; one that is a ticket label, an example or
   a plain word, as in "Left as upstream, on purpose", is turned back in step 5.

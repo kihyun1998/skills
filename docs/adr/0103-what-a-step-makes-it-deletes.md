@@ -3,6 +3,8 @@
 > **Extended by [ADR-0107](0107-a-run-leaves-one-page-of-what-was-decided.md).**
 > A run's page is the one thing a run leaves on purpose: it is kept at the run's
 > end, and `clean-it` lists the pages and deletes those the person agrees to.
+> [ADR-0110](0110-a-grilling-session-shows-what-follows-from-each-option.md) has a
+> `ki-grilling` session's page kept beside them in the same way.
 
 > **Amended 2026-11-23 for #136, and that amendment reversed 2026-11-23 by
 > #142: there is no shared build folder.** #136 moved the one build folder per

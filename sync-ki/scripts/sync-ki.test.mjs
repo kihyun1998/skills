@@ -372,6 +372,44 @@ test('a marked bullet whose file is neither upstream nor here stops check', () =
   assert.match(r.stdout, /ki-beta\/GONE\.md: unrecorded \(listed, but neither upstream nor here\)/);
 });
 
+test('a file this repository added to a copy passes check where the record marks it added here and says why, and stops it where the record does not', () => {
+  const f = fixture();
+  const added = '- \x60ki-beta/scripts/page.mjs\x60 — added here';
+  const why = '\x60ki-beta/scripts/page.mjs\x60 makes a page. Why: a reason.\n\n';
+  put(f.repo, { 'ki-skills/UPSTREAM.md': RECORD(f.base.slice(0, 7), why, [added]), 'ki-skills/ki-beta/scripts/page.mjs': 'page();\n' });
+  const dir = cloned(f);
+  const recorded = run('check', '--upstream', dir, '--repo', f.repo);
+  assert.equal(recorded.status, 0, recorded.stdout + recorded.stderr);
+  assert.match(recorded.stdout, /ki-beta\/scripts\/page\.mjs: added here\n/);
+  put(f.repo, { 'ki-skills/ki-beta/scripts/more.mjs': 'more();\n' });
+  const beside = run('check', '--upstream', dir, '--repo', f.repo);
+  assert.equal(beside.status, 1, beside.stdout + beside.stderr);
+  assert.match(beside.stdout, /ki-beta\/scripts\/more\.mjs: unrecorded \(here only, not upstream\)/);
+  assert.match(beside.stdout, /ki-beta\/scripts\/page\.mjs: added here\n/);
+  put(f.repo, { 'ki-skills/UPSTREAM.md': RECORD(f.base.slice(0, 7), '', [added]), 'ki-skills/ki-beta/scripts/more.mjs': null });
+  const noReason = run('check', '--upstream', dir, '--repo', f.repo);
+  assert.equal(noReason.status, 1);
+  assert.match(noReason.stdout, /ki-beta\/scripts\/page\.mjs: unrecorded \(marked added here, but no paragraph after the list names it\)/);
+});
+
+test('a file marked added here that upstream has too stops check, and an upstream file of that name is a conflict that leaves ours as it is', () => {
+  const f = fixture();
+  put(f.repo, {
+    'ki-skills/UPSTREAM.md': RECORD(f.base.slice(0, 7), '\x60ki-beta/PAGE.md\x60 is ours. Why: a reason.\n\n', ['- \x60ki-beta/PAGE.md\x60 — added here']),
+    'ki-skills/ki-beta/PAGE.md': 'Ours.\n',
+  });
+  put(f.up, { 'skills/eng/beta/PAGE.md': 'Theirs.\n' });
+  commit(f.up, 'beta: a page');
+  const dir = cloned(f);
+  const r = run('apply', '--upstream', dir, '--repo', f.repo);
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /ki-beta\/PAGE\.md \(added\): CONFLICT, not written: a file of that name already exists here/);
+  assert.equal(read(f, 'ki-beta/PAGE.md'), 'Ours.\n');
+  const after_ = run('check', '--upstream', dir, '--repo', f.repo);
+  assert.equal(after_.status, 1);
+  assert.match(after_.stdout, /ki-beta\/PAGE\.md: unrecorded \(marked added here, but upstream has it too\)/);
+});
+
 test('an unknown kind at the end of a bullet stops the read', () => {
   assert.throws(() => readRecord(RECORD('abc1234', '', ['- \x60ki-beta/NOTES.md\x60 — kept'])), /ki-beta\/NOTES\.md.*kept/);
 });

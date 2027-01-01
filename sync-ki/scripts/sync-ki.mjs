@@ -34,9 +34,9 @@ export function readRecord(text) {
     const kept = kind && /^kept at \x60([0-9a-f]{7,40})\x60$/.exec(kind);
     if (kind === undefined) marks.set(m[1], { kind: 'names' });
     else if (kind === 'beyond names') marks.set(m[1], { kind: 'beyond' });
-    else if (kind === 'not taken') marks.set(m[1], { kind: 'not taken' });
+    else if (kind === 'not taken' || kind === 'added here') marks.set(m[1], { kind });
     else if (kept) marks.set(m[1], { kind: 'kept', at: kept[1] });
-    else throw new Error('UPSTREAM.md lists ' + m[1] + ' as "' + kind + '", which is not a kind: end the bullet with nothing, "— beyond names", "— kept at \x60<commit>\x60" or "— not taken"');
+    else throw new Error('UPSTREAM.md lists ' + m[1] + ' as "' + kind + '", which is not a kind: end the bullet with nothing, "— beyond names", "— kept at \x60<commit>\x60", "— not taken" or "— added here"');
   });
   const after = lines.slice(lastItem + 1).join('\n');
   const left = after.indexOf('Left as upstream, on purpose');
@@ -156,7 +156,7 @@ function walk(dir) {
     .sort();
 }
 
-const KIND = { beyond: 'beyond names', kept: 'kept at', 'not taken': 'not taken' };
+const KIND = { beyond: 'beyond names', kept: 'kept at', 'not taken': 'not taken', 'added here': 'added here' };
 
 export function check(repo, up, ref) {
   const record = readRecord(readFileSync(join(repo, RECORD), 'utf8'));
@@ -193,6 +193,11 @@ export function check(repo, up, ref) {
       if (kind === 'not taken') {
         if (isHere) rows.push({ name, state: 'unrecorded', why: 'marked not taken, but it is here' });
         else rows.push({ name, state: 'not taken' });
+        continue;
+      }
+      if (kind === 'added here') {
+        if (isUp) rows.push({ name, state: 'unrecorded', why: 'marked added here, but upstream has it too' });
+        else rows.push({ name, state: 'added here' });
         continue;
       }
       if (!isUp) { rows.push({ name, state: 'unrecorded', why: kind === 'kept' ? 'here, but not upstream at ' + mark.at : 'here only, not upstream' }); continue; }
