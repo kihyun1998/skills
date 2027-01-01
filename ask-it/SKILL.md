@@ -80,8 +80,8 @@ this section replaces the question the others put:
 1. **Fix each small one**, from `check-it`'s groups 2 and 3 and from the problems
    carried from outside the scope: through `make-it`, rechecked by `check-it` for
    1 to 3 only, each in its own commit. A fix that turns out not to be small, or
-   fails the same way three times, is taken out of the tree and its finding
-   joins the next step.
+   whose repairs stop (`check-it`'s *When repairs stop*), is taken out of the tree
+   and its finding joins the next step, with what each fix was based on.
 2. **File every other one in one issue**, a decision included, each with its
    five things and its *why not now*.
    - Each is still searched for first (*Before opening anything*). One an open

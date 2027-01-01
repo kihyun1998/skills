@@ -9,7 +9,8 @@ script, from Claude Code too), and on 2026-12-15 (one reviewer in place of the
 spec and rules, bug and security reviewers and `comment-it`, and no decision
 model), on 2026-12-22 (Claude models named by alias), on 2026-12-23 for #241
 (fewer reviews without risk, fixes made unasked, the suite agreed up front),
-and on 2026-12-25 (from Claude Code the reviewer runs on Claude). The file
+on 2026-12-25 (from Claude Code the reviewer runs on Claude), and on 2027-01-01
+for #249 (repairs stop sooner where nothing new is learnt). The file
 keeps its name, from when the reviews were picked per change, so links to it
 hold.
 The amendment history is in git:
@@ -20,8 +21,9 @@ The measurements, trials and cost tables it held are in
 [ADR-0066](0066-there-are-no-gates.md),
 [ADR-0090](0090-four-delegates-retire-into-their-callers.md),
 [ADR-0091](0091-lens-runs-in-a-fresh-agent.md),
-[ADR-0095](0095-check-it-reviews-in-a-fresh-agent.md) and
-[ADR-0098](0098-thegraph-herdr-runs-one-worker-terminal-per-issue.md) in the
+[ADR-0095](0095-check-it-reviews-in-a-fresh-agent.md),
+[ADR-0098](0098-thegraph-herdr-runs-one-worker-terminal-per-issue.md) and
+[ADR-0108](0108-an-auto-run-asks-only-at-its-start-and-end.md) in the
 parts their banners name.
 
 > **Amended by [ADR-0106](0106-the-confirm-stop-takes-the-run-agreement.md).** The findings
@@ -30,8 +32,8 @@ parts their banners name.
 > otherwise filed in one issue.
 
 > **Amended by [ADR-0108](0108-an-auto-run-asks-only-at-its-start-and-end.md).** In a run started with `auto`,
-> a review whose tree changed runs once more unasked, and the same failure after three
-> fixes does not wait for a person.
+> a review whose tree changed runs once more unasked, and repairs that stopped do not
+> wait for a person.
 
 The live rule is in [`check-it`](../../check-it/SKILL.md); this record says what
 was decided, on what, and what would reopen it.
@@ -180,6 +182,12 @@ was decided, on what, and what would reopen it.
   repository's `docs/agents/refactoring.md` settles against, is not (#149,
   #150). The rest is one list at `ask-it`, fixed or filed by number, and no
   answer there fixes nothing.
+- **Repairs stop at the third fix, or sooner where nothing new is learnt about
+  the cause** (#249, 2027-01-01). Before a second or third fix for the same
+  failure, what is newly known about its cause is written down with what it
+  rests on; where there is nothing and looking finds nothing, repairs stop as
+  they do after the third. What each fix was based on goes in the result and in
+  the next worker's brief. What follows the stop did not change.
 - **The verify check is part of check (1), not a review** (#102, #105): where a
   project's verify skill covers a file the diff touches, its check runs unasked.
 - **The briefs are files, and the fixed steps a script** (#114). Each brief is a
@@ -299,6 +307,13 @@ maintainer was shown:
   back to, so it is reported as not run. The ground above for not retesting
   `high`, that this row runs only where Codex fails, no longer holds for the
   reviewer.
+- **For stopping repairs sooner** (#249, 2027-01-01): the maintainer asked
+  whether the three-fix limit wastes time. The number has stood since the first
+  public import with no reason given, and no case of it being reached was found
+  in the 151 sessions on one Mac that mention `thegraph`, searched by phrase, so
+  a case worded differently would be missed. Lowering it would also stop work
+  close to done; a fix made with no new understanding of the cause is the part
+  that is wasted. What the earlier stop saves is not measured.
 - **For the runner** (#141): one trial of the bug prompt on `codex exec`
   (codex-cli 0.171.0, 2026-11-23, on the issue's decision comment): 60 s,
   136,205 input tokens (95,104 cached), 1,994 output, no bug reported; writes

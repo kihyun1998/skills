@@ -118,7 +118,7 @@ the choice.
 | it needs what the agreement does not hold: a server, machine or stand-in it does not name, the test suite or a lane not agreed, another run's commits in a push, another session's files, a line in a guidance file or the refactoring standard, a check to build, a tracker write no value covers | not done, and left for the end. The issue goes on where it can finish without it, and is left out where it cannot |
 | it changes the agreed scope or direction, or is hard to undo: deleting what cannot be restored, a deploy, a public name, a new screen nobody agreed | not done, even where the evidence favours it. The issue is left out |
 | something holds the run up: a prompt, a file, a conflict, a changed issue | *What holds the run up*, below |
-| the work failed: `stuck`, an exit, the same failure after three fixes | *Left out*, below |
+| the work failed: `stuck`, an exit, repairs that stopped ([`check-it`](../check-it/SKILL.md)'s *When repairs stop*) | *Left out*, below |
 | anything else: a worker's `question`, a finding that needs a decision, two ways to read a detail, a seam, a look | *Settle it*, below |
 
 ### Settle it
@@ -166,12 +166,12 @@ back to `make-it`.
 **Two things leave an issue out: a change it needs that *When something would be
 asked* rules out, and work that failed with no attempt left.**
 
-In `thegraph-herdr` a worker whose work failed, the same failure after three fixes
-included, gets the next attempt the agreement holds, in place of the `stuck` row's options:
-end it, do 1 and 2 below, and start the new worker, its brief carrying what the first
-tried, why it fell short and the stash's name. Where the agreement holds no further
-attempt, the issue is left out. In `/thegraph`, which has no other worker to give it
-to, the same failure after three fixes leaves the issue out at once.
+In `thegraph-herdr` a worker whose work failed, repairs that stopped included, gets the
+next attempt the agreement holds, in place of the `stuck` row's options: end it, do 1
+and 2 below, and start the new worker, its brief carrying what the first tried, what
+each fix was based on, why it fell short and the stash's name. Where the agreement holds
+no further attempt, the issue is left out. In `/thegraph`, which has no other worker to give it
+to, repairs that stopped leave the issue out at once.
 
 1. Put back each original under the run folder's `mutated/`, as `make-it` says.
 2. Set the issue's uncommitted files aside, so the next one starts on a clean tree.
@@ -184,8 +184,8 @@ to, the same failure after three fixes leaves the issue out at once.
    claims its files. The stash stays until the person decides.
 3. Write `stopped: <reason>` on its `## Children` line, and the same, as `stopped: waits
    on <issue>`, on each child the tracker says it blocks.
-4. Record it with `items` in the group `open`: what was tried, what failed, the stash's
-   name, and the person's options.
+4. Record it with `items` in the group `open`: what was tried, what each fix was based
+   on, what failed, the stash's name, and the person's options.
 5. Go on with the next child that is not left out. Its tracker issue stays open.
 
 ## The end

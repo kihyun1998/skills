@@ -94,9 +94,8 @@ about them. The rest of the list still runs, and the result reports
 every test as not run, by the person's word.
 
 A benchmark has no pass or fail of its own, so it is read through (7). Never move a threshold, narrow a scope or bypass a hook to turn
-one green, and report a check not run, with why. **The same
-failure surviving three fixes stops the repairs** and goes to a person as a
-design question. **Where a verify skill covers a file the diff touches, its
+one green, and report a check not run, with why. A failure that comes back
+after a fix goes by *When repairs stop*, below. **Where a verify skill covers a file the diff touches, its
 check is on the list**, run without being asked: where the repository has a
 `.claude/skills/` or `.agents/skills/` folder, read [verify.md](verify.md), which says how it is
 found, run and read.
@@ -342,7 +341,7 @@ what wrote them where this session knows, and what the review cost. On a yes,
 no answer, its findings stand and the result names it as run on a tree that
 changed. In a `thegraph-herdr` worker the question goes through the conductor;
 anywhere else it is asked directly, as `thegraph`'s *What holds everywhere* says. In an
-auto run nobody is asked, here or where three fixes leave the same failure:
+auto run nobody is asked, here or where repairs stop (*When repairs stop*):
 [`thegraph`'s auto.md](../thegraph/auto.md) says what the run does.
 
 ### Where the files landed
@@ -685,13 +684,33 @@ reported as not run**, with what the script said, and it is never a pass.
 | a red check, or a red the baseline does not produce (1 to 3) | back to `make-it` |
 | a slowdown (7) measured against something to compare it with, that this change introduced | back to `make-it` |
 | a review's finding of a real defect **this change introduced** | the report's group 1; back to `make-it` without asking, unless its fix edits a file outside the diff (*One report*). Re-read only if the fix **opened a surface the pass did not walk** — otherwise it is covered by that pass's own claim, and say which of the two it was |
-| the same failure surviving three fixes | **a person**, as a design question, not a fourth repair |
+| the same failure again after a fix | *When repairs stop*, below |
 | a defect this change **revealed or did not touch** | **not fixed here.** The report's group 2, with the measurement |
 | a patch standing in for a deeper fix | **not fixed here.** Where it belongs, then a person |
 
 **Fixing somebody else's defect inside this ticket puts it on a budget sized for
 this change's own repairs.** Three attempts later the ticket is over, the defect
 is half-fixed, and nobody planned either.
+
+### When repairs stop
+
+**Repairs of one failure stop when it survives the third fix, or sooner, where
+nothing new can be learnt about its cause.** They then go to **a person**, as a
+design question, not another repair; in an auto run,
+[`thegraph`'s auto.md](../thegraph/auto.md) says what happens instead.
+
+**Before a second or third fix for the same failure, write down what is now known
+about its cause that was not known at the last fix, and what that rests on**: a
+measurement, a log line, a passage of the code or a document. That the last fix
+did not work is not enough by itself. Where there is nothing new, look for it
+before changing anything. Where looking finds nothing either, repairs stop there.
+
+**Keep a line for each fix as it is made, the first included: what it changed and
+what it was based on.** The lines go on the run sheet under `check-it`, in a
+`thegraph-herdr` worker's report file under `## Fixes`, and in the chat where
+there is neither. The result gives them for every failure that needed a second
+fix or where repairs stopped, with what was looked at last where looking found
+nothing, so that the next attempt does not repeat a fix.
 
 ## What this does not do
 

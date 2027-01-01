@@ -5,6 +5,11 @@
 > taken in the same call. The workers' permission mode is no longer asked or recommended,
 > and the conductor's model is not weighed.
 
+> **Amended by [ADR-0102](0102-check-it-reviews-are-a-catalog-chosen-per-change.md)**
+> (kihyun1998/skills#249). Where this record says the same failure after three fixes, it
+> now holds for repairs that stopped sooner too, because nothing new was learnt about the
+> cause.
+
 **Status:** accepted. Implements kihyun1998/skills#245. Amends
 [ADR-0088](0088-thegraph-takes-a-cluster.md),
 [ADR-0089](0089-ask-it-absorbs-envelope-and-byartifact.md),
