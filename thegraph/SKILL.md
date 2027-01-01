@@ -48,6 +48,12 @@ commits: <the short hash of each commit no `## Children` line names, as it lands
 ## New files
 - <the path of each file to be made or moved, before it is>
 
+## Answers
+- agreement, push and close: <the value agreed at the confirm stop, or "ask">
+- agreement, review findings left unfixed: <the same>
+- agreement, problems outside the scope: <the same>
+- agreement, servers and other machines: <each, and what for, or "none", or "ask">
+
 ## Carried
 - <anything worth a person's attention, not acted on>
 ```
@@ -125,11 +131,12 @@ the person first, with their size, as those rules say: they are the one record
 of why that review did not run.
 
 **Delete it when the run ends, after the last person has seen what it carried:**
-once `ask-it` has put the carried items in front of them, or once `check-it` is
+once `ask-it` has put the carried items in front of them, or reported what it
+did with them under the run's agreement, or once `check-it` is
 done with nothing carried for a run that commits nothing, or at the confirm stop for a change that ends there, or
 once the maintainer has decided an open decision, or at the start check's
 *stop*. A run that commits, which it does after `check-it`, keeps its sheet for
-`ask-it`'s push question even with nothing carried, since that question reads
+`ask-it`'s push even with nothing carried, since the push is held against
 its `commits` line. A `.design/` folder beside it
 (`design-it`'s brief and variants) goes with it, once `ask-it` has kept what the
 person chose to keep.
@@ -321,8 +328,8 @@ A cluster run is the same order once per child, in one session:
   last one.
 - **The anchor gets the result**, written back the way `ask-it` writes back to
   an anchor: the root confirmed or falsified, what was measured, and what is
-  still open. Whether to close it is asked then. `ki-to-tickets` never closes it,
-  and nothing else will. A local folder has no anchor file, so there the result
+  still open. Whether to close it is asked then, unless the run's agreement
+  names it. `ki-to-tickets` never closes it, and nothing else will. A local folder has no anchor file, so there the result
   goes in the closing report, and each child is closed by its own `Status:` line
   in its local commit.
 
@@ -366,6 +373,32 @@ for it, or that it gives none. One answer covers the whole run, and nothing
 asks again later; in a cluster the suite then runs once for each child on a
 code route, and the question says so.
 
+**On a prose or code route, the run's agreement is put here too**, in the same
+call as the reading: **one question** that settles four things for the whole
+run. The question's own text shows the four recommended values, filled in, since
+the person may see nothing else. Its options are *as shown*, recommended because
+each value otherwise comes back as a question once the work is done, and *ask
+me each time*; a typed answer changes only the values it names.
+
+| `agreement, …` | The recommended value |
+|---|---|
+| push and close | once every completion condition is met, push `<branch>` to `<remote>` and close each issue, named, a cluster's anchor included |
+| review findings left unfixed | each **small** one fixed in its own commit, every other one in one issue in `<tracker>` |
+| problems outside the scope | by the same rule, in the same issue |
+| servers and other machines | each one the reading shows a need for, and what the run does there; *none* where it shows none. The tracker and the git remote are not among them |
+
+**Small** is all three: the cause is known, the fix needs no decision, and it
+changes no public name and no behaviour outside the issue. A finding that needs
+a decision is an *other one*: it goes into the issue.
+
+Each value goes on its own line under the run sheet's `## Answers`, `ask` for
+one the person declined, and the line is rewritten where they change it later.
+**Every later step reads those lines before it asks.** What a line covers is
+done and reported, not asked. What no line covers is asked, a server, a machine
+or a use the line does not name among it, and so is everything where the line
+reads `ask` or is missing. `ask-it`'s *Under the run's agreement* carries out
+the first three.
+
 **At the same stop, write the issue's text for `check-it`**: the issue's body
 and its decision comments as the tracker holds them, or an issue file whole,
 at the path `check-it`'s script prints for `name issue --sheet <run sheet>`
@@ -376,8 +409,8 @@ can reach the tracker (`check-it`'s *Briefing the fresh agents*). **An image
 path with a line on what it shows goes at the end of that text, so a worker and a
 review can open it too.
 
-**This is not `ask-it`.** That one comes at the end and asks what to *file*; this
-one asks whether the reading is right, before anything has run.
+**This is not `ask-it`.** That one comes at the end, over what the run carried;
+this one asks whether the reading is right, before anything has run.
 
 **A correction to the first rewinds; nothing has run.** A correction to the second
 is the maintainer's call, so it is recorded as theirs.
@@ -435,7 +468,7 @@ than to note them for later.
 | *"This is a bit odd — I'll just fix it up here"* | **Stop.** The problem is one step further in. Ask whose invariant broke and which layer can hold it correct, then take it to a person — patching may be right, but somebody has to have decided it |
 | a test, fixture, golden or guard just written or changed | **Watch it fail first** (`make-it`'s test bar): name the assertion; a test written before its code has already gone red before it, so it is not run again; for anything else, turn the change off, see it go red, restore |
 | about to write a version, a *"supported since"*, or how a library, API, platform or tool behaves **from memory rather than from a read**, to carry over somebody else's claim, or to rely on a summary of a source (another project's approach and a published spec count too) | **Read the source first**: the local copy where there is one (the package cache, `node_modules`, the installed SDK), the web where there is not. `firsthand` holds how, raw and not summarized. **Read what is reachable; mark only what is not**: unconfirmed is a gap, not an absence, and it becomes a question, never a premise |
-| a call that is the person's (the list under *What holds everywhere*) | **Ask.** Present the options with their consequences, and stop. A pure technical mechanism is *not* one of these — deciding it is yours, and asking hands the work back |
+| a call that is the person's (the list under *What holds everywhere*) and that the run's agreement does not cover | **Ask.** Present the options with their consequences, and stop. A pure technical mechanism is *not* one of these — deciding it is yours, and asking hands the work back |
 | the person corrects the run: sets its direction or a result right (an answer that only supplies information the run lacked, a preference given, or a correction to the reading at the confirm stop, which `read-it` already handles, is not one; an answer that sets the direction or a result right is one) | **Look for the same correction written down already**: a rule in the guidance files, read as [`read-it`'s guidance.md](../read-it/guidance.md) says, `docs/agents/thegraph.md` or a map note's trap or invariant, a closed issue carrying it, or once already in this run. **Found, it is a repeat**: fix it and carry a **check candidate** with where it was written and what a check would hold, since a written rule that did not hold needs a check (`encode-it` builds it once kept). **Not found**: fix it and carry ***record this as a rule*** with where the rule would go, by [`read-it`'s guidance.md](../read-it/guidance.md), and a draft line, since what an instruction file says is the person's, and the next run can only see a repeat that was written down. Where the correction names a stand-in (*measure it with X*), the draft line is proposed for that repository's routing table in the guidance file that guidance.md writes to, where `read-it` looks for stand-ins. In a repository you contribute to (ADR-0079), raise neither |
 | the person changes what the work must do or leave alone: a requirement added, dropped or altered, by a message, an answer or a correction, at the confirm stop included | **Add it to the issue's text written for `check-it`** (*Stop, and have the reading confirmed*), under `## Changed by the person during the run` at its end, in their words, with what it replaces, before the work goes on: a review judges against that text, and would report the new requirement as unasked and the old one as missing. The tracker's own issue is not edited; the change is carried |
 | anything worth a person's attention that you are not acting on | **Carry it** — under `## Carried` on the run sheet, not in mind. It goes out at the end, in one batch |
@@ -448,8 +481,9 @@ is written in Korean.
 **What is the person's, and only that, is asked**: naming, structure, scope,
 direction, priority, spend, what is written to a tracker or an instruction file,
 and acts on the outside world such as a push. This is the one list; every step and signal that
-says *ask* means this. Anything else is a technical call: measured, decided, and
-reported with what it was decided on.
+says *ask* means this. What the run's agreement covers (*Stop, and have the
+reading confirmed*) has been asked already: do it and report it. Anything else
+is a technical call: measured, decided, and reported with what it was decided on.
 
 **A question goes through the product's question tool where it offers one**:
 Claude Code's `AskUserQuestion`, Codex's `request_user_input` and
@@ -470,9 +504,9 @@ the question changes but the medium: the same options, one item at a time
 where the step asks one at a time.
 
 **Nothing reaches a tracker unasked.** Not through a pull-request body, not
-through a code comment — both are buried on merge. One door, at the end, and a
-person decides what goes through it. An issue the person asks for before the
-end is searched for first, by its artifact, as `ask-it`'s *Before opening
+through a code comment — both are buried on merge. One door, `ask-it` at the
+end, and a person decides what goes through it, there or in the run's agreement.
+An issue the person asks for before the end is searched for first, by its artifact, as `ask-it`'s *Before opening
 anything* says.
 
 **What a step makes outside the change, it deletes.** A copy, a build, tool

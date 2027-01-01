@@ -1,7 +1,7 @@
 ---
 name: ask-it
 requires: [encode-it]
-description: "Put everything that has been carried in front of a person, once, and file only what they keep. Use at the end of a change, once anything has accumulated for a person."
+description: "Put everything that has been carried in front of a person, once, and file only what they agreed to. Use at the end of a change, once anything has accumulated for a person."
 ---
 
 # ask-it — put it to a person, once
@@ -12,14 +12,16 @@ patch that stood in for a deeper fix, the finding the adversarial read could not
 settle, the correction the person made, what the release will oblige.
 
 **This is the only door.** Nothing reaches a tracker without a person having been
-asked, and nothing may evaporate into a pull-request body or a code comment on
-the way — those are buried on merge.
+asked, here or in the run's agreement at the confirm stop, and nothing may
+evaporate into a pull-request body or a code comment on the way — those are
+buried on merge.
 
 **In a cluster run it runs at the end**, over what every child carried. Where
 the person answers *needed, now* for anything, the run continues and ends with
 another `ask-it`. **The push, and the question of closing the anchor, belong to
-the last one.** No child's issue closes before the person has seen every batch,
-and the anchor is not offered for closing while work under it is still in hand.
+the last one.** No child's issue closes before every batch has been put to the
+person or settled under the run's agreement, and the anchor is not offered for
+closing, or closed, while work under it is still in hand.
 
 ## What goes to the person, and what does not
 
@@ -31,16 +33,68 @@ counted ([ADR-0088](../docs/adr/0088-thegraph-takes-a-cluster.md)'s measure), as
 is a technical question asked of them, which is **offloading**.
 
 **A small, measured follow-up is done, not offered for filing.** Where the
-cause is found and the fix's shape is known, do it now as its own commit and
+cause is found and the fix's shape is known (under the run's agreement, where it
+is *small* as that defines it), do it now as its own commit and
 report it; *"file it"* is not an option beside it. The context that makes it
 cheap is loaded now, and a filed item pays the reading again. Filing is for an
-item a judgement still holds open. What `check-it` left unfixed is not done here
-unasked: it goes to them as *What `check-it` left unfixed* says.
+item a judgement still holds open. What `check-it` left unfixed is done here
+only under the run's agreement, or once picked as *What `check-it` left unfixed*
+says.
 
 **Collect, and do not file as you go.** Several sightings of one gap are one
 item, with the rest as evidence under it. **Only what is real now**: a
 consequence that needs a hypothetical consumer or a feature nobody asked for is
 a drop, with that as its ground.
+
+## Under the run's agreement
+
+**Read the `agreement` lines under the run sheet's `## Answers` before asking
+anything.** `thegraph`'s *Stop, and have the reading confirmed* says what each
+settles and what **small** is. Where there is no sheet, no line, or the line
+reads `ask`, every section below holds as written. Where a line covers an item,
+this section replaces the question the others put:
+
+1. **Fix each small one**, from `check-it`'s groups 2 and 3 and from the problems
+   carried from outside the scope: through `make-it`, rechecked by `check-it` for
+   1 to 3 only, each in its own commit. A fix that turns out not to be small, or
+   fails the same way three times, is taken out of the tree and its finding
+   joins the next step.
+2. **File every other one in one issue**, a decision included, each with its
+   five things and its *why not now*.
+   - Each is still searched for first (*Before opening anything*). One an open
+     issue already holds goes in as a link to that issue and what this run adds;
+     one that adds nothing is left out and reported.
+   - An unmeasured one goes in as not reproduced, with what would show it and the
+     stand-in's exact command where one reaches it. The stand-in is not run. The
+     proof of this run's own change is not such an item (*Still asked*).
+   - Its parent is the issue worked; in a cluster, the child most of the items
+     came from, each item naming its own. Never the anchor: only the person's
+     *needed* widens the cluster.
+   - Drops go in the closing report with their grounds, unconfirmed.
+3. **Ask what is still to be asked** (below), before the push, since an answer can
+   add a commit.
+4. **Push and close**, where every completion condition is met: each issue's
+   acceptance is shown to hold, `check-it` passed, no child is stopped, every
+   commit is on the branch being pushed, and no human check is open. *Before the
+   push* says how. An issue the push did not close is closed then, the anchor
+   only where no child of it is open.
+
+**Still asked, whatever the lines say**:
+
+- the push, where the list holds a commit that is not this run's, where a
+  completion condition is not met, naming which, or where the remote refuses it;
+- a stand-in `check-it` offered to prove this run's own change: it is no finding,
+  so no line covers it, and it is put as *Before an item goes out unmeasured*
+  says;
+- what else no line covers: an item for another repository, what a release will
+  oblige, an item that changes the agreed direction (*Still the plan?*);
+- a line in a guidance file or the refactoring standard, and a check candidate:
+  each is written or built only on the person's yes to it. A finding settled by
+  the agreement drafts no line for the standard.
+
+**The closing report says what was done under the agreement**, each read back
+from the remote or the tracker: what was pushed and where, which issues closed,
+each finding fixed with its commit, and the issue filed with what it holds.
 
 ## Every item carries five things
 
@@ -117,9 +171,9 @@ comes to the person as an item.
 
 ## What `check-it` left unfixed
 
-**The findings `check-it` carried are one list and one question**, asked before
-the other items: each with its number, the issue it came from in a cluster, its
-file and line, the finding in one sentence, why it was not fixed (not this
+**The findings `check-it` carried, those no agreement covers, are one list and
+one question**, asked before the other items: each with its number, the issue it
+came from in a cluster, its file and line, the finding in one sentence, why it was not fixed (not this
 change's, a file outside the diff, a decision, or unproven), and for an unproven
 one what would show it. One line gives each report's path, which also holds what
 was dropped and why.
@@ -189,8 +243,8 @@ no query finds a conflict.
 
 ## In a cluster run, the goal decides what joins it
 
-Each item a cluster run discovered takes **one answer**, which settles filing,
-scope and timing together:
+Each item a cluster run discovered and no agreement covers takes **one answer**,
+which settles filing, scope and timing together:
 
 | Answer | Filed under | Worked |
 |---|---|---|
@@ -281,7 +335,7 @@ sheet's `commits` line when it lands, as `thegraph`'s run sheet says. That
 section also says how it claims and releases its files in the main tree, and
 that in a worktree run it is made in the worktree and merged by the same steps
 as an issue's commit, the new hash going on the `commits` line. Before
-the push is put to the person, run `git fetch <remote>` and list what it would
+the push, asked or agreed, run `git fetch <remote>` and list what it would
 send, `git log --format='%h %s' <remote>/<branch>..<branch>` in the main tree,
 `<remote>` and `<branch>` being where the push goes (`origin` and `main` in
 most runs); where `<branch>` is not on the remote yet, list against the branch
@@ -295,10 +349,13 @@ the hashes on its `## Children` lines, two short hashes matching where one
 starts with the other.
 
 **A run that made a commit comes here even when `check-it` carried nothing**:
-its sheet is kept for this question (`thegraph`'s run sheet), and the push is
-the only thing put.
+its sheet is kept for the push (`thegraph`'s run sheet), and the push is
+the only thing left to settle.
 
-**The push is the person's either way**, and the list decides only what the
+**The push is the person's either way**: agreed at the confirm stop, or asked
+here. Where the agreement covers it, every commit listed is the run's and every
+completion condition is met (*Under the run's agreement*), push without asking.
+Otherwise ask, and the list decides only what the
 question offers. Where every commit listed is the run's, the question is the
 push of those commits. Where any one is not, show those commits, each with its
 hash and subject, and offer:
@@ -321,7 +378,8 @@ against: every commit counts as not the run's.
 
 ## What this does not do
 
-**It does not file anything the reader did not keep.** Presenting is not filing,
+**It does not file anything the person did not agree to**, item by item here or as
+a kind in the run's agreement. Presenting is not filing,
 and an item shown and not kept is recorded as dropped with its ground — so a
 candidate this change declined does not simply disappear.
 

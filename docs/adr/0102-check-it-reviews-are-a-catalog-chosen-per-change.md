@@ -24,6 +24,11 @@ The measurements, trials and cost tables it held are in
 [ADR-0098](0098-thegraph-herdr-runs-one-worker-terminal-per-issue.md) in the
 parts their banners name.
 
+> **Amended by [ADR-0106](0106-the-confirm-stop-takes-the-run-agreement.md).** The findings
+> left unfixed are one list at `ask-it` only where the run's agreement, taken at the
+> confirm stop, does not cover them. Those it covers are fixed where small and
+> otherwise filed in one issue.
+
 The live rule is in [`check-it`](../../check-it/SKILL.md); this record says what
 was decided, on what, and what would reopen it.
 

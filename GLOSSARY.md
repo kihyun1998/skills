@@ -163,7 +163,8 @@ _Avoid_: the skill, thegraph (ambiguous — the skill, the method, or the file)
 **Run sheet** (thegraph):
 What one run keeps of itself while it lasts: each step checked off as it ends, a
 note each step leaves the next (*"only docs changed — prose checks"*), and what is
-carried for a person until `ask-it` puts it in front of them. It names the issue
+carried for a person until `ask-it` settles it with them or under the **Run
+agreement**, whose values its **Answers** hold. It names the issue
 it belongs to, so a later run on the same issue can find one left behind and ask
 whether to pick it up — twice over: as **issue**, the issue and its title as a
 person reads them, and as **source**, the issue's address in a form a program can
@@ -173,7 +174,7 @@ made, the run reads the repository's other sheets for another live run and asks
 on one (the start check). Its **commits** line lists, as they land, the commits the
 run makes that no `## Children` line names, which `ask-it` holds the push
 against together with those lines, so a run that commits keeps its sheet until
-the push question. **It lives only as long as the run**, outside any
+the push. **It lives only as long as the run**, outside any
 repository; deleting it at the end loses nothing that has not already reached a
 person. Not a record — the records stay where they were: decision records, the
 tracker, the commit. Its readers besides the run: `thegraph-panel`, which works
@@ -182,6 +183,14 @@ through the panel `path-band`, which draws that chip (ADR-0099).
 _Avoid_: run state (the retired sixteen-slot ledger, ADR-0071), todo, progress
 file
 
+**Run agreement** (thegraph):
+The person's one answer at the confirm stop that settles four things for the
+whole run: push and close, review findings left unfixed, problems outside the
+scope, and the servers and other machines it may use. What it covers is done and
+reported; what it does not is asked (ADR-0106).
+_Avoid_: auto mode (a run that asks nothing), permission mode (what a worker's
+CLI may run)
+
 **Stand-in** (thegraph):
 What a repository already holds to measure something in place of a person — a
 demo world, a capture mode, fakes, recorded fixtures — as it names them in its
@@ -189,7 +198,8 @@ demo world, a capture mode, fakes, recorded fixtures — as it names them in its
 not remembered. `read-it` returns them as one `stand-ins` line (name, what it
 measures, what it cannot reach, its command, whether it opens a window);
 `check-it` and `ask-it` match an item that would reach a person unmeasured
-against it, and a match runs only on the person's yes (#153).
+against it, and a match runs only on the person's yes (#153); under the
+**Run agreement** a leftover finding is filed with the command instead.
 _Avoid_: fake (one kind of stand-in), test double (make-it's sense, a seam in a test)
 
 **Guidance files** (read-it):
@@ -204,7 +214,7 @@ under `~/.claude`)
 A `/thegraph` run over an **Anchor**'s open sub-issues, decided by the tracker
 rather than by an argument: the four steps once per child, in blocking order,
 in one session, with one confirm stop at the start and `ask-it` at the end, the
-push going through the last one (ADR-0088, ADR-0089). Its **Run sheet** lists the children without checkboxes.
+push going through the last one (ADR-0088, ADR-0089) and the **Run agreement** taken at that stop. Its **Run sheet** lists the children without checkboxes.
 _Avoid_: batch (the word for what reaches a person at `ask-it`), epic run
 
 **Conductor** (thegraph-herdr):
@@ -394,7 +404,8 @@ fetches it), Source class (the build's term for what `reference` fetches)
 **Candidate** (thegraph):
 Anything headed for the maintainer's batch — a deferral, a lens's residue, a
 follow-up, an unreproduced observation, a correction the person made (a check
-candidate when it repeats, a rule to record when it is the first). Never filed unasked, and presented with
+candidate when it repeats, a rule to record when it is the first). Never filed unasked, the **Run agreement** being a yes to a
+kind of item, and presented or filed with
 every **Column** filled. In a cluster run it takes one answer that settles its
 filing, scope and timing together (ADR-0089).
 _Avoid_: Finding (grill-code's term for a pre-scoring scan hit; here a finding is

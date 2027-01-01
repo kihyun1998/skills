@@ -6,6 +6,10 @@
 Extends [ADR-0088](0088-thegraph-takes-a-cluster.md) with what a cluster run
 does with what it discovers. Closes #43 and #46.
 
+> **Amended by [ADR-0106](0106-the-confirm-stop-takes-the-run-agreement.md).** What the
+> run's agreement covers is fixed or filed without an answer for each item, and
+> drops are then reported, not confirmed. The rest is asked as below.
+
 `ask-it` now holds what it used to delegate:
 
 - **What the person is asked.** Naming, scope, direction, spend, writing to a

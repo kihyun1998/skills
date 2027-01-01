@@ -61,6 +61,10 @@
 > verify review where a verify skill in the repository covers a file the change
 > will touch, and the worker's brief carries it kept or dropped.
 
+> **Amended by [ADR-0106](0106-the-confirm-stop-takes-the-run-agreement.md).** The confirm
+> stop also takes the run's agreement, one question on push and close, leftover
+> findings and outside machines. The worker's brief carries the machines.
+
 > **Amended on 2026-11-17.** A worker no longer copies the conductor's permission
 > flag. The confirm stop asks the person once for the run's worker permission mode:
 > approve everything, auto mode, or ask each time. The maintainer chose this. The

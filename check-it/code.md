@@ -40,7 +40,9 @@ within what its record says it proves, before working out a proof of your own,
 and report which one was used, or why none applied. One that needs a machine,
 another client or server, an OS, or a person to drive it, none of them reachable
 here, is reported as chosen and not run, and the run goes on with the proof it
-can reach.
+can reach. A server or another machine counts as reachable where the run's
+agreement names it for this use (`thegraph`'s confirm stop; a `thegraph-herdr`
+worker's brief); any other is asked about before it is used.
 
 **A fake backend or a demo is a smoke test, not proof.** A fake can pass while
 the real thing differs, and the whole reason to reach past it is that the

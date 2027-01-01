@@ -286,7 +286,9 @@ gap as one item. The groups are four:
    **A proposal the repository's refactoring standard
    (`docs/agents/refactoring.md`) settles against is never fixed unasked and
    never hidden**: it is here, marked *against the standard, line N*, as a
-   recommendation the person can take, and can change the standard over.
+   recommendation the person can take, and can change the standard over. Going
+   against the standard is a decision, so the run's agreement files it and does
+   not fix it.
 3. **Unproven**: with what would show it.
 4. **Dropped**: each with its ground, as `ask-it` treats a drop: the proving
    agent's drops with why, and the reviewer's *already decided* with the
@@ -306,9 +308,10 @@ and the lanes running only where this recheck is the last (*Running the checks
 as the fix and the recheck. The result lists each fix with its finding's number.
 
 **The rest waits for the end, and stops nothing.** Groups 2 and 3 are carried to
-`ask-it` with their numbers, evidence and the report's path, and it puts them to
-the person as one list; a direct `/check-it`, which no `ask-it` follows, puts
-that list itself, as `ask-it`'s *What `check-it` left unfixed* says, once group 1
+`ask-it` with their numbers, evidence and the report's path. It fixes or files
+those the run's agreement covers, as its *Under the run's agreement* says, and puts
+the others to the person as one list; a direct `/check-it`, which no `ask-it`
+follows, puts that list itself, as `ask-it`'s *What `check-it` left unfixed* says, once group 1
 is fixed and before the suite and `sweep`, and a fix picked there joins the
 uncommitted change. An unproven
 finding is carried with what would show it:

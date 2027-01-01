@@ -9,6 +9,10 @@
 > out of scope under its source, needs design, drop), and only "needed" joins the
 > cluster.
 
+> **Amended by [ADR-0106](0106-the-confirm-stop-takes-the-run-agreement.md).** The push and
+> the anchor's closing are agreed at the confirm stop, and asked at the end only
+> where that agreement does not cover them.
+
 `/thegraph` given an issue with open sub-issues, or a folder of issue files,
 runs a **cluster run**. The issue is the anchor, and the four steps run once per
 open child, in blocking order, in one session. There is one confirm stop, at the

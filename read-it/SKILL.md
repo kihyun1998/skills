@@ -225,8 +225,8 @@ vague *"is this right?"*.
 
 A sibling signal, an unconfirmed gap, a defect noticed on the way past: none of it
 is filed, and none of it becomes an issue here. **Nothing reaches a tracker
-unasked.** It is collected, carried, and put to the maintainer in one batch at the
-end, with what was measured and what has already been done about it.
+unasked.** It is collected, carried, and settled in one batch at the end, by
+`ask-it` or by what the maintainer agreed at the confirm stop, with what was measured and what has already been done about it.
 
 Reading is when the most of these appear and the fewest are worth acting on.
 Carry them.
