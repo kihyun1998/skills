@@ -159,13 +159,22 @@ each question by whether what is found could change its options or recommendatio
 (kihyun1998/skills#248): a fact is looked up, an informed question is researched
 before it is asked, and one of taste is asked at once. Each recommendation says what
 it rests on, and a question is put again where a finding contradicts its answer.
-Research covers documentation, prior art and the web where the question is about
-something outside the environment. Upstream sends a sub-agent for a fact a question
-needs, looks in the environment only, and has no test for which questions need one,
+Research goes outside the environment where the question is about something there.
+Upstream sends a sub-agent for a fact a question needs, looks in the environment only, and has no test for which questions need one,
 no look first and no stated ground. Why: a question went out with a recommendation
 that rested on nothing, and what it should have said was looked up only after the
 maintainer asked back; researching every question would delay the first round for those
 nothing found could move.
+
+`ki-grilling/SKILL.md` also says how far that research goes (kihyun1998/skills#255):
+one sub-agent takes one question, its brief carries the decision and what finding would
+change the recommendation, it takes the cheap look first and builds something to measure
+only where the result would decide between the options, and it stops once the
+recommendation is settled. What was not checked comes back with the findings and is said
+in the question where it matters, and a measurement left to the run is named there as
+not checked. Upstream tells the sub-agent to find the fact and no more. Why: a sub-agent sent with four subjects and no place to stop took 18 minutes,
+which the maintainer waits for. There is no time limit, since it would also cut off research a
+question cannot do without; the cost is that some problems are found while building.
 
 `ki-grilling/SKILL.md` also makes a page for a question whose options open different
 further questions, and a finished one at the end of a session that made one
