@@ -381,15 +381,31 @@ function stepSpans(run, now) {
   });
 }
 
-function describeCommit(run, commit, deps) {
-  const repo = deps.git(commit.repo, ['rev-parse', '--git-dir']) === undefined ? run.repo : commit.repo;
-  const git = (...args) => deps.git(repo, args);
+const once = (read) => {
+  const known = new Map();
+  return (key) => {
+    if (!known.has(key)) known.set(key, read(key));
+    return known.get(key);
+  };
+};
+
+function gitReader(run, deps) {
+  return {
+    repoOf: once((dir) => (deps.git(dir, ['rev-parse', '--git-dir']) === undefined ? run.repo : dir)),
+    logOf: once((repo) => (deps.git(repo, ['log', '-n', '5000', '--format=%H%x09%at%x09%ae%x09%s', 'HEAD']) ?? '').split('\n').map((l) => l.split('\t'))),
+    git: deps.git,
+  };
+}
+
+function describeCommit(commit, reader) {
+  const repo = reader.repoOf(commit.repo);
+  const git = (...args) => reader.git(repo, args);
   const facts = git('show', '-s', '--format=%at%x09%ae%x09%s', commit.hash)?.trim();
   if (!facts) return { ...commit, now: commit.hash, text: '', pushed: false };
   const [time, mail, subject] = facts.split('\t');
   let hash = commit.hash;
   if (git('merge-base', '--is-ancestor', hash, 'HEAD') === undefined) {
-    const same = (git('log', '-n', '5000', '--format=%H%x09%at%x09%ae%x09%s', 'HEAD') ?? '').split('\n').map((l) => l.split('\t')).filter(([, t, m]) => t === time && m === mail);
+    const same = reader.logOf(repo).filter(([, t, m]) => t === time && m === mail);
     hash = (same.find(([, , , s]) => s === subject) ?? same[0])?.[0] ?? hash;
   }
   const changed = (git('show', '--numstat', '--format=', hash) ?? '').split('\n').filter(Boolean).map((l) => l.split('\t'));
@@ -408,7 +424,8 @@ export function pageData(run, now, deps) {
   if (!run.done) fail('what was done is not given: "done", one sentence, in the file page takes');
   const time = clock(run, now);
   const seen = new Set();
-  const commits = run.commits.map((c) => describeCommit(run, c, deps)).filter((c) => !seen.has(c.now) && seen.add(c.now));
+  const reader = gitReader(run, deps);
+  const commits = run.commits.map((c) => describeCommit(c, reader)).filter((c) => !seen.has(c.now) && seen.add(c.now));
   const commitOf = (key, item) => {
     if (item.commit) {
       return commits.find((c) => c.now.startsWith(item.commit)) ?? commits.find((c) => c.hash.startsWith(item.commit))
