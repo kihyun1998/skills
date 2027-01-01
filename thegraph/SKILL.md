@@ -18,9 +18,13 @@ stays correct by *not* absorbing the concerns of the things that consume it.
 ## An auto run
 
 **Where the person typed `auto` with the command, read [auto.md](auto.md) before
-calling `read-it`.** Everything is then agreed at the confirm stop and nothing is
+calling `read-it`.** Everything is then agreed at the start and nothing is
 asked until the end; that file says what the run does in place of each later stop.
 Without the word, the run is an ordinary one and nothing in that file applies.
+
+`non-skip` is a word of `thegraph-herdr`'s, for its workers' permission mode. This run
+starts no worker, so where it is typed here, say that it changes nothing and read the
+rest as the issue.
 
 ## The run sheet
 
@@ -68,7 +72,8 @@ commits: <the short hash of each commit no `## Children` line names, as it lands
 ```
 
 `[ ]` to do, `[~]` under way, `[x]` done. The steps listed are the route's: an
-open decision lists `read-it`, `confirm`, `lens`, `decide`. `tree` is written only for a run alongside another (below). `stand-ins` is `read-it`'s line (its *The stand-ins*). `source` is the issue's
+open decision lists `read-it`, `confirm`, `lens`, `decide`, and after them the steps of
+the rest where that runs in auto. `tree` is written only for a run alongside another (below). `stand-ins` is `read-it`'s line (its *The stand-ins*). `source` is the issue's
 address in a form a program can follow: a watcher takes the issue closed there
 (`gh issue close`, a `Status: done`, the file archived away) as the run's end.
 `commits` lists every commit the run makes that no `## Children` line names: a
@@ -143,8 +148,8 @@ of why that review did not run.
 once `ask-it` has put the carried items in front of them, or reported what it
 did with them under the run's agreement, or once `check-it` is
 done with nothing carried for a run that commits nothing, or at the confirm stop for a change that ends there, or
-once the maintainer has decided an open decision, or at the start check's
-*stop*. A run that commits, which it does after `check-it`, keeps its sheet for
+once the maintainer has decided an open decision whose rest does not then run in auto,
+or at the start check's *stop*. A run that commits, which it does after `check-it`, keeps its sheet for
 `ask-it`'s push even with nothing carried, since the push is held against
 its `commits` line. A `.design/` folder beside it
 (`design-it`'s brief and variants) goes with it, once `ask-it` has kept what the
@@ -329,8 +334,8 @@ before the first command: it holds the commands and the form of their data.
 | a sub-issue is found and joins the run | `plan`, its `from` the item that led to it |
 | `ask-it` is about to put its questions, and again at the run's end | `page`, as `ask-it` says |
 
-An open decision has no `ask-it`: its choice is an `ask` and an `answer`, and
-`page` runs once the person has decided.
+The choice of an open decision is an `ask` and an `answer`. A run that ends with it has
+no `ask-it`, and `page` runs once the person has decided.
 
 **Give the person the page's path, and do not open it.** Text the person pastes
 back from it is an answer like any other, a line for each:
@@ -480,7 +485,7 @@ These are `read-it`'s own four labels, returned verbatim.
 | Route | What runs |
 |---|---|
 | **trivial** | nothing. It ended at step 2, said out loud |
-| **open decision** — the issue asks for a choice, not an implementation | `lens` over the **options**, in a fresh agent started as `check-it` starts its `lens` review (below), then a person |
+| **open decision** — the issue asks for a choice, not an implementation | `lens` over the **options**, in a fresh agent started as `check-it` starts its `lens` review (below), then a person. In a run started with `auto` the chosen option's route may follow ([auto.md](auto.md), *A choice first*) |
 | **prose**, **code** | `make-it` → `check-it` → `ask-it` |
 
 **The open-decision route is the one that gets missed, and missing it is

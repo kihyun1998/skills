@@ -58,10 +58,15 @@ hold them for the whole run: **The signals that do not wait for their turn**,
 decides which this is and the order of the children. Where that section or
 **The order** says *one session*, this file replaces it.
 
-## An auto run
+## The words typed with the command
 
-**Where the person typed `auto` with the command, read
-[auto.md](../thegraph/auto.md) before calling `read-it`.** It says what the confirm
+`auto` and `non-skip`, either or both, in either order (`/thegraph-herdr auto non-skip
+#12`). Take them out of what was typed; the rest is the issue.
+
+**`non-skip`**: the workers do not run in the mode that approves everything (step 2,
+*The workers' permission mode*).
+
+**`auto`: read [auto.md](../thegraph/auto.md) before calling `read-it`.** It says what the confirm
 stop adds and what this session and its workers do in place of each later stop,
 every row below that puts something to the person among them. `auto` there is the
 run's word, not the workers' permission mode of that name.
@@ -81,42 +86,22 @@ kept by two hands in the one run folder:
 ## Who picks a model
 
 **A person picks every model.** This session conducts on the model the person started
-it on, or switched it to at the confirm stop. Each worker's model is proposed at the
+it on, and proposes no other, at the confirm stop or when a worker is moved up: the
+person switches with `/model` when they want to. The sheet's `conductor` line and the
+closing report name this session's product, model and effort as they are, and a switch
+rewrites the line. Each worker's model is proposed at the
 confirm stop, as a question with the recommendation first, and a worker starts on
 a model only once the person has answered for it.
 
-**The conductor says which model the run warrants, and asks for it.** From the
-confirm stop on, the decisions are the conductor's — checking each report,
-looking up a correction, `ask-it` — so it runs on the model the issue warrants
-and never below a worker's, compared by model alone:
-
-| | Claude Code | Codex (proposed) |
-|---|---|---|
-| models, lowest first | Sonnet, Opus, Fable (Mythos 5.2 level with Fable) | `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.2-astra` |
-| a run warrants, where it is a major refactor, a migration or an architecture change, a cause nobody has confirmed across several layers, or an earlier attempt that failed | Fable `medium` | `gpt-6.2-astra` `medium` |
-| otherwise | Opus `medium` | `gpt-6.1-sol` `medium` |
-
-**The Codex column is a proposal, to be confirmed** by the person at the
-first real run, as `check-it`'s Codex column is: each model is one
+**The Codex column of step 2's worker table is a proposal, to be confirmed** by the
+person at the first real run, as `check-it`'s Codex column is: each model is one
 `codex debug models` listed on 2026-12-01 (codex-cli 0.172.0) with `medium`
 and `high` among its levels, the Opus rows on `gpt-6.1-sol` as `check-it`'s
-Codex column maps them, the Sonnet row on `gpt-6-luna`, and the Fable row on
-`gpt-6.2-astra`, the model that listing describes as its most capable. Their
-order is the listing's descriptions: `gpt-6-luna` "fast and affordable … for
+Codex column maps them, the repeated, well-defined work on `gpt-6-luna`, and
+`gpt-6.2-astra` where the `stuck` row offers Fable. Their order, lowest first, is the
+listing's descriptions: `gpt-6-luna` "fast and affordable … for
 easier tasks", `gpt-6.1-sol` "for coding and everyday work", `gpt-6.2-astra`
 "most capable … for complex coding".
-
-The confirm stop names that model with its
-reason, after the reading and before the workers' models. Where this session
-already runs it and no worker is proposed above it, that is a line, not a
-question. Where this session runs on a lower one, or lower than the highest
-worker proposed, it asks the person to switch with `/model`, which both
-products have (the first turn on a new model writes the whole
-conversation to its cache, so `/compact` first where it is long). Where a worker
-is later moved above the conductor, the same request goes with that answer. The
-person decides; the answer goes under `confirm`, and a switch rewrites the
-sheet's `conductor` line, which names this session's product, model and effort
-as they are.
 
 ## Names
 
@@ -229,8 +214,8 @@ file puts to the person goes as `thegraph`'s *What holds everywhere* says:
 through the product's question tool where it offers one, and from Codex
 outside Plan mode as numbered plain-text questions that end the turn. The
 question tool takes
-at most four questions a call: the reading goes first, then the conductor's model where it is asked, then the children's models
-in order, then the permission mode, in as many calls as that
+at most four questions a call: the reading goes first, then the children's models
+in order, then the permission mode where it is asked, in as many calls as that
 takes. Where any issue is on the code route, the test suite goes in the first
 call, beside the reading, as `thegraph`'s confirm stop asks it. So does the run's
 agreement, on a prose or code route: one question, put and recorded as `thegraph`'s
@@ -239,11 +224,23 @@ all (below). The worker runs on what the person's
 answers leave standing. Any other model or effort runs only where the person names
 it.
 
-**Ask the workers' permission mode once, with the models**, for every worker of
-the run. This is the person's call on risk, so it carries no recommendation. The
-options are the calling product's own, each shown as its flag and what it does,
-and nothing is mapped from one product's names onto the other's, since
-flags with similar names do not do the same thing. `worker.mjs launch` takes the
+**The workers' permission mode is not asked.** Every worker of the run starts in the
+mode that approves everything, `skip` on Claude Code and `yolo` on Codex. One line beside the workers'
+models says so: the mode, what the table says it does, and that `non-skip` changes it,
+typed with the command or in the answer. That line is all that shows the person the
+risk, so it is never left out.
+
+- **With `non-skip`**, ask the mode once, with the models, for every worker of the run,
+  the calling product's other two rows its options, without a recommendation, since it
+  is the person's call on risk. An auto run does not ask it
+  ([auto.md](../thegraph/auto.md)).
+- **A mode the person names in words**, with the command or in their answer, holds.
+- **A continued run** keeps the mode written under its sheet's `confirm`, unless
+  `non-skip` or a mode is typed this time, which then holds for the workers still to start.
+
+Each mode is shown as its flag and what it does, and nothing is mapped from one
+product's names onto the other's, since flags with similar names do not do the same
+thing. `worker.mjs launch` takes the
 option's name with `--mode`:
 
 | Product | `--mode` | Flag | What it does |
@@ -256,7 +253,7 @@ option's name with `--mode`:
 | Codex | `on-request` | `-a on-request -s workspace-write --add-dir <the brief's folder>` | the `workspace-write` sandbox; a command that has to leave it waits on the person's approval, which `hc` reports as `blocked`. The worker's `hc send` is one, so each report waits on an approval |
 
 **A setting the calling product does not have is said before anything starts.**
-A Codex question shows only the three Codex rows; where the person names a
+A Codex run shows only Codex rows; where the person names a
 mode that is not one of them, such as `auto` from Claude Code, or Codex's own
 `-a never`, which leaves a worker no way to report since its `hc send` fails
 in the sandbox, say so with the reason and ask again. `worker.mjs launch`
@@ -286,7 +283,7 @@ removed in words for each issue, and any review runner or model changed included
 | Route | What runs |
 |---|---|
 | **trivial** | nothing. It ended at step 2, said out loud |
-| **open decision** | `lens` over the options, in a fresh agent this session starts as `thegraph`'s route table says, then a person. A child on this route cannot proceed: stop there |
+| **open decision** | `lens` over the options, in a fresh agent this session starts as `thegraph`'s route table says, then a person. In a run started with `auto` the worker loop may follow on the chosen option ([auto.md](../thegraph/auto.md), *A choice first*). A child on this route cannot proceed: stop there |
 | **prose**, **code** | the worker loop, then `ask-it` |
 
 ### 4. The worker loop
@@ -701,4 +698,5 @@ every item still open in the run's ledger, a worktree's branch as `thegraph`'s
 after the last `ask-it` has put
 the carried items in front of the person or reported what it did with them under
 the agreement, or at the confirm stop for a change that
-ends there, or once the person has decided an open decision.
+ends there, or once the person has decided an open decision whose rest does not then run
+in auto.

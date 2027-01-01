@@ -233,6 +233,7 @@ run so:
 auto: yes
 auto: no — <the reason>
 auto: no until answered — <the question>
+auto: no until chosen — <the choice>
 ```
 
 It is `no` where any one of these holds, and the reason names which, with the line
@@ -247,7 +248,18 @@ of the issue or the code that shows it:
   tracker doc gives those roles.
 
 It is `no until answered` where only information is missing, which the person can
-give at the confirm stop. Judge it again on the answer.
+give at the confirm stop.
+
+It is `no until chosen`, for a single issue only, where every reason that holds goes
+away once the person chooses: the choice the issue asks for, a public name, the
+scope. Name beside it each option that would leave another reason standing, with that
+reason; where every option would, it is `no`. A `needs-grill` label counts as given for
+that choice unless the issue or its comments give it another reason. Two readings are
+not such a choice: ① asked alone settles them before this line is given. Information
+missing as well is asked at the confirm stop and does not change the line.
+
+**Judge the issue again on the answer**, a typed one included, by the same list. What
+the answer settled no longer counts, a `needs-grill` label given for it among them.
 
 ## Everything here is a candidate
 

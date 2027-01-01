@@ -204,13 +204,15 @@ scope, and the servers and other machines it may use. What it covers is done and
 reported; what it does not is asked (ADR-0106). An **Auto run**'s holds more
 values, and what it does not cover waits for the end.
 _Avoid_: auto run (a run that asks nothing between its start and its end), permission
-mode (what a worker's CLI may run)
+mode (what a worker's CLI may run; not part of it, and everything unless `non-skip` is
+typed, ADR-0109)
 
 **Auto run** (thegraph):
-A run started with the word `auto`: every answer is taken at the confirm stop, what
+A run started with the word `auto`: every answer is taken at the start, what
 comes up later is decided on evidence or left for the end, and an issue that cannot go
 on is left out while the others finish (ADR-0108). `read-it` says which issues can run
-so. A run without the word is an **ordinary run**.
+so; one that only waits on a choice runs so once the person has chosen (ADR-0109).
+A run without the word is an **ordinary run**.
 _Avoid_: auto mode, `auto` alone (also the name of a Claude Code permission mode)
 
 **Stand-in** (thegraph):
@@ -243,7 +245,8 @@ _Avoid_: batch (the word for what reaches a person at `ask-it`), epic run
 **Conductor** (thegraph-herdr):
 The session a person invoked `/thegraph-herdr` in and talks to. It runs `read-it`,
 the one confirm stop and `ask-it`, writes the **Run sheet**, and hands each issue
-to a **Worker**, one at a time (ADR-0098). Its chip on `path-band`'s line carries
+to a **Worker**, one at a time (ADR-0098), on whatever model the person runs it
+(ADR-0109). Its chip on `path-band`'s line carries
 its children, each live worker a button that brings that worker's tab to the front
 (ADR-0099).
 _Avoid_: orchestrator, parent (the `hc` field that names it, not the role)

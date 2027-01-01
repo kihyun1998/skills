@@ -1,5 +1,10 @@
 # ADR-0108 — An auto run asks only at its start and at its end
 
+> **Amended by [ADR-0109](0109-a-settled-question-is-not-asked-again.md).** A single issue
+> turned down only for a choice goes on in auto once the person has chosen, the agreement
+> taken in the same call. The workers' permission mode is no longer asked or recommended,
+> and the conductor's model is not weighed.
+
 **Status:** accepted. Implements kihyun1998/skills#245. Amends
 [ADR-0088](0088-thegraph-takes-a-cluster.md),
 [ADR-0089](0089-ask-it-absorbs-envelope-and-byartifact.md),

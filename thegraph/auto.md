@@ -4,8 +4,9 @@ Read where the person typed `auto` with the command (`/thegraph auto <issue>`,
 `/thegraph-herdr auto <issue>`), before `read-it` is called, and by a worker whose
 brief holds an `Auto run:` line.
 
-**Everything is agreed at the start, and nothing is asked until the end.** The one
-confirm stop takes every answer the run will need. From the go-ahead there to
+**Everything is agreed at the start, and nothing is asked until the end.** The
+confirm stop takes every answer the run will need, or, where the issue waits on a
+choice, the call that holds the choice does (*A choice first*). From the go-ahead there to
 *The end*, below, nobody is there to answer: every line in `thegraph`,
 `thegraph-herdr` and the skills they call that asks, stops for, waits on or puts something to the person
 is settled as *When something would be asked* says. Everything else in those skills
@@ -17,8 +18,8 @@ followed.
 
 ## The start
 
-**Look before the confirm stop at what an ordinary run meets after it**, so it is
-asked while the person is there: the tree (`git status --porcelain`), the branch
+**Look before the call that takes the agreement at what an ordinary run meets after
+it**, so it is asked while the person is there: the tree (`git status --porcelain`), the branch
 against its upstream (`thegraph-herdr`'s `worker.mjs fetch`; in `/thegraph`, `git
 fetch` and a count of the commits behind), and an earlier sheet or another live run,
 as in any run.
@@ -27,17 +28,21 @@ as in any run.
 auto*):
 
 - **`auto: no` for a single issue**, or for every child of a cluster: say why, and go
-  on as an ordinary run, its `auto` line not written and the rest of this file not
-  used.
+  on as an ordinary run to its end, its `auto` line not written and the rest of this
+  file not used.
 - **`auto: no` for some children**: they are left out of this run, and so is each
   child one of them blocks. The confirm stop names each with its reason, and the
   others run in auto.
 - **`auto: no until answered`**: its question goes into the confirm stop, and the
   answer settles whether it is a yes.
+- **`auto: no until chosen`**, which only a single issue gets: *A choice first*, below.
 
 **The agreement holds more**, beside the four values of `thegraph`'s confirm stop, in
 the same one question. Its options are *as shown* and *run it without auto*; a typed
-answer changes only what it names.
+answer changes only what it names. **Where the run turns out an ordinary one after this
+question was put**, ask at once, while the person is there, what an ordinary confirm stop
+still lacks: its own agreement and, in `thegraph-herdr` with `non-skip`, the workers'
+permission mode.
 
 | Value | What is proposed |
 |---|---|
@@ -47,13 +52,12 @@ answer changes only what it names.
 | a stuck worker's next attempt (`thegraph-herdr`) | one new worker on the same model at effort `high`, and none where the stuck one already ran at `high`. More, such as another model, or less runs only where the person types it |
 | the folder-trust dialog (`thegraph-herdr`, in a worktree of its own) | the conductor may answer it with yes, for that worktree only |
 
-- **The workers' permission mode** is asked as `thegraph-herdr` asks it, without the
-  modes that wait for a person: `skip` or `auto` on Claude Code, `yolo` or
-  `approve-for-me` on Codex. `manual` and `on-request` are not offered, and one named
-  is refused with that reason. In an auto run the question recommends the first of the
-  two, since a call the other refuses has nobody to allow it, and says what it gives up.
-- **The conductor's model** is weighed against that next attempt's model too, since
-  nobody can switch it later.
+- **The workers' permission mode is not asked** (`thegraph-herdr`). It is `skip` on
+  Claude Code and `yolo` on Codex, as in any run; with `non-skip` it is the permission
+  mode `auto` on Claude Code and `approve-for-me` on Codex, the one left that waits for
+  nobody. One the person names holds, except `manual` and `on-request`, which wait for a
+  person: say so, and use the one `non-skip` gives. The line that names the mode is
+  `thegraph-herdr`'s.
 - **This session's own permission mode** is the person's to set: say that one which
   asks will hold the run at its first prompt.
 
@@ -61,6 +65,48 @@ Write `auto: yes` on the run sheet under `stand-ins`, and the added values under
 `## Answers`: `agreement, a stuck worker's next attempt` and `agreement, stand-ins`.
 **A value the person declined reads `ask`, which here means left for the end**: a push
 not agreed is not made.
+
+### A choice first
+
+An issue that is `auto: no until chosen` can run in auto once the person has chosen.
+**The choice and the agreement go in one call, and its answer is the go-ahead.**
+
+1. **Which call it is.** On the open-decision route the confirm stop takes the reading
+   and any missing information, and says that the choice comes next, after `lens` has read the options, and
+   that the rest can run in auto from there; the call after `lens` holds the choice. On
+   any other route it is the confirm stop itself.
+2. **Before the call, judge each option as if it were chosen**: what the change would
+   then do and leave alone (its ②), its route, and whether the rest could run in auto or
+   which reason would still stand.
+3. **The call shows that for each option**, and for a prose or code route what a confirm
+   stop shows before its question: the table of the reviews' runners and models, and
+   which reviews will run on which signal. On the code route ② names the seams. Its
+   questions are
+   - the choice, each option with its consequences;
+   - the agreement, for the options whose rest can run in auto. Beside *as shown*, its
+     *run it without auto* says what that is here: on the open-decision route the run
+     ends with the choice made, and on any other it goes on as an ordinary run;
+   - the test suite and the lanes, where an option leads to the code route and the
+     project has them;
+   - the worker's model (`thegraph-herdr`), named for each option where they differ,
+     with the line on the permission mode beside it.
+
+   Where the reading's own question makes five, a second call follows at once.
+4. **On the answer, `read-it` judges the issue again.**
+
+| The answer | What the run does |
+|---|---|
+| a listed option, now `auto: yes`, and the agreement given | the rest runs in auto, from *What the sheet then holds*, below |
+| an option that leaves another reason standing, or *run it without auto* | say which it was. The run stays ordinary: it ends there on the open-decision route, and on any other first asks what its confirm stop still lacks (*The start*) |
+| a choice typed in the person's own words | write its ② and judge it. Where it is `auto: yes` and needs nothing the call did not show, say its ② in a line and go on as in the first row. Where it needs more, such as another route's test suite or a server, ask for that alone, now, while the person is there |
+| no choice | the run ends there, the choice still open |
+
+**What the sheet then holds**: the choice under `## Answers`, `auto: yes`, the `route` of
+the chosen option, the agreement's values, and the steps of that route added after the
+ones done. The choice and its ② go into the issue's text for `check-it`, under
+`## Changed by the person during the run`, and `plan` records what was agreed. The run
+sheet, its run folder and the files named after it stay until this run's end, not until
+the choice.
 
 ## When something would be asked
 

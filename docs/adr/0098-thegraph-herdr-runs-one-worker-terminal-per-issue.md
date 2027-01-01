@@ -6,6 +6,11 @@
 > it runs below that or below a worker; Mythos 5.2 is offered on a cyber refusal.
 > The live rule is `thegraph-herdr/SKILL.md`, *Who picks a model*.
 
+> **Amended by [ADR-0109](0109-a-settled-question-is-not-asked-again.md).** The workers'
+> permission mode is no longer asked: it approves everything unless `non-skip` is typed.
+> The conductor no longer names a model the run warrants or asks the person to switch,
+> and may run below a worker.
+
 > **Amended by [ADR-0099](0099-a-mod-reads-another-mods-state.md).** `thegraph-panel`
 > now follows this skill's runs too, conductor and worker, as a chip on `path-band`'s
 > line; the Consequences line saying it does not is superseded.
