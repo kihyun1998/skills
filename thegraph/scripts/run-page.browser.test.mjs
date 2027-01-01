@@ -311,6 +311,73 @@ test('a tree too wide for the window becomes the indented list instead of runnin
   assert.deepEqual(await until(async () => { const now = await seen(); return now.wires !== 'none' && now; }, 'the tree to come back'), { over: 0, wires: 'block' });
 });
 
+const theme = (name) => `[...document.querySelectorAll('#theme button')].find((b) => b.getAttribute('aria-label') === '${name}')`;
+const look = () => js(`(() => {
+  const color = (s, of) => getComputedStyle(document.querySelector(s))[of];
+  return { page: color('body', 'backgroundColor'), marked: [...document.querySelectorAll('#theme [aria-pressed=true]')].map((b) => b.getAttribute('aria-label')) };
+})()`);
+const marks = (name) => until(async () => (await look()).marked.join() === name, `the mark on ${name}`);
+const white = 'rgb(255, 255, 255)';
+const black = 'rgb(16, 17, 19)';
+
+test('the page follows the system\'s light or dark setting, and marks the one in force', { skip }, async () => {
+  await open(cluster, { scheme: 'dark' });
+  assert.deepEqual(await look(), { page: black, marked: ['어둡게'] });
+  await view(1280, 'light');
+  await marks('밝게');
+  assert.deepEqual(await look(), { page: white, marked: ['밝게'] });
+  await view(1280, 'dark');
+  await marks('어둡게');
+  assert.deepEqual(await look(), { page: black, marked: ['어둡게'] });
+});
+
+test('a button changes the whole page, the tree\'s lines and the open popup included, and the system no longer decides until the page is opened again', { skip }, async () => {
+  const whole = () => js(`(() => {
+    const color = (s, of) => getComputedStyle(document.querySelector(s))[of];
+    return { popup: color('#pop', 'backgroundColor'), isOpen: !document.querySelector('#pop').hidden, pinned: document.querySelectorAll('.cd[aria-expanded=true]').length, line: color('#mw path', 'stroke'), text: color('#t', 'color') };
+  })()`);
+  const light = { popup: white, isOpen: true, pinned: 1, line: 'rgb(180, 186, 197)', text: 'rgb(22, 24, 29)' };
+  const dark = { popup: black, isOpen: true, pinned: 1, line: 'rgb(86, 93, 106)', text: 'rgb(236, 238, 241)' };
+  await open(cluster, { scheme: 'light' });
+  await press(node('환불한 주문은?'));
+  assert.deepEqual(await whole(), light);
+  await press(theme('어둡게'));
+  assert.deepEqual([await look(), await whole()], [{ page: black, marked: ['어둡게'] }, dark]);
+  await shot('many-dark-pressed');
+  await press(theme('밝게'));
+  assert.deepEqual([await look(), await whole()], [{ page: white, marked: ['밝게'] }, light]);
+  await js('matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { window.systemChanged = true; }); true');
+  await view(1280, 'dark');
+  await until(() => js('window.systemChanged'), 'the system to change');
+  assert.deepEqual([await look(), await whole()], [{ page: white, marked: ['밝게'] }, light]);
+  await js('document.querySelector("#t").click()');
+  assert.equal((await whole()).isOpen, false);
+  await open(cluster, { scheme: 'dark' });
+  assert.deepEqual(await look(), { page: black, marked: ['어둡게'] });
+});
+
+test('the light and dark buttons are reached and pressed by keyboard, keep the focus, and are named for a screen reader', { skip }, async () => {
+  const key = async (name, code, text) => {
+    await send('Input.dispatchKeyEvent', { type: 'keyDown', key: name, code: name === ' ' ? 'Space' : name, windowsVirtualKeyCode: code, ...(text && { text }) });
+    await send('Input.dispatchKeyEvent', { type: 'keyUp', key: name, code: name === ' ' ? 'Space' : name, windowsVirtualKeyCode: code });
+  };
+  const focused = async () => {
+    const { result } = await send('Runtime.evaluate', { expression: 'document.activeElement' });
+    const { nodes: [seen] } = await send('Accessibility.getPartialAXTree', { objectId: result.objectId, fetchRelatives: false });
+    return [seen.role.value, seen.name.value, seen.properties.find((p) => p.name === 'pressed')?.value.value];
+  };
+  await open(cluster, { scheme: 'light' });
+  await key('Tab', 9);
+  assert.deepEqual(await focused(), ['button', '밝게', 'true']);
+  await key('Tab', 9);
+  assert.deepEqual(await focused(), ['button', '어둡게', 'false']);
+  await key('Enter', 13, '\r');
+  assert.deepEqual([await focused(), (await look()).page], [['button', '어둡게', 'true'], black]);
+  await js(`${theme('밝게')}.focus()`);
+  await key(' ', 32, ' ');
+  assert.deepEqual([await focused(), (await look()).page], [['button', '밝게', 'true'], white]);
+});
+
 test('light and dark each keep the text readable', { skip }, async () => {
   const contrast = `(() => {
     const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
@@ -334,11 +401,14 @@ test('at the width of a phone nothing runs off the side and the tree is an inden
     width: document.documentElement.scrollWidth,
     off: [...document.querySelectorAll('.pg *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > 391 && !e.closest('.tk'); }).map((e) => e.className || e.tagName),
     wires: getComputedStyle(document.querySelector('#mw')).display,
+    title: document.querySelector('#t').getBoundingClientRect().toJSON(),
+    theme: document.querySelector('#theme').getBoundingClientRect().toJSON(),
     indents: ['#11', '취소한 주문빼고', '#15'].map((t) => [...document.querySelectorAll('.cd')].find((c) => c.textContent.includes(t)).getBoundingClientRect().left),
   })`);
   await shot('many-phone');
   assert.equal(seen.width, 390);
   assert.deepEqual(seen.off, []);
   assert.equal(seen.wires, 'none');
+  assert.ok(seen.title.left >= 0 && seen.title.width >= 200 && seen.title.right <= seen.theme.left && seen.theme.right <= 390, JSON.stringify([seen.title, seen.theme]));
   assert.ok(seen.indents[0] < seen.indents[1] && seen.indents[1] < seen.indents[2], JSON.stringify(seen.indents));
 });

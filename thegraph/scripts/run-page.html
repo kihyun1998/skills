@@ -13,7 +13,10 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Pretendard,sys
 button,select{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left;cursor:pointer}
 :focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px}
 .pg{max-width:1160px;margin:auto;padding:0 32px 120px}
-header{padding:36px 0 40px}
+header{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;padding:36px 0 40px}
+#theme{display:flex;flex:none;gap:2px;border:1px solid var(--line);border-radius:10px;padding:3px;margin-top:3px}
+#theme button{display:grid;place-items:center;width:34px;height:30px;border-radius:7px;color:var(--dim)}
+#theme button[aria-pressed=true]{background:var(--soft);color:var(--ink)}
 h1{font-size:30px;letter-spacing:-.025em;line-height:1.3;margin:0 0 8px;text-wrap:balance}
 header p{margin:0;color:var(--dim);font-size:16px}
 h2{font-size:18px;letter-spacing:-.01em;margin:0}
@@ -128,7 +131,7 @@ aside dd{padding-bottom:12px;border-bottom:1px solid var(--line)}
 </head>
 <body>
 <div class="pg">
-<header><h1 id="t"></h1><p id="sum"></p></header>
+<header><div><h1 id="t"></h1><p id="sum"></p></div><div id="theme" role="group" aria-label="화면 밝기"><button data-theme="light" aria-label="밝게" title="밝게"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="2.8"/><path d="M8 1.5v1.3M8 13.2v1.3M1.5 8h1.3M13.2 8h1.3M3.4 3.4l.9.9M11.7 11.7l.9.9M12.6 3.4l-.9.9M4.3 11.7l-.9.9"/></svg></button><button data-theme="dark" aria-label="어둡게" title="어둡게"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 9.6A5.9 5.9 0 0 1 6.4 2.5a5.9 5.9 0 1 0 7.1 7.1Z"/></svg></button></div></header>
 <section id="asks"><div class="hd"><h2>정해 주세요</h2></div><div id="ask"></div></section>
 <section><div class="hd"><h2>결정이 이어진 길</h2></div><div id="map"><svg id="mw" aria-hidden="true"></svg><div id="tree"></div><div id="pop" hidden></div></div></section>
 <section id="steps"><div class="hd"><h2>진행 과정</h2><div class="leg"><span><i style="background:var(--w)"></i>작성</span><span><i style="background:var(--r)"></i>테스트와 리뷰</span><span><i style="background:var(--blue)"></i>나온 문제 고치기</span></div></div><div class="tb" id="tb"></div></section>
@@ -373,6 +376,13 @@ const drawPopup = () => {
   light(pinned);
 };
 
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+let pressedTheme = null;
+const markTheme = () => {
+  const inForce = pressedTheme ?? (systemDark.matches ? 'dark' : 'light');
+  document.querySelectorAll('#theme button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.theme === inForce));
+};
+
 const copy = async (button) => {
   const text = messages().join('\n');
   let isCopied = true;
@@ -394,12 +404,12 @@ const focus = (selector) => $(selector)?.focus({ preventScroll: true });
 
 document.addEventListener('click', (e) => {
   const button = e.target.closest('button');
-  if (pinned && !e.target.closest('#map')) {
+  if (pinned && !e.target.closest('#map, #theme')) {
     pinned = null;
     drawPopup();
   }
   if (!button) return;
-  const { node, row, group, item, option, i } = button.dataset;
+  const { node, row, group, item, option, i, theme } = button.dataset;
   if (node) {
     pinned = pinned === node ? null : node;
     drawPopup();
@@ -426,6 +436,10 @@ document.addEventListener('click', (e) => {
       drawPopup();
     }
     focus(`${place} [data-option="${option}"][data-i="${i}"]`);
+  } else if (theme) {
+    pressedTheme = theme;
+    document.documentElement.style.colorScheme = theme;
+    markTheme();
   } else if (button.id === 'copy') copy(button);
 });
 $('#flt').addEventListener('change', (e) => {
@@ -457,6 +471,9 @@ document.addEventListener('pointermove', (e) => {
   tip.style.top = `${e.clientY + 18}px`;
 });
 
+systemDark.addEventListener('change', markTheme);
+
+markTheme();
 drawHead();
 drawQuestions();
 drawMap();
