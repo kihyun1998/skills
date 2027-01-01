@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__RUN_TITLE__</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101113);--ink:light-dark(#16181d,#eceef1);--dim:light-dark(#626874,#9ba1ac);--line:light-dark(#e8eaed,#272a2f);--soft:light-dark(#f5f6f8,#1a1c20);--blue:light-dark(#2a63e8,#6f9bff);--w:light-dark(#4b5261,#a4abb8);--r:light-dark(#b4bac5,#565d6a);--red:light-dark(#d23b3b,#ff7b7b);--green:light-dark(#1b8a52,#4cc38a)}
+*,::before,::after{box-sizing:border-box}
+*{min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Pretendard,system-ui,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+button,select{font:inherit;color:inherit;background:none;border:0;padding:0;text-align:left}
+button,select{cursor:pointer}
+:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:6px}
+.pg{max-width:1160px;margin:auto;padding:0 32px 120px}
+header{padding:36px 0 40px}
+h1{font-size:30px;letter-spacing:-.025em;line-height:1.3;margin:0 0 8px;text-wrap:balance}
+header p{margin:0;color:var(--dim);font-size:16px}
+h2{font-size:18px;letter-spacing:-.01em;margin:0}
+section{margin-bottom:56px}
+.hd{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;margin-bottom:14px}
+.hd>:last-child:not(h2){margin-left:auto}
+.q{display:grid;grid-template-columns:1fr 1.15fr;gap:28px;padding:20px 0;border-top:1px solid var(--line)}
+.q:last-child{border-bottom:1px solid var(--line)}
+.q b{font-size:16px;font-weight:600}
+.q p{margin:4px 0 0;color:var(--dim)}
+.ops{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.op{display:grid;grid-template-columns:16px 1fr;gap:10px;border:1px solid var(--line);border-radius:10px;padding:12px 14px;align-content:start}
+.op:hover{background:var(--soft)}
+.op::before{content:"";width:16px;height:16px;border:1.5px solid var(--r);border-radius:50%;margin-top:3px}
+.op b{display:block;font-size:15px;font-weight:600}
+.op small{font-size:14px;color:var(--dim)}
+.op[aria-pressed=true]{border-color:var(--blue)}
+.op[aria-pressed=true]::before{border:5px solid var(--blue)}
+#map{position:relative}
+#mw{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.nd{display:flex;align-items:center}
+.kids{display:flex;flex-direction:column;gap:8px;margin-left:28px}
+.big>.kids{gap:20px}
+.cd{position:relative;flex:none;border-radius:9px;padding:7px 11px;font-size:14px;line-height:1.4;transition:opacity .15s}
+.cd b{display:block;font-weight:600}
+.cd small{display:block;font-size:13px;color:var(--dim)}
+.cd.root{width:76px;background:var(--ink);color:var(--bg)}
+.cd.root small{color:inherit;opacity:.75}
+.cd.iss{width:168px;background:var(--soft);border:1px solid var(--line)}
+.cd.dec{width:206px;border:1px solid var(--line);background:var(--bg);display:grid;grid-template-columns:16px 1fr;gap:9px}
+.cd.dec svg{margin-top:2px}
+.cd.session{border-color:var(--blue)}
+.cd.person{border-color:var(--ink)}
+.cd.open{border-color:var(--red)}
+.cd.open b{color:var(--red)}
+.cd.ch b{color:var(--blue)!important}
+.cd.end{min-width:108px;white-space:nowrap;color:var(--dim);padding-block:3px}
+.cd.end b{font-weight:400}
+.iss.new{border-color:var(--blue);background:var(--bg)}
+.one .dec{width:330px}
+.one .iss{width:230px}
+.cd:hover{filter:brightness(.97)}
+#map.lit .cd:not(.on){opacity:.28}
+.off .cd{opacity:.35;text-decoration:line-through}
+.cd[aria-expanded=true]{box-shadow:0 0 0 2px var(--blue)}
+#pop{position:absolute;z-index:5;width:400px;max-width:100%;background:var(--bg);border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 34px #0003;padding:16px 18px;max-height:440px;overflow:auto}
+#pop[hidden]{display:none}
+#pop h3{font-size:16px;margin:0 0 10px;line-height:1.4}
+#pop .ops{grid-template-columns:1fr;margin-top:14px}
+#pop ul{margin:0;padding-left:18px}
+.leg{display:flex;gap:16px;font-size:14px;color:var(--dim)}
+.leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.tb{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.tr,.ax{display:grid;grid-template-columns:var(--nw,390px) minmax(0,1fr) 92px;align-items:center}
+.tr{min-height:46px;border-top:1px solid var(--line)}
+.tr.k{min-height:32px;border-top:0}
+.tr.k:last-child{padding-bottom:6px}
+.tr:not(.k):hover{background:var(--soft)}
+.ax{height:34px;font-size:13px;color:var(--dim)}
+.ax>*{padding:0 16px}
+.ax .tk{position:relative;height:100%;padding:0}
+.tk span{position:absolute;top:7px;transform:translateX(-50%);white-space:nowrap}
+.tk span:first-child{transform:none}
+.nm{display:flex;align-items:center;gap:8px;padding:0 12px 0 14px;height:100%;width:100%}
+.nm>span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nm .no{flex:none;color:var(--dim);font-variant-numeric:tabular-nums}
+.nm svg{flex:none;color:var(--dim);transition:transform .15s}
+.nm[aria-expanded=true] svg.cv{transform:rotate(90deg)}
+.k .nm{padding-left:44px;font-size:14px;color:var(--dim)}
+.c .nm{padding-left:22px}
+.c.k .nm{padding-left:66px}
+.lane{position:relative;height:100%;background-image:var(--grid)}
+.sg{position:absolute;top:50%;height:18px;transform:translateY(-50%);border-radius:4px;min-width:4px}
+.k .sg{height:8px;border-radius:3px}
+.sg::after{content:"";position:absolute;inset:-12px 0}
+.sg:hover{filter:brightness(1.12)}
+.sp{position:absolute;top:50%;width:0;border-left:0}
+.ct{white-space:nowrap;padding-right:16px;text-align:right;color:var(--dim);font-variant-numeric:tabular-nums;font-size:14px}
+#tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 12px;font-size:14px;line-height:1.45;max-width:280px}
+#tip[hidden]{display:none}
+#tip b{display:block;font-weight:600}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:56px}
+select{border:1px solid var(--line);border-radius:8px;padding:5px 10px;background:var(--bg);font-size:14px}
+.gh{display:flex;gap:8px;align-items:center;width:100%;padding:11px 0;border-top:1px solid var(--line);font-weight:600}
+.gh span{color:var(--dim);font-weight:400}
+.gh .cv{margin-left:auto;color:var(--dim);transition:transform .15s}
+.gh[aria-expanded=true] .cv{transform:rotate(90deg)}
+.grp{margin-bottom:6px}
+.li>button{display:grid;grid-template-columns:minmax(0,1fr) 46px 124px;gap:16px;width:100%;padding:8px 10px 8px 26px;border-radius:8px}
+.li>button:hover,.li.on>button{background:var(--soft)}
+.li>button span:not(:first-child){color:var(--dim);font-size:14px;font-variant-numeric:tabular-nums}
+.li .ch{color:var(--blue)!important}
+.li.on>button span:first-child{font-weight:600}
+.bd{padding:12px 10px 22px 26px}
+.bd dl{margin:0 0 14px}
+dl{display:grid;grid-template-columns:5em 1fr;gap:5px 14px;margin:0}
+dt{color:var(--dim)}
+dd{margin:0}
+aside dl{grid-template-columns:1fr;gap:0}
+aside dt{font-size:14px;padding-top:12px}
+aside dd{padding-bottom:12px;border-bottom:1px solid var(--line)}
+#tray{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;gap:16px;align-items:center;background:var(--ink);color:var(--bg);border-radius:12px;padding:8px 8px 8px 18px;box-shadow:0 8px 28px #0003;white-space:nowrap}
+#tray[hidden]{display:none}
+#tray button{background:var(--bg);color:var(--ink);border-radius:7px;padding:7px 14px;font-weight:600}
+@media(max-width:860px){.pg{padding-inline:18px}.q,.two{grid-template-columns:1fr;gap:14px}.two{gap:40px}.tr,.ax{grid-template-columns:1fr 46px}.tr{padding:8px 0}.tr.k{padding:4px 0}.nm{height:auto;min-height:28px}.ax>:first-child{display:none}.lane,.ax .tk{grid-column:1/-1;margin:0 14px;height:24px}.tr .lane{grid-row:2}.k .lane{height:12px}.ax>:last-child{display:none}.leg{margin:0!important}}
+.narrow #mw{display:none}
+.narrow .nd{display:block}
+.narrow .kids,.narrow .big>.kids{margin:8px 0 0 10px;padding-left:12px;border-left:1.5px solid var(--line);gap:8px}
+#map.narrow .cd{width:100%;max-width:420px}
+@media(max-width:520px){.ops{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+[hidden]{display:none!important}
+#pop p{margin:0 0 10px}
+</style>
+</head>
+<body>
+<div class="pg">
+<header><h1 id="t"></h1><p id="sum"></p></header>
+<section id="asks"><div class="hd"><h2>정해 주세요</h2></div><div id="ask"></div></section>
+<section><div class="hd"><h2>결정이 이어진 길</h2></div><div id="map"><svg id="mw" aria-hidden="true"></svg><div id="tree"></div><div id="pop" hidden></div></div></section>
+<section id="steps"><div class="hd"><h2>진행 과정</h2><div class="leg"><span><i style="background:var(--w)"></i>작성</span><span><i style="background:var(--r)"></i>테스트와 리뷰</span><span><i style="background:var(--blue)"></i>나온 문제 고치기</span></div></div><div class="tb" id="tb"></div></section>
+<div class="two"><section><div class="hd"><h2 id="lh"></h2><select id="flt" aria-label="이슈 고르기"></select></div><div id="list"></div></section><aside><h2>시작할 때 합의한 것</h2><dl id="agr"></dl></aside></div>
+</div>
+<div id="tip" hidden></div>
+<div id="tray" hidden><span id="tt"></span><button id="copy">답 복사</button></div>
+<script type="application/json" id="data">__RUN_DATA__</script>
+<script>
+{
+const data = JSON.parse(document.getElementById('data').textContent);
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+const chevron = '<svg class="cv" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4.5 2.5 8 6l-3.5 3.5"/></svg>';
+const elbow = '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M2 0v7h8"/></svg>';
+const icon = (color, paths) => `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="${color}" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const openIcon = icon('var(--red)', '<circle cx="8" cy="8" r="6"/><path d="M8 4.8v3.8M8 11v.1"/>');
+const GROUPS = {
+  person: ['직접 정한 일', icon('var(--ink)', '<circle cx="8" cy="5" r="2.6"/><path d="M3 13.5c.5-2.9 2.4-4.3 5-4.3s4.5 1.4 5 4.3"/>')],
+  session: ['조사하고 대신 정한 일', icon('var(--blue)', '<circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3.5 3.5"/>')],
+  fixed: ['바로 고친 일', icon('var(--green)', '<path d="m3 8.5 3.2 3.2L13 4.8"/>')],
+  filed: ['이슈로 남긴 일', icon('var(--dim)', '<circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r=".8"/>')],
+  dropped: ['고칠 필요가 없던 일', icon('var(--dim)', '<path d="M3.5 8h9"/>')],
+};
+const COLORS = { write: 'var(--w)', check: 'var(--r)', fix: 'var(--blue)' };
+
+const issues = data.issues;
+const items = issues.flatMap((w) => w.items.map((f) => Object.assign(f, { issue: w })));
+items.forEach((f, i) => { f.id = i; });
+const many = issues.length > 1;
+const childrenOf = (f) => issues.filter((w) => w.from === f.key);
+
+const answers = new Map();
+const openRows = new Set();
+const openGroups = new Set(['person', 'session', 'fixed']);
+let selected = null;
+let filter = '';
+
+const chosen = (f) => answers.get(f.id) ?? f.chosen;
+const changed = (f) => answers.has(f.id) && answers.get(f.id) !== f.chosen;
+const messages = () => items.filter(changed).map((f) => `${f.issue.id} ${f.title} → ${f.options[answers.get(f.id)][0]}`);
+
+const duration = (minutes) => {
+  const m = Math.round(minutes);
+  if (m < 1) return '1분 미만';
+  if (m < 60) return `${m}분`;
+  return `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ''}`;
+};
+const terms = (pairs) => `<dl>${pairs.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>`;
+const evidence = (f) => terms([...(f.from.length ? [['나온 곳', f.from.join(', ')]] : []), ...f.evidence]);
+const options = (f) => (f.options.length < 2 ? '' : `<div class="ops">${f.options.map(([label, then], i) => `<button class="op" data-option="${f.id}" data-i="${i}" aria-pressed="${chosen(f) === i}"><span><b>${esc(label)}</b><small>${esc(then)}</small></span></button>`).join('')}</div>`);
+
+const drawHead = () => {
+  const found = issues.filter((w) => w.from).length;
+  const agreed = issues.filter((w) => !w.from && w.id !== data.id).length;
+  const commits = data.commits === 0 ? '작업했습니다. 커밋은 없습니다.'
+    : data.pushed === data.commits ? `작업해 커밋 ${data.commits}개를 push했습니다.`
+      : `작업해 커밋 ${data.commits}개를 만들었습니다. ${data.pushed ? `그중 ${data.pushed}개를 push했습니다.` : '아직 push하지 않았습니다.'}`;
+  const subs = !many ? '' : found ? ` 서브이슈는 합의한 ${agreed}개에, 하다가 찾은 ${found}개를 더해 ${agreed + found}개입니다.` : ` 서브이슈는 ${agreed}개입니다.`;
+  $('#t').textContent = data.done;
+  $('#sum').textContent = `${data.id} · ${duration(data.minutes)} 동안 ${commits}${subs}${data.closed.length ? ` 닫은 이슈: ${data.closed.join(', ')}` : ''}`;
+  $('#agr').innerHTML = data.agreed.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('');
+  $('#flt').hidden = !many;
+  $('#flt').innerHTML = `<option value="">모든 이슈</option>${issues.map((w, i) => `<option value="${i}">${esc(w.id)} ${esc(w.title)}</option>`).join('')}`;
+};
+
+const drawQuestions = () => {
+  const open = items.filter((f) => f.group === 'open');
+  $('#asks').hidden = open.length === 0;
+  $('#ask').innerHTML = open.map((f) => `<div class="q"><div><b>${esc(f.title)}</b>${f.evidence.map(([, text]) => `<p>${esc(text)}</p>`).join('')}</div>${options(f)}</div>`).join('');
+  const n = messages().length;
+  $('#tray').hidden = n === 0;
+  $('#tt').textContent = `보낼 답 ${n}개`;
+};
+
+const tips = [];
+const drawProgress = () => {
+  tips.length = 0;
+  const end = Math.max(data.minutes, 1);
+  const step = [1, 5, 10, 30, 60, 120, 240, 480, 1440].find((s) => end / s <= 5) ?? Math.ceil(end / 7200) * 1440;
+  const ticks = Array.from({ length: Math.floor(end / step) + 1 }, (_, i) => i * step);
+  const at = (m) => (m / (end * 1.02)) * 100;
+  const commitAt = (w, s) => w.commits.filter((c) => c.at > s.a && c.at <= s.b).map((c) => `커밋 ${c.hash}${c.text ? `, ${c.text}` : ''}`);
+  const bar = (w, s, name) => {
+    tips.push([name, duration(s.b - s.a), ...(s.isReview ? [] : commitAt(w, s))]);
+    return `<div class="sg" data-tip="${tips.length - 1}" style="left:${at(s.a)}%;width:calc(${at(s.b - s.a)}% - 2px);background:${COLORS[s.kind]}"></div>`;
+  };
+  const rows = [];
+  const add = (w, isChild) => {
+    const c = isChild ? 'c' : '';
+    const isOpen = !many || openRows.has(w.id);
+    if (many && w.steps.length) {
+      rows.push(`<div class="tr ${c}"><button class="nm" data-row="${esc(w.id)}" aria-expanded="${isOpen}">${isChild ? elbow : ''}${chevron}<span class="no">${esc(w.id)}</span><span title="${esc(w.title)}">${esc(w.title)}</span></button><div class="lane">${w.steps.filter((s) => !s.isReview).map((s) => bar(w, s, `${w.id} ${s.name}`)).join('')}</div><span class="ct">${w.items.length}</span></div>`);
+    }
+    if (isOpen) for (const s of w.steps) rows.push(`<div class="tr ${many ? 'k' : ''} ${c}"><div class="nm"><span>${esc(s.name)}</span></div><div class="lane">${bar(w, s, s.name)}</div><span class="ct">${duration(s.b - s.a)}</span></div>`);
+    w.items.flatMap(childrenOf).forEach((child) => add(child, true));
+  };
+  issues.filter((w) => !w.from).forEach((w) => add(w, false));
+  const box = $('#tb');
+  box.style.setProperty('--nw', many ? '390px' : '210px');
+  box.style.setProperty('--grid', ticks.map((m) => `linear-gradient(90deg,transparent calc(${at(m)}% - .5px),var(--line) calc(${at(m)}% - .5px) calc(${at(m)}% + .5px),transparent calc(${at(m)}% + .5px))`).join(','));
+  box.innerHTML = `<div class="ax"><span></span><div class="tk">${ticks.map((m) => `<span style="left:${at(m)}%">${m ? duration(m) : '시작'}</span>`).join('')}</div><span class="ct">${many ? '나온 일' : '걸린 시간'}</span></div>${rows.join('')}`;
+  $('#steps').hidden = rows.length === 0;
+};
+
+const outcome = (f) => {
+  if (changed(f) || f.group === 'person' || f.group === 'session') return f.options[chosen(f)][0];
+  if (f.group === 'filed') return `이슈 ${f.filed}`;
+  return f.group === 'fixed' && f.commit ? `커밋 ${f.commit}` : '';
+};
+const drawList = () => {
+  const shown = items.filter((f) => f.group !== 'open' && (filter === '' || f.issue === issues[filter]));
+  $('#lh').textContent = `처리한 일 ${shown.length}건`;
+  $('#list').innerHTML = Object.entries(GROUPS).map(([group, [name, mark]]) => {
+    const own = shown.filter((f) => f.group === group);
+    if (own.length === 0) return '';
+    const isOpen = openGroups.has(group);
+    const lines = !isOpen ? '' : own.map((f) => {
+      const on = f.id === selected;
+      return `<div class="li ${on ? 'on' : ''}"><button data-item="${f.id}" aria-expanded="${on}"><span>${esc(f.title)}</span><span>${many ? esc(f.issue.id) : ''}</span><span class="${changed(f) ? 'ch' : ''}">${esc(outcome(f))}</span></button>${on ? `<div class="bd">${evidence(f)}${options(f)}</div>` : ''}</div>`;
+    }).join('');
+    return `<div class="grp"><button class="gh" data-group="${group}" aria-expanded="${isOpen}">${mark}${name} <span>${own.length}</span>${chevron}</button>${lines}</div>`;
+  }).join('');
+};
+
+let nodes = {};
+let pinned = null;
+const drawMap = () => {
+  nodes = {};
+  let count = 0;
+  const node = (info, kind, html, kids = [], { cut = false, big = false } = {}) => {
+    const id = `n${count++}`;
+    nodes[id] = { ...info, cut, kids: kids.map((k) => k.id) };
+    for (const k of kids) nodes[k.id].up = id;
+    return { id, html: `<div class="nd ${big ? 'big' : ''} ${cut ? 'off' : ''}"><button class="cd ${kind}" id="${id}" data-node="${id}" aria-expanded="false">${html}</button>${kids.length ? `<div class="kids">${kids.map((k) => k.html).join('')}</div>` : ''}</div>` };
+  };
+  const end = (text, info, cut) => node(info, 'end', `<b>${esc(text)}</b>`, [], { cut });
+  const decision = (f) => {
+    const isChanged = changed(f);
+    const kids = childrenOf(f).map((w) => issue(w, isChanged));
+    if (f.commit && !kids.length) kids.push(end(`커밋 ${f.commit}`, { f }, isChanged));
+    if (f.filed) kids.push(end(`이슈 ${f.filed}`, { f }, isChanged));
+    if (isChanged) kids.push(end('답을 보내면 반영합니다', { f }));
+    else if (f.group === 'open') kids.push(end('답을 기다립니다', { f }));
+    const mark = f.group === 'open' ? openIcon : GROUPS[f.group][1];
+    const state = chosen(f) === null ? '정해 주세요' : f.options[chosen(f)][0];
+    return node({ f, isDecision: true }, `dec ${f.group} ${isChanged ? 'ch' : ''}`, `${mark}<span><small>${esc(f.short)}</small><b>${esc(state)}</b></span>`, kids);
+  };
+  const collected = (w, group) => {
+    const own = w.items.filter((f) => f.group === group);
+    const alone = own.filter((f) => childrenOf(f).length || changed(f));
+    const rest = own.filter((f) => !alone.includes(f));
+    const single = alone.map((f) => decision({ ...f, chosen: f.chosen ?? 0, options: f.options.length ? f.options : [[GROUPS[group][0], '']] }));
+    if (rest.length === 0) return single;
+    const info = { list: rest, name: GROUPS[group][0] };
+    const went = [...new Set(rest.map((f) => (group === 'filed' ? `이슈 ${f.filed}` : group === 'fixed' && f.commit ? `커밋 ${f.commit}` : '')).filter(Boolean))];
+    return [...single, node(info, 'dec', `${GROUPS[group][1]}<span><b>${GROUPS[group][0]} ${rest.length}건</b></span>`, went.map((text) => end(text, info)))];
+  };
+  const branches = (w) => [
+    ...['open', 'person', 'session'].flatMap((group) => w.items.filter((f) => f.group === group).map(decision)),
+    ...['fixed', 'filed', 'dropped'].flatMap((group) => collected(w, group)),
+  ];
+  const issue = (w, cut = false) => node({ w }, `iss ${w.from ? 'new' : ''}`, `<small>${esc(w.id)}${w.from ? ' 새 서브이슈' : ''}</small><b>${esc(w.title)}</b>`, branches(w), { cut });
+  const roots = issues.filter((w) => !w.from);
+  const root = node({ isRoot: true }, 'root', `<b>합의</b><small>${data.agreed.length}가지</small>`, roots.flatMap((w) => (w.isRun ? branches(w) : [issue(w)])), { big: true });
+  $('#tree').className = many ? '' : 'one';
+  $('#tree').innerHTML = root.html;
+  fitMap();
+  drawWires();
+};
+const fitMap = () => {
+  const map = $('#map');
+  map.classList.remove('narrow');
+  const edge = document.documentElement.clientWidth - 18;
+  map.classList.toggle('narrow', [...map.querySelectorAll('.cd')].some((c) => c.getBoundingClientRect().right > edge));
+};
+const pathOf = (id) => {
+  const path = new Set([id]);
+  for (let up = nodes[id].up; up; up = nodes[up].up) path.add(up);
+  const down = (x) => nodes[x].kids.forEach((k) => { path.add(k); down(k); });
+  down(id);
+  return path;
+};
+const drawWires = (lit) => {
+  const box = $('#map').getBoundingClientRect();
+  const place = (id) => {
+    const r = document.getElementById(id).getBoundingClientRect();
+    return { left: r.left - box.left, right: r.right - box.left, y: r.top - box.top + r.height / 2 };
+  };
+  const isLit = (id) => Boolean(lit?.has(id));
+  const wires = Object.entries(nodes).flatMap(([id, n]) => n.kids.map((k) => [id, k])).sort((a, b) => isLit(a[1]) - isLit(b[1]));
+  $('#mw').innerHTML = wires.map(([from, to]) => {
+    const a = place(from);
+    const b = place(to);
+    const turn = b.left - 14;
+    const dy = b.y - a.y;
+    const bend = Math.min(8, Math.abs(dy) / 2);
+    const sign = Math.sign(dy);
+    const d = Math.abs(dy) < 1 ? `M${a.right} ${a.y}H${b.left}`
+      : `M${a.right} ${a.y}H${turn - bend}Q${turn} ${a.y} ${turn} ${a.y + sign * bend}V${b.y - sign * bend}Q${turn} ${b.y} ${turn + bend} ${b.y}H${b.left}`;
+    const { cut, w } = nodes[to];
+    const isNew = !cut && Boolean(w?.from || (nodes[from].f && w));
+    return `<path d="${d}" fill="none" stroke="${isLit(to) || isNew ? 'var(--blue)' : 'var(--r)'}" stroke-width="${isLit(to) ? 2.5 : 1.5}" opacity="${lit && !isLit(to) ? 0.25 : 1}" ${cut ? 'stroke-dasharray="3 4"' : ''}/>`;
+  }).join('');
+};
+const light = (id) => {
+  const path = id && nodes[id] ? pathOf(id) : null;
+  $('#map').classList.toggle('lit', Boolean(path));
+  document.querySelectorAll('.cd').forEach((c) => {
+    c.classList.toggle('on', Boolean(path?.has(c.id)));
+    c.setAttribute('aria-expanded', c.id === pinned);
+  });
+  drawWires(path);
+};
+const drawPopup = () => {
+  const popup = $('#pop');
+  popup.hidden = !pinned;
+  if (!pinned) {
+    light(null);
+    return;
+  }
+  const n = nodes[pinned];
+  const head = (text) => `<h3>${esc(text)}</h3>`;
+  if (n.isRoot) popup.innerHTML = head('시작할 때 합의한 것') + terms(data.agreed);
+  else if (n.w) popup.innerHTML = `${head(`${n.w.id} ${n.w.title}`)}${n.w.result ? `<p>${esc(n.w.result)}</p>` : ''}${terms(n.w.commits.map((c) => ['커밋', c.text ? `${c.hash}, ${c.text}` : c.hash]))}`;
+  else if (n.f) popup.innerHTML = head(n.f.title) + evidence(n.f) + options(items[n.f.id]);
+  else popup.innerHTML = `${head(`${n.name} ${n.list.length}건`)}<ul>${n.list.map((f) => `<li>${esc(f.title)}</li>`).join('')}</ul>`;
+  const box = $('#map').getBoundingClientRect();
+  const r = document.getElementById(pinned).getBoundingClientRect();
+  popup.style.left = `${Math.max(0, Math.min(r.left - box.left, box.width - popup.offsetWidth))}px`;
+  popup.style.top = `${r.bottom - box.top + 8}px`;
+  light(pinned);
+};
+
+const copy = async (button) => {
+  const text = messages().join('\n');
+  let isCopied = true;
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = text;
+    document.body.append(area);
+    area.select();
+    isCopied = document.execCommand('copy');
+    area.remove();
+  }
+  button.textContent = isCopied ? '복사됨' : '복사 실패';
+  setTimeout(() => { button.textContent = '답 복사'; }, 1400);
+};
+const toggle = (set, value) => (set.has(value) ? set.delete(value) : set.add(value));
+const focus = (selector) => $(selector)?.focus({ preventScroll: true });
+
+document.addEventListener('click', (e) => {
+  const button = e.target.closest('button');
+  if (pinned && !e.target.closest('#map')) {
+    pinned = null;
+    drawPopup();
+  }
+  if (!button) return;
+  const { node, row, group, item, option, i } = button.dataset;
+  if (node) {
+    pinned = pinned === node ? null : node;
+    drawPopup();
+  } else if (row) {
+    toggle(openRows, row);
+    drawProgress();
+    focus(`[data-row="${CSS.escape(row)}"]`);
+  } else if (group) {
+    toggle(openGroups, group);
+    drawList();
+    focus(`[data-group="${group}"]`);
+  } else if (item) {
+    selected = selected === Number(item) ? null : Number(item);
+    drawList();
+    focus(`[data-item="${item}"]`);
+  } else if (option) {
+    const place = ['#pop', '#ask', '#list'].find((s) => button.closest(s));
+    answers.set(Number(option), Number(i));
+    drawQuestions();
+    drawMap();
+    drawList();
+    if (pinned) {
+      pinned = Object.keys(nodes).find((id) => nodes[id].isDecision && nodes[id].f.id === Number(option)) ?? null;
+      drawPopup();
+    }
+    focus(`${place} [data-option="${option}"][data-i="${i}"]`);
+  } else if (button.id === 'copy') copy(button);
+});
+$('#flt').addEventListener('change', (e) => {
+  filter = e.target.value;
+  selected = null;
+  drawList();
+});
+$('#map').addEventListener('pointerover', (e) => {
+  if (!pinned && e.pointerType !== 'touch') light(e.target.closest('.cd')?.id);
+});
+$('#map').addEventListener('pointerleave', () => {
+  if (!pinned) light(null);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || !pinned) return;
+  const id = pinned;
+  pinned = null;
+  drawPopup();
+  document.getElementById(id)?.focus();
+});
+document.addEventListener('pointermove', (e) => {
+  const tip = $('#tip');
+  const bar = e.target.closest?.('.sg');
+  tip.hidden = !bar;
+  if (!bar) return;
+  const [name, ...lines] = tips[bar.dataset.tip];
+  tip.innerHTML = `<b>${esc(name)}</b>${lines.map(esc).join('<br>')}`;
+  tip.style.left = `${Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 10)}px`;
+  tip.style.top = `${e.clientY + 18}px`;
+});
+
+drawHead();
+drawQuestions();
+drawMap();
+drawProgress();
+drawList();
+let width = innerWidth;
+new ResizeObserver(() => {
+  if (innerWidth !== width) fitMap();
+  width = innerWidth;
+  if (pinned) drawPopup();
+  else drawWires();
+}).observe(document.body);
+}
+</script>
+</body>
+</html>

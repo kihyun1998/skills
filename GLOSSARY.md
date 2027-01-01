@@ -183,6 +183,20 @@ through the panel `path-band`, which draws that chip (ADR-0099).
 _Avoid_: run state (the retired sixteen-slot ledger, ADR-0071), todo, progress
 file
 
+**Run record** (thegraph):
+What a run writes down as it happens for its **Run page**: each step, review,
+finding, commit, question and answer, a line each with the time the script wrote
+it. It is beside the **Run sheet**, named after it, and deleted with it
+(ADR-0107).
+_Avoid_: log (a product's own transcript, which nothing here reads), the record
+(`check-it`'s list of the files there before the run)
+
+**Run page** (thegraph):
+The one HTML file a run leaves: what was decided, by whom, on what evidence and
+what followed from it. A script makes it from the **Run record**, and it outlives
+the run (ADR-0107).
+_Avoid_: closing report (the text a run ends with), dashboard
+
 **Run agreement** (thegraph):
 The person's one answer at the confirm stop that settles four things for the
 whole run: push and close, review findings left unfixed, problems outside the

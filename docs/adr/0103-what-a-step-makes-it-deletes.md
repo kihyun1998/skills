@@ -1,5 +1,9 @@
 # ADR-0103 — What a step makes, it deletes; `clean-it` holds the rules and finds what was missed
 
+> **Extended by [ADR-0107](0107-a-run-leaves-one-page-of-what-was-decided.md).**
+> A run's page is the one thing a run leaves on purpose: it is kept at the run's
+> end, and `clean-it` lists the pages and deletes those the person agrees to.
+
 > **Amended 2026-11-23 for #136, and that amendment reversed 2026-11-23 by
 > #142: there is no shared build folder.** #136 moved the one build folder per
 > repository beside the repository, shared across runs and kept; #142 removed

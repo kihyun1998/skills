@@ -294,10 +294,17 @@ gap as one item. The groups are four:
    agent's drops with why, and the reviewer's *already decided* with the
    record.
 
-Each line gives its number, the review it came from, the file and line, the
+**The report opens with a line `Findings: <n>`**, and each finding's line starts
+with its number and a full stop (`3. `), 1 to n; no other line in it starts so,
+since a script counts them. Each line gives its number, the review it came from and the
+finding's number there (`reviewer 2, lens 1`), the file and line, the
 finding in one sentence, its evidence (the command and what it printed, or the
 quoted source), and, for groups 1 and 2, whether this change introduced it and
 how that was measured.
+
+**In a run that keeps a record** (`thegraph`'s *The run's page*), give the
+report's findings to it now, before anything is fixed: group 1 as `fixed`,
+groups 2 and 3 as `open`, group 4 as `dropped`.
 
 **Then group 1 is fixed**, through `make-it`, called again with `Skill` (from
 Codex or Antigravity, as [codex.md](codex.md) and [antigravity.md](antigravity.md)

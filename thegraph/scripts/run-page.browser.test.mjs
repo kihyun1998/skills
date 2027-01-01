@@ -1,0 +1,221 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { closing, clusterRun, removeFolder, scratchFolder, startRun } from './run-page.example.mjs';
+
+const programs = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean);
+const chrome = [
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+  ...programs.flatMap((dir) => [join(dir, 'Google', 'Chrome', 'Application', 'chrome.exe'), join(dir, 'Microsoft', 'Edge', 'Application', 'msedge.exe')]),
+  '/usr/bin/google-chrome', '/usr/bin/chromium', '/usr/bin/chromium-browser',
+].find((path) => existsSync(path));
+const skip = chrome ? false : 'no Chrome, Chromium or Edge in its usual place, so the page was not opened';
+
+const scratch = scratchFolder();
+const shots = process.env.RUN_PAGE_SHOTS;
+let browser;
+let socket;
+let session;
+let next = 0;
+const waiting = new Map();
+const requested = [];
+const errors = [];
+
+const send = (method, params = {}, sessionId = session) => new Promise((done, failed) => {
+  next += 1;
+  waiting.set(next, { done, failed });
+  socket.send(JSON.stringify({ id: next, method, params, ...(sessionId && { sessionId }) }));
+});
+const js = async (expression) => {
+  const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+  if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text);
+  return r.result.value;
+};
+const until = async (ready, what) => {
+  for (let i = 0; i < 200; i += 1) {
+    const value = await ready();
+    if (value) return value;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`waited 10 s for ${what}`);
+};
+const view = (width, scheme = 'light') => Promise.all([
+  send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 600 }),
+  send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] }),
+]);
+const open = async (path, { width = 1280, scheme } = {}) => {
+  await view(width, scheme);
+  requested.length = 0;
+  errors.length = 0;
+  await send('Page.navigate', { url: pathToFileURL(path).href });
+  await until(() => js('document.readyState === "complete" && location.protocol === "file:"'), 'the page');
+};
+const shot = async (name) => {
+  if (!shots) return;
+  const { contentSize } = await send('Page.getLayoutMetrics').then((m) => ({ contentSize: m.cssContentSize }));
+  const { data } = await send('Page.captureScreenshot', { captureBeyondViewport: true, clip: { x: 0, y: 0, width: contentSize.width, height: contentSize.height, scale: 1 } });
+  writeFileSync(join(shots, `${name}.png`), Buffer.from(data, 'base64'));
+};
+const press = (find) => js(`(() => { const b = ${find}; b.click(); return true; })()`);
+const node = (text) => `[...document.querySelectorAll('.cd')].find((c) => c.textContent.includes(${JSON.stringify(text)}))`;
+const option = (place, text) => `[...document.querySelectorAll('${place} .op')].find((b) => b.textContent.includes(${JSON.stringify(text)}))`;
+
+let cluster;
+let one;
+
+before(async () => {
+  if (skip) return;
+  const many = clusterRun(join(scratch, 'many'), { evil: '</script><script>window.broken=1</script><img src="https://example.invalid/x.png" onerror="window.broken=1">' });
+  many.at(112).go('page', many.json(closing));
+  cluster = many.page;
+  const alone = startRun(join(scratch, 'one'));
+  alone.go('begin');
+  alone.at(1).go('plan', alone.json({ issue: { id: '#7', title: '주문 검색' }, agreed: [['범위', '이름으로 찾기']] }));
+  alone.go('step', 'write', '--issue', '#7');
+  alone.at(20).commit('search');
+  alone.go('page', alone.json({ done: '이름으로 주문을 찾습니다' }));
+  one = alone.page;
+  const profile = join(scratch, 'profile');
+  mkdirSync(profile);
+  browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-gpu', 'about:blank'], { stdio: 'ignore', windowsHide: true });
+  const port = join(profile, 'DevToolsActivePort');
+  const [number, path] = (await until(() => existsSync(port) && readFileSync(port, 'utf8').split('\n')[1] && readFileSync(port, 'utf8'), 'Chrome to start')).split('\n');
+  socket = new WebSocket(`ws://127.0.0.1:${number}${path.trim()}`);
+  await new Promise((done, failed) => {
+    socket.onopen = done;
+    socket.onerror = () => failed(new Error('could not reach Chrome'));
+  });
+  socket.onmessage = ({ data }) => {
+    const m = JSON.parse(data);
+    if (m.method === 'Network.requestWillBeSent') requested.push(m.params.request.url);
+    if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text);
+    if (!m.id) return;
+    const { done, failed } = waiting.get(m.id);
+    waiting.delete(m.id);
+    if (m.error) failed(new Error(m.error.message));
+    else done(m.result);
+  };
+  const { targetId } = await send('Target.createTarget', { url: 'about:blank' }, null);
+  ({ sessionId: session } = await send('Target.attachToTarget', { targetId, flatten: true }, null));
+  await Promise.all(['Page.enable', 'Runtime.enable', 'Network.enable'].map((m) => send(m)));
+});
+
+after(async () => {
+  if (browser) {
+    const ended = new Promise((done) => browser.once('exit', done));
+    await Promise.race([send('Browser.close', {}, null), ended]).catch(() => browser.kill());
+    await ended;
+    socket.close();
+  }
+  removeFolder(scratch);
+});
+
+test('markup in the evidence is shown as text, and the page asks for nothing but itself', { skip }, async () => {
+  await open(cluster);
+  await press(node('환불한 주문은?'));
+  const seen = await js('({ text: document.querySelector("#pop").textContent, images: document.images.length, broken: window.broken ?? null })');
+  assert.match(seen.text, /<\/script><script>window\.broken=1<\/script><img src="https:\/\/example\.invalid\/x\.png"/);
+  assert.deepEqual([seen.images, seen.broken], [0, null]);
+  assert.deepEqual(requested.filter((url) => !url.startsWith('file:')), []);
+  assert.equal(requested.length, 1);
+  assert.deepEqual(errors, []);
+});
+
+test('the tree puts a sub-issue found during the run under the decision that led to it, and counts what was handled at once', { skip }, async () => {
+  await open(cluster);
+  const under = (parent) => js(`[...${node(parent)}.parentElement.querySelectorAll(':scope > .kids > .nd > .cd')].map((c) => c.innerText.replace(/\\s+/g, ' ').trim())`);
+  assert.deepEqual(await under('합의'), ['#11 CSV로 내보내기', '#12 메일로 보내기']);
+  assert.deepEqual(await under('#11'), ['쉼표가 든 이름을 어떻게 할까요? 정해 주세요', '취소한 주문 빼고 내보내기', '바로 고친 일 1건', '고칠 필요가 없던 일 1건']);
+  assert.deepEqual(await under('취소한 주문빼고'), ['#15 새 서브이슈 취소한 주문 빼기']);
+  assert.deepEqual(await under('#15'), ['환불한 주문은? 남기기']);
+  assert.deepEqual(await js('[...document.querySelectorAll(".gh")].map((g) => [g.innerText.trim().replace(/\\s+/g, " "), g.getAttribute("aria-expanded")])'), [['직접 정한 일 1', 'true'], ['조사하고 대신 정한 일 2', 'true'], ['바로 고친 일 1', 'true'], ['고칠 필요가 없던 일 1', 'false']]);
+  await shot('many-light');
+});
+
+test('choosing another option strikes out what followed, and the copied answers name the issue, the question and the option', { skip }, async () => {
+  await open(cluster);
+  await js('navigator.clipboard.writeText = (text) => { window.copied = text; return Promise.resolve(); }; true');
+  assert.equal(await js('document.querySelector("#tray").hidden'), true);
+  await press(option('#ask', '따옴표로 감싸기'));
+  await press(node('취소한 주문빼고'));
+  await press(option('#pop', '함께 내보내기'));
+  assert.equal(await js('document.querySelector(".cd[aria-expanded=true]").innerText.split("\\n")[0].trim()'), '취소한 주문');
+  const struck = await js('[...document.querySelectorAll(".cd")].filter((c) => c.closest(".off")).map((c) => c.innerText.replace(/\\s+/g, " ").trim())');
+  assert.deepEqual(struck.slice(0, 2), ['#15 새 서브이슈 취소한 주문 빼기', '환불한 주문은? 남기기']);
+  assert.ok(!struck.some((text) => text.includes('#12')));
+  assert.equal(await js('document.querySelector("#tt").textContent'), '보낼 답 2개');
+  await shot('many-changed');
+  await press('document.querySelector("#copy")');
+  assert.equal(await until(() => js('window.copied'), 'the copy'), '#11 취소한 주문도 내보낼까? → 함께 내보내기\n#11 쉼표가 든 이름을 어떻게 할까요? → 따옴표로 감싸기');
+  await press(option('#pop', '빼고 내보내기'));
+  assert.equal(await js('document.querySelectorAll(".off").length'), 0);
+  assert.equal(await js('document.querySelector("#tt").textContent'), '보낼 답 1개');
+});
+
+test('pointing at a node keeps its path and dims the rest', { skip }, async () => {
+  await open(cluster);
+  const { x, y } = await js(`(() => { const r = ${node('#15')}.getBoundingClientRect(); scrollTo(0, r.top - 200); const s = ${node('#15')}.getBoundingClientRect(); return { x: s.left + 20, y: s.top + 10 }; })()`);
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y });
+  const lit = await js('[...document.querySelectorAll(".cd.on")].map((c) => c.innerText.split("\\n")[0].trim())');
+  assert.deepEqual(lit.slice(0, 5), ['합의', '#11', '취소한 주문', '#15 새 서브이슈', '환불한 주문은?']);
+  assert.ok(!lit.includes('#12'));
+});
+
+test('a row of the progress opens into its steps, and a single issue shows them as the rows', { skip }, async () => {
+  await open(cluster);
+  const rows = () => js('[...document.querySelectorAll("#tb .tr .nm")].map((r) => r.innerText.replace(/\\s+/g, " ").trim())');
+  assert.deepEqual(await rows(), ['#11 CSV로 내보내기', '#15 취소한 주문 빼기', '#12 메일로 보내기']);
+  await press('document.querySelector("[data-row=\'#11\']")');
+  assert.deepEqual((await rows()).slice(0, 7), ['#11 CSV로 내보내기', '작성', '테스트와 확인', '기본 리뷰', '빠진 것 찾기', '지적 재현', '고치고 다시 확인']);
+  await open(one);
+  assert.deepEqual(await rows(), ['작성']);
+  assert.deepEqual(await js('[document.querySelector("#asks").hidden, document.querySelector("#flt").hidden]'), [true, true]);
+  await shot('one-light');
+});
+
+test('a tree too wide for the window becomes the indented list instead of running off the side', { skip }, async () => {
+  const seen = () => js('({ width: document.documentElement.scrollWidth, wires: getComputedStyle(document.querySelector("#mw")).display })');
+  await open(cluster, { width: 1100 });
+  await press(node('환불한 주문은?'));
+  await press(option('#pop', '빼기'));
+  assert.deepEqual(await seen(), { width: 1100, wires: 'none' });
+  await view(1440);
+  assert.deepEqual(await until(async () => { const now = await seen(); return now.wires !== 'none' && now; }, 'the tree to come back'), { width: 1440, wires: 'block' });
+});
+
+test('light and dark each keep the text readable', { skip }, async () => {
+  const contrast = `(() => {
+    const canvas = new OffscreenCanvas(1, 1).getContext('2d', { willReadFrequently: true });
+    const light = (color) => { canvas.fillStyle = color; canvas.fillRect(0, 0, 1, 1); const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((v) => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const page = light(getComputedStyle(document.body).backgroundColor);
+    return { page, worst: Math.min(...['#t', '#sum', '.op small', '.li span'].map((s) => light(getComputedStyle(document.querySelector(s)).color)).map((l) => (Math.max(l, page) + 0.05) / (Math.min(l, page) + 0.05))) };
+  })()`;
+  await open(cluster, { scheme: 'light' });
+  const light = await js(contrast);
+  await open(cluster, { scheme: 'dark' });
+  const dark = await js(contrast);
+  await shot('many-dark');
+  assert.ok(light.page > 0.9 && dark.page < 0.05, JSON.stringify({ light, dark }));
+  assert.ok(light.worst >= 4.5 && dark.worst >= 4.5, JSON.stringify({ light, dark }));
+});
+
+test('at the width of a phone nothing runs off the side and the tree is an indented list', { skip }, async () => {
+  await open(cluster, { width: 390 });
+  await press('document.querySelector("[data-row=\'#11\']")');
+  const seen = await js(`({
+    width: document.documentElement.scrollWidth,
+    off: [...document.querySelectorAll('.pg *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > 391 && !e.closest('.tk'); }).map((e) => e.className || e.tagName),
+    wires: getComputedStyle(document.querySelector('#mw')).display,
+    indents: ['#11', '취소한 주문빼고', '#15'].map((t) => [...document.querySelectorAll('.cd')].find((c) => c.textContent.includes(t)).getBoundingClientRect().left),
+  })`);
+  await shot('many-phone');
+  assert.equal(seen.width, 390);
+  assert.deepEqual(seen.off, []);
+  assert.equal(seen.wires, 'none');
+  assert.ok(seen.indents[0] < seen.indents[1] && seen.indents[1] < seen.indents[2], JSON.stringify(seen.indents));
+});

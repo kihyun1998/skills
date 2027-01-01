@@ -392,6 +392,27 @@ test('commit commits a tracked and an untracked file, exactly those two, with th
   assert.equal(git(c.tree, 'status', '--porcelain'), '');
 });
 
+test('commit puts its hash on the run\'s record where the run keeps one, and a record it cannot write stops no commit', () => {
+  const c = commitTree('recorded', { 'a.c': 'int a;\n' });
+  const made = join(c.folder, 'sheet.made');
+  const record = join(c.folder, 'sheet.record.jsonl');
+  mkdirSync(made);
+  const commit = (text) => {
+    writeFileSync(join(c.tree, 'a.c'), text);
+    return call(here, ['commit', '--run-folder', made, '-F', c.message], c.tree, gitEnv);
+  };
+  writeFileSync(record, '');
+  assert.equal(commit('int a = 1;\n').status, 0);
+  const lines = readFileSync(record, 'utf8').trimEnd().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(lines.map(({ at, ...rest }) => [typeof at, rest]), [['number', { kind: 'commit', hash: c.head(), repo: resolve(git(c.tree, 'rev-parse', '--show-toplevel').trim()) }]]);
+  if (process.platform === 'win32' || process.getuid?.() === 0) return;
+  chmodSync(record, 0o400);
+  const r = commit('int a = 2;\n');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stderr, /the run's record .*sheet\.record\.jsonl could not be written/);
+  assert.equal(r.stdout.split('\n')[0], c.head());
+});
+
 test('commit given paths commits only those, tracked, new or deleted, and prints them', () => {
   const c = commitTree('named', { 'a.c': 'int a;\n', 'b.c': 'int b;\n', 'gone.c': 'int g;\n' });
   writeFileSync(join(c.tree, 'a.c'), 'int a = 1;\n');

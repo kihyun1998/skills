@@ -1,11 +1,11 @@
 import { CheckItError, REVIEWS, REVIEW_PASSED, readRun } from './assemble.mjs';
+import { findingsCount } from './run-record.mjs';
 import { CALLERS, ROWS, RUNNERS, route } from './runners.mjs';
 
 const fail = (message) => {
   throw new CheckItError(message);
 };
 
-const FINDINGS_LINE = /^Findings:\s*(\d+)\s*$/m;
 const RUNNER_FAILED = new Set([3, 4]);
 const reviewed = () => Object.keys(REVIEWS).filter((r) => REVIEWS[r].proved);
 
@@ -37,8 +37,7 @@ const said = (result) => (result.stderr ?? '').trim().replace(/^check-it: /, '')
 
 function holdsFinding(path, deps) {
   if (!deps.isFile(path)) return true;
-  const m = FINDINGS_LINE.exec(deps.readFile(path));
-  return m === null || Number(m[1]) > 0;
+  return findingsCount(deps.readFile(path)) !== 0;
 }
 
 export async function reviewAll(names, opts, deps) {

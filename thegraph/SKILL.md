@@ -119,7 +119,7 @@ put into a command, except under *that run is over*: a worker's name goes to
 `hc` as `hc ls` gave it, and a path from the other run's ledger is deleted
 only once shown.
 
-**Then make its run folder** (`<run sheet>.made/`) and its ledger (`<run sheet>.made.md`): `check-it`'s script stops where the run folder is not there. When the run's first run folder is made, before any change is written, run `node <check-it>/scripts/check-it.mjs record --run-folder <run folder>` in the repository, `<check-it>` being `check-it`'s folder: it records the files there before the run, untracked or already modified, which `check-it` then leaves out of the change while they are unchanged, as `check-it` says. A run continued in place keeps its run folder whole, its record included, and records nothing. A run started over or moved keeps the earlier attempt's first record, since a record made now would take that attempt's new files for files there before the run: where the earlier sheet has its run folder beside it (`<earlier sheet>.made/`, the path made from that sheet's path, never typed), run `record --run-folder <run folder> --from <earlier run folder>` instead, and once it exits 0 and the takeover in the next paragraph is done, delete the earlier run folder whole, as [`clean-it`'s rules](../clean-it/RULES.md) say a run folder goes at its run's end. What `--from` carries, its claim included, and where it stops, is `check-it`'s to say. An earlier attempt with no run folder beside its sheet ended before writing any change, so there is nothing to carry: the run records as a new one does, continued in place or not.
+**Then make its run folder** (`<run sheet>.made/`) and its ledger (`<run sheet>.made.md`): `check-it`'s script stops where the run folder is not there. Begin the run's record with it (*The run's page*, below), before `check-it`'s `record`: a run folder that holds that list and no run record is a run that began without one. When the run's first run folder is made, before any change is written, run `node <check-it>/scripts/check-it.mjs record --run-folder <run folder>` in the repository, `<check-it>` being `check-it`'s folder: it records the files there before the run, untracked or already modified, which `check-it` then leaves out of the change while they are unchanged, as `check-it` says. A run continued in place keeps its run folder whole, its record included, and records nothing. A run started over or moved keeps the earlier attempt's first record, since a record made now would take that attempt's new files for files there before the run: where the earlier sheet has its run folder beside it (`<earlier sheet>.made/`, the path made from that sheet's path, never typed), run `record --run-folder <run folder> --from <earlier run folder>` instead, and once it exits 0 and the takeover in the next paragraph is done, delete the earlier run folder whole, as [`clean-it`'s rules](../clean-it/RULES.md) say a run folder goes at its run's end. What `--from` carries, its claim included, and where it stops, is `check-it`'s to say. An earlier attempt with no run folder beside its sheet ended before writing any change, so there is nothing to carry: the run records as a new one does, continued in place or not.
 
 **A run started over or moved takes over the earlier attempt's worktree and branch**, where the earlier sheet's `tree` line names a worktree, instead of ending them: they hold that attempt's commits, which no merge may have taken in yet. Before the earlier run folder goes, this run's `tree` line names that worktree, and the worktree's ledger line is written into this run's ledger, and a line `<path> | moved, <this run's ledger>` appended to the earlier one, not a `deleted` line. Its branch keeps its name, `tg-<earlier run id>`, and every command below that names `tg-<run id>` or the worktree's path uses the run id in that path. Where that attempt recorded its worktree in `<earlier run folder>/wt/` (below), carry that record into `<run folder>/wt/` the same way, `record --from`, the folder made first. Where `hc` is there, that attempt's live workers are ended as *that run is over* ends a run's workers, found by the name prefix `tg-<earlier run id>-` in `hc ls`, since one left running keeps writing to the tree this run takes over.
 
@@ -130,7 +130,7 @@ The brief and output `check-it` keeps of a review run that failed are put to
 the person first, with their size, as those rules say: they are the one record
 of why that review did not run.
 
-**Delete it when the run ends, after the last person has seen what it carried:**
+**Delete it when the run ends, with the files named after it, after the last person has seen what it carried:**
 once `ask-it` has put the carried items in front of them, or reported what it
 did with them under the run's agreement, or once `check-it` is
 done with nothing carried for a run that commits nothing, or at the confirm stop for a change that ends there, or
@@ -293,6 +293,42 @@ session's files included, and adds a file git does not track yet first, since
 `git commit -- <path>` refuses it until it is added (git 2.50.1, tried
 2026-11-23). Never `git add -A`, `git commit -a`, or a commit after a wide add. In the main tree, those paths are then released (*In the same
 tree*, above).
+
+## The run's page
+
+**Every run that gets past the confirm stop leaves one HTML page** of what was
+decided, by whom, on what evidence and what followed from it, a prose run
+included. It is kept in `pages/` beside the run sheet after the run's files are
+deleted, as [`clean-it`'s rules](../clean-it/RULES.md) say
+([ADR-0107](../docs/adr/0107-a-run-leaves-one-page-of-what-was-decided.md)).
+The script puts data into a fixed page; **record as each thing happens, since
+the script stamps the time it is called**. Read [run-page.md](run-page.md)
+before the first command: it holds the commands and the form of their data.
+
+| When | Command |
+|---|---|
+| the run folder is made, or a run is picked up again | `begin`; for a run started over or moved, `begin --from <earlier run folder>`, before that folder and the files named after its sheet go |
+| right after the first `begin` | `plan`, with the issue and its sub-issues, so a question at the confirm stop has an issue to belong to |
+| just before anything is put to the person, the confirm stop included | `ask`, with the question as its item where its answer is a decision about the work |
+| the person has answered | `answer` |
+| the confirm stop is answered and the run goes on | `plan`, with what was agreed and any change to the sub-issues |
+| `make-it` begins on an issue | `step write` |
+| `check-it` begins | `step check` |
+| `check-it`'s findings report is written | `items --report` |
+| fixing what came up begins, in `check-it` or in `ask-it` | `step fix` |
+| a call this run makes itself that the person might have made otherwise | `items`, group `session` |
+| a sub-issue is found and joins the run | `plan`, its `from` the item that led to it |
+| `ask-it` is about to put its questions, and again at the run's end | `page`, as `ask-it` says |
+
+An open decision has no `ask-it`: its choice is an `ask` and an `answer`, and
+`page` runs once the person has decided.
+
+**Give the person the page's path, and do not open it.** Text the person pastes
+back from it is an answer like any other, a line for each:
+`<issue> <question> → <option>`. Record it with `answer`, and carry it out; one
+that changes a call already carried out is work on its issue again. Where `page`
+refuses, correct the data it names. Where no page can be made, the run ends
+with its text report, which says why there is none.
 
 ## One issue, or a cluster
 

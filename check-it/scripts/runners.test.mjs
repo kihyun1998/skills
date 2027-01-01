@@ -196,6 +196,46 @@ test('a report that does not quote its brief\'s end line is a review that did no
   }
 });
 
+test('a review that ran goes on the run\'s record with when it began and ended and how many findings it gave, and one that failed does not', () => {
+  const MADE = resolve('/work/sheet.made');
+  const RECORD = resolve('/work/sheet.record.jsonl');
+  const at = (folder) => ['run', 'reviewer', '--caller', 'claude', '--runner', 'codex', '--model', 'gpt-6.1-sol', '--issue', 'owner/repo#7', '--run-folder', folder, '--ledger', '/work/run.md'];
+  for (const folder of [MADE, join(MADE, 'wt')]) {
+    const f = fakeDeps({ outcome: writes('Findings: 3\nREPORT', completed(1, 0, 1), { ms: 90_000 }) });
+    f.dirs.add(folder);
+    f.files[RECORD] = '';
+    run(at(folder), f.deps);
+    assert.deepEqual(f.ledger.filter(([p]) => p === RECORD).map(([, line]) => [line.endsWith('\n'), JSON.parse(line)]), [
+      [true, { at: 91_000, kind: 'review', review: 'reviewer', start: 1_000, findings: 3 }],
+    ], folder);
+  }
+  const failing = fakeDeps({ outcome: () => ({ status: 1, stderr: 'broke' }) });
+  failing.dirs.add(MADE);
+  failing.files[RECORD] = '';
+  assert.throws(() => run(at(MADE), failing.deps), RunnerFailed);
+  assert.deepEqual(failing.ledger.filter(([p]) => p === RECORD), []);
+});
+
+test('lens over the options of an open decision is marked so on the record, since its findings are no change\'s', () => {
+  const MADE = resolve('/work/sheet.made');
+  const RECORD = resolve('/work/sheet.record.jsonl');
+  const CHANGE = resolve('/work/options.md');
+  const f = fakeDeps({ realParts: true, outcome: writes('Findings: 3\nREPORT', completed(1, 0, 1)) });
+  f.dirs.add(MADE);
+  f.files[RECORD] = '';
+  f.files[CHANGE] = 'the options';
+  run(['run', 'lens', '--caller', 'claude', '--runner', 'codex', '--model', 'gpt-6.1-sol', '--issue', 'owner/repo#7', '--run-folder', MADE, '--ledger', '/work/run.md', '--change', CHANGE], f.deps);
+  assert.deepEqual(f.ledger.filter(([p]) => p === RECORD).map(([, line]) => JSON.parse(line).isOfOptions), [true]);
+});
+
+test('a run with no record beside its run folder gets none from a review', () => {
+  const MADE = resolve('/work/sheet.made');
+  const f = fakeDeps({ outcome: writes('Findings: 3\nREPORT', completed(1, 0, 1)) });
+  f.dirs.add(MADE);
+  run(['run', 'reviewer', '--caller', 'claude', '--runner', 'codex', '--model', 'gpt-6.1-sol', '--issue', 'owner/repo#7', '--run-folder', MADE, '--ledger', '/work/run.md'], f.deps);
+  assert.deepEqual(f.ledger, []);
+});
+
 test('a report that names something unread, or has no Unread line, is a failed run: exit 4, no report saved, and the kept report named for its findings', () => {
   const kept = join(RUN, 'failed', 'reviewer.0000000000000001', 'report.part');
   for (const [unread, why] of [

@@ -46,6 +46,24 @@ item, with the rest as evidence under it. **Only what is real now**: a
 consequence that needs a hypothetical consumer or a feature nobody asked for is
 a drop, with that as its ground.
 
+## The run's page, before the questions and at the end
+
+In a `/thegraph` or `/thegraph-herdr` run that keeps a record, the person reads
+the run's page beside the questions. [`thegraph`'s run-page.md](../thegraph/run-page.md)
+holds the commands.
+
+1. **Before the first question**, and after what the run's agreement let this
+   step fix and file: give each item its group as it now stands (`fixed` with
+   its `commit`, `filed` with its issue, `dropped`, or `open` with its options
+   for each one about to be asked), then run `page` with what was done and each
+   issue's result. Give its path with the first question. Where nothing is left to ask,
+   this is skipped and only the last page is made.
+2. **Around each question**, `ask` before it and `answer` after it.
+3. **At the run's end**, after the push and the closed issues and before the
+   run's files are deleted: give each answered item what came of it, its
+   `commit` or the issue it was `filed` in, then run `page` again with `closed`,
+   and name its path in the closing report.
+
 ## Under the run's agreement
 
 **Read the `agreement` lines under the run sheet's `## Answers` before asking
@@ -72,7 +90,7 @@ this section replaces the question the others put:
      *needed* widens the cluster.
    - Drops go in the closing report with their grounds, unconfirmed.
 3. **Ask what is still to be asked** (below), before the push, since an answer can
-   add a commit.
+   add a commit. The run's page is made first (above).
 4. **Push and close**, where every completion condition is met: each issue's
    acceptance is shown to hold, `check-it` passed, no child is stopped, every
    commit is on the branch being pushed, and no human check is open. *Before the
@@ -331,7 +349,8 @@ the day a consumer changes.
 **A push sends every local commit ahead of the remote, not only this run's.**
 A commit this step makes (a rule recorded, a small follow-up) names the files it
 commits, as `thegraph`'s *A run alongside another* says, and goes on the run
-sheet's `commits` line when it lands, as `thegraph`'s run sheet says. That
+sheet's `commits` line when it lands, as `thegraph`'s run sheet says, and on the
+run's record with `commit`. That
 section also says how it claims and releases its files in the main tree, and
 that in a worktree run it is made in the worktree and merged by the same steps
 as an issue's commit, the new hash going on the `commits` line. Before

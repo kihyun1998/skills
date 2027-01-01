@@ -38,6 +38,10 @@ Each group is measured with `du -sh` on the paths it names, in parallel.
   whose path is in the OS temp folder, under `<repository>.worktrees/` beside
   it, or in a ledger line. Its `git status --short`
   is read too, since `remove` refuses one with changes.
+- **Run pages**: `~/.local/state/thegraph/pages/*.html`, the page each
+  `thegraph` run leaves of what was decided, each with its date and its
+  `<title>`, the issue it is about: the one copy of that run's evidence, so each
+  is asked about by name.
 - **Processes**, listed, from the ledgers' open process lines whose pid is still
   alive with the same command line.
 

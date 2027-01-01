@@ -25,7 +25,8 @@ when the step ends:
   as a dev server or a watcher.
 
 A report, a run sheet and the files named after it are not in this list: their
-own skills say when they go.
+own skills say when they go. A run's page is kept when the run ends, and goes
+only through `clean-it` on the person's yes.
 
 ## The run folder
 

@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { CALLERS, REVIEW_MINUTES, ROWS, RUNNERS, modelRefusal, route } from './runners.mjs';
 import { reviewAll, rowsText } from './review.mjs';
+import { findingsCount, noteOnRecord, reportFile } from './run-record.mjs';
 
 export class CheckItError extends Error {}
 
@@ -572,9 +573,9 @@ export function reportPath(name, opts, deps) {
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id)) fail(`--child ${opts.child} is not an issue number or issue file name`);
     child = `.${id}`;
   }
-  if (runFolder) return join(runFolderOf(opts, deps), `check-it.${name}.md`);
+  if (runFolder) return reportFile(join(runFolderOf(opts, deps), 'check-it'), name);
   if (!/\.md$/i.test(opts.sheet)) fail(`the run sheet ${opts.sheet} does not end in .md`);
-  return `${resolve(deps.cwd, opts.sheet).slice(0, -3)}${child}.${name}.md`;
+  return reportFile(`${resolve(deps.cwd, opts.sheet).slice(0, -3)}${child}`, name);
 }
 
 const normal = (path, repo) => {
@@ -899,6 +900,7 @@ export function runReview(review, opts, deps) {
     if (!/^none\.?$/i.test(unread)) failed(`${runner.name}'s report on ${review} says it did not read ${unread}, ${counts}`, { partial: true });
   }
   deps.moveFile(part, report);
+  noteOnRecord(runFolder, { kind: 'review', review, start, findings: findingsCount(text), ...(opts.change !== undefined && { isOfOptions: true }) }, deps);
   const changed = changedSince(stamps, repo, runFolder, deps);
   const ranAs = models?.length ? ` (ran as ${models.join(', ')})` : '';
   return `${RUN_REPORT}${report}\ncost: ${review} on ${runner.name} ${opts.model}${opts.effort === undefined ? '' : ` ${opts.effort}`}${ranAs}: ${seconds} s, ${count(usage.input)} input tokens (${count(usage.cached)} cached), ${count(usage.output)} output tokens\n${changed.length ? `${TREE_CHANGED}${review}: ${changed.map(shown).join(', ')}\n` : ''}${left && `left: ${left.trim()}\n`}`;
@@ -954,7 +956,9 @@ export function run(argv, deps) {
       const runFolder = runFolderOf(opts, deps);
       refuseMutated(runFolder, args.map((p) => repoPath(repo, p)), deps);
       const files = pickChange(changeIn(repo, opts, deps), args, { repo, runFolder, all: opts.all === true }, deps);
-      return commitChange(repo, files, message, deps);
+      const made = commitChange(repo, files, message, deps);
+      noteOnRecord(runFolder, { kind: 'commit', hash: made.split('\n')[0], repo }, deps);
+      return made;
     }
     case 'name': {
       extra(1);

@@ -1,5 +1,9 @@
 # ADR-0080 — A run keeps a run sheet while it lasts, outside the repository
 
+> **Extended by [ADR-0107](0107-a-run-leaves-one-page-of-what-was-decided.md).**
+> Beside the sheet a run keeps a record (`<run sheet>.record.jsonl`), which goes
+> with it, and the page made from that record stays after the run.
+
 > **Extended by [ADR-0103](0103-what-a-step-makes-it-deletes.md).** Beside the
 > sheet a run keeps a ledger (`<run sheet>.made.md`) and a run folder
 > (`<run sheet>.made/`) for what its steps make; both go at the run's end, after

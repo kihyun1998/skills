@@ -58,6 +58,18 @@ hold them for the whole run: **The signals that do not wait for their turn**,
 decides which this is and the order of the children. Where that section or
 **The order** says *one session*, this file replaces it.
 
+## The run's page
+
+The run leaves the page `thegraph`'s *The run's page* describes, and that
+section and [run-page.md](../thegraph/run-page.md) hold here, with the record
+kept by two hands in the one run folder:
+
+- **this session** runs `begin`, `plan`, each `ask` and `answer`, and, in
+  `ask-it`, `items` for what became of each finding, and `page`. A worker's
+  question is recorded when it is put to the person, with the worker's issue. A
+  sub-issue found during the run is added with `plan` before its worker starts;
+- **a worker** runs `step` and `items` for its issue, as its brief says.
+
 ## Who picks a model
 
 **A person picks every model.** This session conducts on the model the person started
@@ -494,7 +506,8 @@ Over the carried items of every worker, in this session, the findings each
 `check-it` left unfixed among them, and under the run's agreement as `ask-it`'s
 section of that name says. Those to fix, small under the agreement or picked by the
 person, go, for each issue, to one new worker with the findings as its work, on the model that issue ran on: its brief
-says that `check-it` runs 1 to 3 only, and how it commits: one commit for the
+says that `check-it` runs 1 to 3 only, that it records `step fix` and no
+findings report, and how it commits: one commit for the
 picked ones, and one for each small one. It reports `done` after each commit, since
 `verify` reads one: check it with `--base` the hash before it, put its hash on the
 sheet's `commits` line, then send the worker on to the next, and end it after the
@@ -538,6 +551,7 @@ you call keep their files beside it, check-it's reports named with `--sheet <tha
 the conductor's `name findings --sheet` finds it.
 Run folder and ledger: <the conductor's run sheet>.made/ and <the conductor's run sheet>.made.md, shared by every worker of this run (clean-it/RULES.md; an `rm` is written as its *How a delete is written* says)<; where the run moved into a worktree after its run folder was made: "check-it's run folder is <the conductor's run sheet>.made/wt/, which holds the worktree's record (thegraph, A run alongside another)">.
 thegraph: <absolute path of thegraph's SKILL.md, as the conductor read it>
+The run's page: <"no record", where the run began without one, or:> record your issue's steps and findings as they happen, with node <thegraph>/scripts/run-page.mjs, given the run folder above; run-page.md beside that SKILL.md holds the commands. `step write --issue <issue>` as make-it begins, `step check` as check-it begins, `items --report <the findings report>` once that report is written, `step fix` as the fixing begins, and `items` with the group `session` for each call you make yourself that the person might have made otherwise, with its options and its evidence. check-it's script records the reviews and the commit; the conductor records the questions and makes the page
 
 Read these sections of thegraph and hold them for this work: The signals that do
 not wait for their turn, What holds everywhere, Habits.
@@ -666,7 +680,8 @@ inside a shell, as it does in a Herdr tab, the shell is the program `hc` watches
 a worker outlives this session there, which is why a continued run looks for live
 workers first.
 
-**Delete what the run made, then the sheet and every file named after it**:
+**Delete what the run made, then the sheet and every file named after it**, the
+run's page apart, which is kept:
 every item still open in the run's ledger, a worktree's branch as `thegraph`'s
 *A run alongside another* says, and the run folder, as
 [`clean-it`'s rules](../clean-it/RULES.md) say, with the total freed in the closing report,
