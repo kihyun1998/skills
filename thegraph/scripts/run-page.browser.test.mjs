@@ -70,6 +70,7 @@ let cluster;
 let one;
 let plain;
 let asked;
+let loose;
 const short = {};
 
 before(async () => {
@@ -106,6 +107,30 @@ before(async () => {
   waits.go('ask', '--issue', '#8', waits.json({ key: 'undo', title: '되돌릴 수 있게 할까요?', evidence: [['이유', '지우면 남지 않습니다']], options: [['되돌리기', '하루 동안 남깁니다'], ['바로 지우기', '남기지 않습니다']] }));
   waits.go('page', waits.json({ done: '주문을 지웁니다' }));
   asked = waits.page;
+  const rest = startRun(join(scratch, 'loose'));
+  const settled = (key, group, more = {}) => rest.json({ key, group, title: `${key} 확인`, evidence: [['확인', '테스트로 보았습니다']], ...more });
+  rest.go('begin');
+  rest.at(1).go('plan', rest.json({ issue: { id: '#30', title: '주문 알림' }, children: [{ id: '#31', title: '알림 보내기' }, { id: '#32', title: '알림 고르기' }, { id: '#33', title: '알림 끄기' }], agreed: [['범위', '#31, #32, #33']] }));
+  rest.go('step', 'write', '--issue', '#31');
+  rest.go('items', '--issue', '#31', settled('sound', 'dropped'));
+  short.send = rest.at(10).commit('send notices').slice(0, 7);
+  short.shared = rest.at(12).commit('share the switch').slice(0, 7);
+  rest.at(13).go('step', 'write', '--issue', '#32');
+  rest.go('items', '--issue', '#32', settled('kinds', 'session', { options: [['종류별로', '새 서브이슈가 됩니다'], ['한꺼번에', '고를 수 없습니다']] }));
+  short.pick = rest.at(20).commit('pick notices').slice(0, 7);
+  rest.go('plan', rest.json({ children: [{ id: '#34', title: '종류 나누기', from: '#32/kinds' }] }));
+  rest.at(21).go('step', 'write', '--issue', '#33');
+  short.mute = rest.at(30).commit('mute notices').slice(0, 7);
+  short.quiet = rest.at(32).commit('quiet hours').slice(0, 7);
+  rest.go('items', '--issue', '#33', settled('night', 'dropped', { commit: short.mute }));
+  rest.go('items', '--issue', '#33', settled('week', 'filed', { filed: '#40', commit: short.quiet }));
+  rest.go('items', '--issue', '#33', settled('switch', 'fixed', { commit: short.shared }));
+  git(rest.repo, 'commit', '-q', '--allow-empty', '-m', 'notes');
+  short.about = git(rest.repo, 'rev-parse', 'HEAD').slice(0, 7);
+  rest.at(34).go('items', '--issue', '#30', settled('name', 'dropped'));
+  rest.go('commit', '--issue', '#30', short.about);
+  rest.go('page', rest.json({ done: '주문 알림을 보냅니다' }));
+  loose = rest.page;
   const profile = join(scratch, 'profile');
   mkdirSync(profile);
   browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-gpu', 'about:blank'], { stdio: 'ignore', windowsHide: true });
@@ -198,6 +223,46 @@ test('an issue that has commits and nothing to decide or fix ends in its commits
   await press(node('무엇으로 묶을까?'));
   await press(option('#pop', '이름'));
   assert.deepEqual(await js('[...document.querySelectorAll(".off .cd")].map((c) => c.innerText.replace(/\\s+/g, " ").trim())'), ['#23 새 서브이슈 날짜 맞추기', `커밋 ${short.date}`]);
+});
+
+test('a commit no item shows is drawn from its issue, beside what the issue decided', { skip }, async () => {
+  await open(loose);
+  assert.deepEqual(await under('#31'), ['고칠 필요가 없던 일 1건', `커밋 ${short.send}`]);
+  await press(node(`커밋 ${short.send}`));
+  assert.match(await js('document.querySelector("#pop").innerText'), new RegExp(`#31 알림 보내기\\s+커밋\\s+${short.send}, 1개 파일`));
+  await shot('loose-light');
+});
+
+test('a commit an item names and does not show is drawn from the issue: a decision with a sub-issue, a filed item, a dropped one', { skip }, async () => {
+  await open(loose);
+  assert.deepEqual(await under('#32'), ['kinds 확인 종류별로', `커밋 ${short.pick}`]);
+  assert.deepEqual(await under('kinds 확인'), ['#34 새 서브이슈 종류 나누기']);
+  assert.deepEqual(await under('#33'), ['바로 고친 일 1건', '이슈로 남긴 일 1건', '고칠 필요가 없던 일 1건', `커밋 ${short.mute}`, `커밋 ${short.quiet}`]);
+});
+
+test('a filed item\'s commit stays on its issue when another option is chosen for the item', { skip }, async () => {
+  await open(loose);
+  await press('document.querySelector("[data-group=filed]")');
+  await press('[...document.querySelectorAll("#list [data-item]")].find((b) => b.textContent.includes("week 확인"))');
+  await press(option('#list', '지금 고치기'));
+  assert.deepEqual(await under('week 확인'), ['이슈 #40', '답을 보내면 반영합니다']);
+  assert.deepEqual(await under('#33'), ['바로 고친 일 1건', 'week 확인 지금 고치기', '고칠 필요가 없던 일 1건', `커밋 ${short.mute}`, `커밋 ${short.quiet}`]);
+});
+
+test('a commit no item shows hangs from the agreement where the run\'s own issue has no steps', { skip }, async () => {
+  await open(loose);
+  assert.deepEqual(await under('합의'), ['고칠 필요가 없던 일 1건', `커밋 ${short.about}`, '#31 알림 보내기', '#32 알림 고르기', '#33 알림 끄기']);
+});
+
+test('each commit of the run is drawn once, one shown by another issue\'s item included', { skip }, async () => {
+  const drawn = () => js('[...document.querySelectorAll(".cd b")].map((b) => b.textContent).filter((t) => t.startsWith("커밋 ")).map((t) => t.slice(3)).sort()');
+  await open(loose);
+  assert.deepEqual(await under('바로 고친 일'), [`커밋 ${short.shared}`]);
+  assert.deepEqual(await drawn(), [short.send, short.shared, short.pick, short.mute, short.quiet, short.about].sort());
+  await open(cluster);
+  const once = await drawn();
+  assert.equal(once.length, 3);
+  assert.equal(new Set(once).size, 3);
 });
 
 test('what was handled is left out where nothing was, and stays while the list is narrowed to an issue with none', { skip }, async () => {

@@ -261,17 +261,24 @@ let pinned = null;
 const drawMap = () => {
   nodes = {};
   let count = 0;
-  const node = (info, kind, html, kids = [], { cut = false, big = false } = {}) => {
+  const shown = new Set();
+  const node = (info, kind, label, kids = [], { cut = false, big = false } = {}) => ({ info, kind, label, kids, cut, big });
+  const draw = ({ info, kind, label, kids, cut, big }) => {
+    const drawn = kids.filter((k) => !shown.has(k.info.commit)).map(draw);
     const id = `n${count++}`;
-    nodes[id] = { ...info, cut, kids: kids.map((k) => k.id) };
-    for (const k of kids) nodes[k.id].up = id;
-    return { id, html: `<div class="nd ${big ? 'big' : ''} ${cut ? 'off' : ''}"><button class="cd ${kind}" id="${id}" data-node="${id}" aria-expanded="false">${html}</button>${kids.length ? `<div class="kids">${kids.map((k) => k.html).join('')}</div>` : ''}</div>` };
+    nodes[id] = { ...info, cut, kids: drawn.map((k) => k.id) };
+    for (const k of drawn) nodes[k.id].up = id;
+    return { id, html: `<div class="nd ${big ? 'big' : ''} ${cut ? 'off' : ''}"><button class="cd ${kind}" id="${id}" data-node="${id}" aria-expanded="false">${label}</button>${drawn.length ? `<div class="kids">${drawn.map((k) => k.html).join('')}</div>` : ''}</div>` };
   };
   const end = (text, info, cut) => node(info, 'end', `<b>${esc(text)}</b>`, [], { cut });
+  const made = (hash, info, cut) => {
+    shown.add(hash);
+    return end(`커밋 ${hash}`, info, cut);
+  };
   const decision = (f) => {
     const isChanged = changed(f);
     const kids = childrenOf(f).map((w) => issue(w, isChanged));
-    if (f.commit && !kids.length) kids.push(end(`커밋 ${f.commit}`, { f }, isChanged));
+    if (f.commit && f.group !== 'filed' && !kids.length) kids.push(made(f.commit, { f }, isChanged));
     if (f.filed) kids.push(end(`이슈 ${f.filed}`, { f }, isChanged));
     if (isChanged) kids.push(end('답을 보내면 반영합니다', { f }));
     else if (f.group === 'open') kids.push(end('답을 기다립니다', { f }));
@@ -286,17 +293,17 @@ const drawMap = () => {
     const single = alone.map(decision);
     if (rest.length === 0) return single;
     const info = { list: rest, name: GROUPS[group][0] };
-    const went = [...new Set(rest.map((f) => (group === 'filed' ? `이슈 ${f.filed}` : group === 'fixed' && f.commit ? `커밋 ${f.commit}` : '')).filter(Boolean))];
-    return [...single, node(info, 'dec', `${GROUPS[group][1]}<span><b>${GROUPS[group][0]} ${rest.length}건</b></span>`, went.map((text) => end(text, info)))];
+    const went = [...new Set(rest.map((f) => (group === 'filed' ? f.filed : group === 'fixed' ? f.commit : null)).filter(Boolean))];
+    return [...single, node(info, 'dec', `${GROUPS[group][1]}<span><b>${GROUPS[group][0]} ${rest.length}건</b></span>`, went.map((name) => (group === 'filed' ? end(`이슈 ${name}`, info) : made(name, info))))];
   };
   const branches = (w) => [
     ...['open', 'person', 'session'].flatMap((group) => w.items.filter((f) => f.group === group).map(decision)),
     ...['fixed', 'filed', 'dropped'].flatMap((group) => collected(w, group)),
-    ...(w.items.length ? [] : w.commits.map((c) => end(`커밋 ${c.hash}`, { w, isResult: true }))),
+    ...w.commits.map((c) => end(`커밋 ${c.hash}`, { w, commit: c.hash })),
   ];
   const issue = (w, cut = false) => node({ w }, `iss ${w.from ? 'new' : ''}`, `<small>${esc(w.id)}${w.from ? ' 새 서브이슈' : ''}</small><b>${esc(w.title)}</b>`, branches(w), { cut });
   const roots = issues.filter((w) => !w.from);
-  const root = node({ isRoot: true }, 'root', `<b>합의</b><small>${data.agreed.length}가지</small>`, roots.flatMap((w) => (w.isRun ? branches(w) : [issue(w)])), { big: true });
+  const root = draw(node({ isRoot: true }, 'root', `<b>합의</b><small>${data.agreed.length}가지</small>`, roots.flatMap((w) => (w.isRun ? branches(w) : [issue(w)])), { big: true }));
   $('#tree').className = many ? '' : 'one';
   $('#tree').innerHTML = root.html;
   fitMap();
@@ -332,8 +339,8 @@ const drawWires = (lit) => {
     const sign = Math.sign(dy);
     const d = Math.abs(dy) < 1 ? `M${a.right} ${a.y}H${b.left}`
       : `M${a.right} ${a.y}H${turn - bend}Q${turn} ${a.y} ${turn} ${a.y + sign * bend}V${b.y - sign * bend}Q${turn} ${b.y} ${turn + bend} ${b.y}H${b.left}`;
-    const { cut, w, isResult } = nodes[to];
-    const isNew = !cut && !isResult && Boolean(w?.from || (nodes[from].f && w));
+    const { cut, w, commit } = nodes[to];
+    const isNew = !cut && !commit && Boolean(w?.from || (nodes[from].f && w));
     return `<path d="${d}" fill="none" stroke="${isLit(to) || isNew ? 'var(--blue)' : 'var(--r)'}" stroke-width="${isLit(to) ? 2.5 : 1.5}" opacity="${lit && !isLit(to) ? 0.25 : 1}" ${cut ? 'stroke-dasharray="3 4"' : ''}/>`;
   }).join('');
 };

@@ -10,3 +10,4 @@
 - What a change writes states a fact once: a sentence restating one already in the same file, or an item repeating the shape and exception of the item before it, is merged into it; two copies drift apart (#173).
 - A new test whose setup repeats the test before it, differing in one input, is not folded into it: each test reads whole on its own (#214).
 - A proposal that changes what code accepts or how it runs, such as merging two checks that accept different values or running sequential work concurrently, is not a refactoring and is not proposed as one (#198, #207).
+- The worker's brief in `thegraph-herdr` names the page commands a worker runs, though `thegraph`'s table holds them: that table also holds the conductor's, and whether a worker records as reliably from a pointer is not measured (#247).
