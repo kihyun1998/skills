@@ -167,14 +167,20 @@ maintainer asked back; researching every question would delay the first round fo
 nothing found could move.
 
 `ki-grilling/SKILL.md` also says how far that research goes (kihyun1998/skills#255):
-one sub-agent takes one question, its brief carries the decision and what finding would
-change the recommendation, it takes the cheap look first and builds something to measure
-only where the result would decide between the options, and it stops once the
-recommendation is settled. What was not checked comes back with the findings and is said
-in the question where it matters, and a measurement left to the run is named there as
-not checked. Upstream tells the sub-agent to find the fact and no more. Why: a sub-agent sent with four subjects and no place to stop took 18 minutes,
-which the maintainer waits for. There is no time limit, since it would also cut off research a
-question cannot do without; the cost is that some problems are found while building.
+one sub-agent takes one question, and what several open questions hang on is looked up
+by one sub-agent, once. A brief carries the two or three strongest options and the one or
+two findings most likely to change the recommendation, and asks for nothing the decision
+does not need. The sub-agent takes the cheap look first, builds something to measure only
+where the result would decide between the options, and stops once the recommendation is
+settled. The question names each option dropped before the research and, where it matters,
+what was not checked; a measurement left to the run is named there as not checked.
+Upstream tells the sub-agent to find the fact and no more. Why: a sub-agent sent with four
+subjects and no place to stop took 18 minutes, which the maintainer waits for; with one
+question each and a place to stop, four still took 8 to 13 minutes on a machine under heavy
+load, the longest checking about ten findings over eight options and more, and two measuring
+the same thing. There is no time limit, since it would also cut off research a question
+cannot do without; the cost is that some problems are found while building, and that a good
+option outside the two or three may be missed.
 
 `ki-grilling/SKILL.md` also makes a page for a question whose options open different
 further questions, and a finished one at the end of a session that made one
