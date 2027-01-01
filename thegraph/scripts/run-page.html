@@ -93,6 +93,7 @@ section{margin-bottom:56px}
 #tip{position:fixed;z-index:9;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:8px;padding:8px 12px;font-size:14px;line-height:1.45;max-width:280px}
 #tip b{display:block;font-weight:600}
 .two{display:grid;grid-template-columns:minmax(0,1fr) 270px;gap:56px}
+[hidden]+aside{grid-column:1/-1}
 select{border:1px solid var(--line);border-radius:8px;padding:5px 10px;background:var(--bg);font-size:14px}
 .gh{display:flex;gap:8px;align-items:center;width:100%;padding:11px 0;border-top:1px solid var(--line);font-weight:600}
 .gh span{color:var(--dim);font-weight:400}
@@ -131,7 +132,7 @@ aside dd{padding-bottom:12px;border-bottom:1px solid var(--line)}
 <section id="asks"><div class="hd"><h2>정해 주세요</h2></div><div id="ask"></div></section>
 <section><div class="hd"><h2>결정이 이어진 길</h2></div><div id="map"><svg id="mw" aria-hidden="true"></svg><div id="tree"></div><div id="pop" hidden></div></div></section>
 <section id="steps"><div class="hd"><h2>진행 과정</h2><div class="leg"><span><i style="background:var(--w)"></i>작성</span><span><i style="background:var(--r)"></i>테스트와 리뷰</span><span><i style="background:var(--blue)"></i>나온 문제 고치기</span></div></div><div class="tb" id="tb"></div></section>
-<div class="two"><section><div class="hd"><h2 id="lh"></h2><select id="flt" aria-label="이슈 고르기"></select></div><div id="list"></div></section><aside><h2>시작할 때 합의한 것</h2><dl id="agr"></dl></aside></div>
+<div class="two"><section id="handled"><div class="hd"><h2 id="lh"></h2><select id="flt" aria-label="이슈 고르기"></select></div><div id="list"></div></section><aside><h2>시작할 때 합의한 것</h2><dl id="agr"></dl></aside></div>
 </div>
 <div id="tip" hidden></div>
 <div id="tray" hidden><span id="tt"></span><button id="copy">답 복사</button></div>
@@ -241,6 +242,7 @@ const outcome = (f) => {
 };
 const drawList = () => {
   const shown = items.filter((f) => f.group !== 'open' && (filter === '' || f.issue === issues[filter]));
+  $('#handled').hidden = items.every((f) => f.group === 'open');
   $('#lh').textContent = `처리한 일 ${shown.length}건`;
   $('#list').innerHTML = Object.entries(GROUPS).map(([group, [name, mark]]) => {
     const own = shown.filter((f) => f.group === group);
@@ -290,6 +292,7 @@ const drawMap = () => {
   const branches = (w) => [
     ...['open', 'person', 'session'].flatMap((group) => w.items.filter((f) => f.group === group).map(decision)),
     ...['fixed', 'filed', 'dropped'].flatMap((group) => collected(w, group)),
+    ...(w.items.length ? [] : w.commits.map((c) => end(`커밋 ${c.hash}`, { w, isResult: true }))),
   ];
   const issue = (w, cut = false) => node({ w }, `iss ${w.from ? 'new' : ''}`, `<small>${esc(w.id)}${w.from ? ' 새 서브이슈' : ''}</small><b>${esc(w.title)}</b>`, branches(w), { cut });
   const roots = issues.filter((w) => !w.from);
@@ -329,8 +332,8 @@ const drawWires = (lit) => {
     const sign = Math.sign(dy);
     const d = Math.abs(dy) < 1 ? `M${a.right} ${a.y}H${b.left}`
       : `M${a.right} ${a.y}H${turn - bend}Q${turn} ${a.y} ${turn} ${a.y + sign * bend}V${b.y - sign * bend}Q${turn} ${b.y} ${turn + bend} ${b.y}H${b.left}`;
-    const { cut, w } = nodes[to];
-    const isNew = !cut && Boolean(w?.from || (nodes[from].f && w));
+    const { cut, w, isResult } = nodes[to];
+    const isNew = !cut && !isResult && Boolean(w?.from || (nodes[from].f && w));
     return `<path d="${d}" fill="none" stroke="${isLit(to) || isNew ? 'var(--blue)' : 'var(--r)'}" stroke-width="${isLit(to) ? 2.5 : 1.5}" opacity="${lit && !isLit(to) ? 0.25 : 1}" ${cut ? 'stroke-dasharray="3 4"' : ''}/>`;
   }).join('');
 };

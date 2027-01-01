@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { closing, clusterRun, removeFolder, scratchFolder, startRun } from './run-page.example.mjs';
+import { closing, clusterRun, git, removeFolder, scratchFolder, startRun } from './run-page.example.mjs';
 
 const programs = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean);
 const chrome = [
@@ -63,10 +63,14 @@ const shot = async (name) => {
 };
 const press = (find) => js(`(() => { const b = ${find}; b.click(); return true; })()`);
 const node = (text) => `[...document.querySelectorAll('.cd')].find((c) => c.textContent.includes(${JSON.stringify(text)}))`;
+const under = (parent) => js(`[...${node(parent)}.parentElement.querySelectorAll(':scope > .kids > .nd > .cd')].map((c) => c.innerText.replace(/\\s+/g, ' ').trim())`);
 const option = (place, text) => `[...document.querySelectorAll('${place} .op')].find((b) => b.textContent.includes(${JSON.stringify(text)}))`;
 
 let cluster;
 let one;
+let plain;
+let asked;
+const short = {};
 
 before(async () => {
   if (skip) return;
@@ -77,9 +81,31 @@ before(async () => {
   alone.go('begin');
   alone.at(1).go('plan', alone.json({ issue: { id: '#7', title: '주문 검색' }, agreed: [['범위', '이름으로 찾기']] }));
   alone.go('step', 'write', '--issue', '#7');
-  alone.at(20).commit('search');
+  short.search = alone.at(20).commit('search').slice(0, 7);
   alone.go('page', alone.json({ done: '이름으로 주문을 찾습니다' }));
   one = alone.page;
+  const few = startRun(join(scratch, 'plain'));
+  few.go('begin');
+  few.at(1).go('plan', few.json({ issue: { id: '#20', title: '주문 정리' }, children: [{ id: '#21', title: '지난 주문 숨기기' }, { id: '#22', title: '주문 묶기' }], agreed: [['범위', '#21, #22']] }));
+  few.go('step', 'write', '--issue', '#21');
+  short.hide = few.at(10).commit('hide old orders').slice(0, 7);
+  short.label = few.at(12).commit('label old orders').slice(0, 7);
+  few.go('step', 'write', '--issue', '#22');
+  few.go('items', '--issue', '#22', few.json({ key: 'by', group: 'session', title: '무엇으로 묶을까?', evidence: [['코드', '날짜가 있습니다']], options: [['날짜', '새 서브이슈가 됩니다'], ['이름', '같은 이름이 섞입니다']] }));
+  few.go('plan', few.json({ children: [{ id: '#23', title: '날짜 맞추기', from: '#22/by' }] }));
+  few.go('step', 'write', '--issue', '#23');
+  short.date = few.at(20).commit('align dates').slice(0, 7);
+  git(few.repo, 'commit', '-q', '--allow-empty', '-m', 'notes');
+  short.notes = git(few.repo, 'rev-parse', 'HEAD').slice(0, 7);
+  few.at(22).go('commit', '--issue', '#20', short.notes);
+  few.go('page', few.json({ done: '주문을 묶어 보여 줍니다' }));
+  plain = few.page;
+  const waits = startRun(join(scratch, 'asked'));
+  waits.go('begin');
+  waits.at(1).go('plan', waits.json({ issue: { id: '#8', title: '주문 지우기' }, agreed: [['범위', '한 건씩 지우기']] }));
+  waits.go('ask', '--issue', '#8', waits.json({ key: 'undo', title: '되돌릴 수 있게 할까요?', evidence: [['이유', '지우면 남지 않습니다']], options: [['되돌리기', '하루 동안 남깁니다'], ['바로 지우기', '남기지 않습니다']] }));
+  waits.go('page', waits.json({ done: '주문을 지웁니다' }));
+  asked = waits.page;
   const profile = join(scratch, 'profile');
   mkdirSync(profile);
   browser = spawn(chrome, ['--headless=new', '--remote-debugging-port=0', `--user-data-dir=${profile}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking', '--disable-gpu', 'about:blank'], { stdio: 'ignore', windowsHide: true });
@@ -128,7 +154,6 @@ test('markup in the evidence is shown as text, and the page asks for nothing but
 
 test('the tree puts a sub-issue found during the run under the decision that led to it, and counts what was handled at once', { skip }, async () => {
   await open(cluster);
-  const under = (parent) => js(`[...${node(parent)}.parentElement.querySelectorAll(':scope > .kids > .nd > .cd')].map((c) => c.innerText.replace(/\\s+/g, ' ').trim())`);
   assert.deepEqual(await under('합의'), ['#11 CSV로 내보내기', '#12 메일로 보내기']);
   assert.deepEqual(await under('#11'), ['쉼표가 든 이름을 어떻게 할까요? 정해 주세요', '취소한 주문 빼고 내보내기', '바로 고친 일 1건', '고칠 필요가 없던 일 1건']);
   assert.deepEqual(await under('취소한 주문빼고'), ['#15 새 서브이슈 취소한 주문 빼기']);
@@ -155,6 +180,39 @@ test('choosing another option strikes out what followed, and the copied answers 
   await press(option('#pop', '빼고 내보내기'));
   assert.equal(await js('document.querySelectorAll(".off").length'), 0);
   assert.equal(await js('document.querySelector("#tt").textContent'), '보낼 답 1개');
+});
+
+test('an issue that has commits and nothing to decide or fix ends in its commits, in the shape a decision\'s result has', { skip }, async () => {
+  await open(one);
+  assert.deepEqual(await under('#7'), [`커밋 ${short.search}`]);
+  await press(node(`커밋 ${short.search}`));
+  assert.match(await js('document.querySelector("#pop").innerText'), new RegExp(`#7 주문 검색\\s+커밋\\s+${short.search}, 1개 파일`));
+  await open(plain);
+  assert.deepEqual(await under('합의'), [`커밋 ${short.notes}`, '#21 지난 주문 숨기기', '#22 주문 묶기']);
+  assert.deepEqual(await under('#21'), [`커밋 ${short.hide}`, `커밋 ${short.label}`]);
+  assert.deepEqual(await under('#22'), ['무엇으로 묶을까? 날짜']);
+  assert.deepEqual(await under('#23'), [`커밋 ${short.date}`]);
+  assert.equal(await js(`${node(`커밋 ${short.date}`)}.className`), 'cd end');
+  assert.equal(await js('[...document.querySelectorAll("#mw path")].filter((p) => p.getAttribute("stroke") === "var(--blue)").length'), 1);
+  await shot('plain-light');
+  await press(node('무엇으로 묶을까?'));
+  await press(option('#pop', '이름'));
+  assert.deepEqual(await js('[...document.querySelectorAll(".off .cd")].map((c) => c.innerText.replace(/\\s+/g, " ").trim())'), ['#23 새 서브이슈 날짜 맞추기', `커밋 ${short.date}`]);
+});
+
+test('what was handled is left out where nothing was, and stays while the list is narrowed to an issue with none', { skip }, async () => {
+  const seen = () => js('({ isShown: document.querySelector("#lh").offsetParent !== null, title: document.querySelector("#lh").textContent, agreed: document.querySelector("#agr").innerText.replace(/\\s+/g, " ").trim() })');
+  await open(one);
+  assert.deepEqual([(await seen()).isShown, (await seen()).agreed], [false, '범위 이름으로 찾기']);
+  await open(asked);
+  assert.equal((await seen()).isShown, false);
+  await press(option('#ask', '바로 지우기'));
+  assert.equal((await seen()).isShown, false);
+  await shot('asked-light');
+  await open(plain);
+  assert.deepEqual([(await seen()).isShown, (await seen()).title], [true, '처리한 일 1건']);
+  await js('(() => { const s = document.querySelector("#flt"); s.value = "0"; s.dispatchEvent(new Event("change")); return s.selectedOptions[0].textContent; })()');
+  assert.deepEqual([(await seen()).isShown, (await seen()).title], [true, '처리한 일 0건']);
 });
 
 test('pointing at a node keeps its path and dims the rest', { skip }, async () => {
